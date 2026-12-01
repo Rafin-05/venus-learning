@@ -1264,9 +1264,14 @@ def execute_program(code, language, stdin, expected):
     base = settings.JUDGE0_URL or settings.CODING_RUNNER_URL
     if not base:
         raise RunnerUnavailable()
-    payload = {'source_code': code, 'language_id': language, 'stdin': stdin, 'expected_output': expected, 'cpu_time_limit': 2, 'wall_time_limit': 5, 'memory_limit': 128000, 'max_file_size': 1024, 'enable_network': False}
+    is_rapidapi = bool(getattr(settings, 'JUDGE0_API_HOST', ''))
+    # RapidAPI runs cgroup v1 RSS limits (128 MB); self-hosted Judge0 on
+    # cgroups v2 uses RLIMIT_AS virtual address space (configured in judge0.conf)
+    # where V8/JVM/Go reserve >512 MB virtual memory.
+    memory_limit = 128000 if is_rapidapi else 6291456
+    payload = {'source_code': code, 'language_id': language, 'stdin': stdin, 'expected_output': expected, 'cpu_time_limit': 2, 'wall_time_limit': 5, 'memory_limit': memory_limit, 'max_file_size': 4096, 'enable_network': False}
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
-    if getattr(settings, 'JUDGE0_API_HOST', ''):
+    if is_rapidapi:
         # RapidAPI mode (e.g. https://judge0-ce.p.rapidapi.com): the key goes in
         # X-RapidAPI-Key and the host in X-RapidAPI-Host. A self-hosted Judge0
         # instead takes the key in X-Auth-Token (see below).
@@ -1277,7 +1282,7 @@ def execute_program(code, language, stdin, expected):
         headers[settings.JUDGE0_AUTH_HEADER] = settings.JUDGE0_API_KEY
     request = urllib.request.Request(base.rstrip('/') + '/submissions?base64_encoded=false&wait=true', data=json.dumps(payload).encode(), headers=headers)
     try:
-        response = urllib.request.urlopen(request, timeout=10)
+        response = urllib.request.urlopen(request, timeout=15)
         raw = response.read(1048577)
         if len(raw) > 1048576:
             raise RunnerUnavailable()

@@ -98,6 +98,12 @@ services:
     expose: ["2358"]
     privileged: true
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:2358/languages >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
   judge0-worker:
     image: judge0/judge0:1.13.1
     command: ["./scripts/workers"]

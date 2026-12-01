@@ -82,7 +82,7 @@ export default function Learning() {
     } catch (err) {setError(message(err));} finally {setLoading(false);}
   },[id]);
   useEffect(() => {void load();},[load]);
-  useEffect(() => {setCode(selected?.coding_boilerplate || '');setLanguage(({python:'71',javascript:'63',java:'62',cpp:'54','c++':'54',c:'50',go:'60',rust:'73'} as Record<string,string>)[String(selected?.coding_language).toLowerCase()] || selected?.coding_language || '71');setRunnerResult('');setNotice('');},[selectedId]);
+  useEffect(() => {setCode(selected?.coding_boilerplate || '');setLanguage(({python:'71',javascript:'63',java:'62',cpp:'54','c++':'54',c:'50',go:'60',rust:'73'} as Record<string,string>)[String(selected?.coding_language || '').toLowerCase()] || selected?.coding_language || '71');setRunnerResult('');setNotice('');},[selectedId, selected?.coding_boilerplate, selected?.coding_language]);
 
   // PDF §6/§7: ask the backend for the embed identifier (enrollment is
   // checked server-side), then track actual playback with the YouTube
@@ -178,82 +178,97 @@ export default function Learning() {
     setWatched(0);
     setPlayerDuration(0);
     setPlayback(null);
-    if (playerRef.current) { try { playerRef.current.destroy(); } catch { /* already gone */ } playerRef.current = null; }
+    playerRef.current = null;
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
-    api(`/lessons/${selected.id}/playback/`).then(data => { if (active) { setPlayback(data); setWatched(Math.round((data.watch_percentage || 0) * (data.duration_seconds || selected.duration_seconds || 0) / 100)); } }).catch(() => { if (active) setPlayback({ embed_url: youtubeEmbed(selected.video_url, selected.provider_video_id), duration_seconds: selected.duration_seconds, resume_position_seconds: selected.resume_position_seconds || 0, watch_percentage: selected.watch_percentage || 0, completion_threshold: 90 }); });
+    if (selected.lesson_type !== 'video') return () => { active = false; };
+    api(`/lessons/${selected.id}/playback/`).then(data => { if (active) { setPlayback({ ...data, lesson: selected.id }); setWatched(Math.round((data.watch_percentage || 0) * (data.duration_seconds || selected.duration_seconds || 0) / 100)); } }).catch(() => { if (active) setPlayback({ lesson: selected.id, embed_url: youtubeEmbed(selected.video_url, selected.provider_video_id), duration_seconds: selected.duration_seconds, resume_position_seconds: selected.resume_position_seconds || 0, watch_percentage: selected.watch_percentage || 0, completion_threshold: 90 }); });
     return () => { active = false; if (timerRef.current) clearInterval(timerRef.current); };
-  }, [selectedId]);
+  }, [selectedId, selected?.lesson_type]);
+
+  const activePlayback = playback?.lesson === selected?.id ? playback : null;
+  const activeEmbed = selected?.lesson_type === 'video' ? (activePlayback?.embed_url || youtubeEmbed(selected?.video_url, selected?.provider_video_id)) : '';
 
   useEffect(() => {
-    if (!playback?.embed_url || !selected || selected.lesson_type !== 'video') return;
+    if (!activeEmbed || !selected || selected.lesson_type !== 'video') return;
+    const playerId = `lesson-player-${selected.id}`;
+    let cancelled = false;
     const startPlayer = () => {
-      if (!window.YT || !window.YT.Player) return;
-      const duration = playback.duration_seconds || selected.duration_seconds || 0;
-      playerRef.current = new window.YT.Player('lesson-player', {
-        events: {
-          onReady: (event:any) => { const resume = playback.resume_position_seconds || 0; if (resume > 0) event.target.seekTo(resume, true); if (focusAutoPlayRef.current) { focusAutoPlayRef.current = false; try { event.target.playVideo(); } catch { /* the learner presses play */ } } },
-          onStateChange: (event:any) => {
-            const YT = window.YT;
-            if (event.data === YT.PlayerState.PLAYING) {
-              focusPlayingRef.current = true;
-              if (timerRef.current) clearInterval(timerRef.current);
-              timerRef.current = setInterval(() => {
-                try {
-                  const player = playerRef.current; if (!player) return;
-                  const current = Math.floor(player.getCurrentTime() || 0);
-                  const dur = Math.floor(player.getDuration() || duration || 0);
-                  if (dur > 0) setPlayerDuration(dur);
-                  watchedRef.current.add(current);
-                  const total = watchedRef.current.size;
-                  setWatched(total);
-                  if (total % 15 === 0) void sendProgress(selected.id, { watched_seconds: total, duration_seconds: dur || undefined, resume_position_seconds: current });
-                } catch { /* player not ready */ }
-              }, 1000);
-            } else {
-              focusPlayingRef.current = false;
-              if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
-              if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
-                try {
-                  const player = playerRef.current; if (!player) return;
-                  const current = Math.floor(player.getCurrentTime() || 0);
-                  const dur = Math.floor(player.getDuration() || duration || 0);
-                  if (dur > 0) setPlayerDuration(dur);
-                  void sendProgress(selected.id, { watched_seconds: watchedRef.current.size, duration_seconds: dur || undefined, resume_position_seconds: current });
-                } catch { /* ignore */ }
-                if (event.data === YT.PlayerState.ENDED) {
-                  // Deep Focus carries across videos: keep the session
-                  // running into the next lesson until the time is up.
-                  const focus = focusSessionRef.current;
-                  if (focus && focusCountRef.current < focus.target_minutes * 60) {
-                    const currentIndex = lessons.findIndex(lesson => lesson.id === selected.id);
-                    const next = lessons[currentIndex + 1];
-                    if (next) { focusAutoPlayRef.current = true; setSelectedId(next.id); }
+      if (cancelled || !window.YT || !window.YT.Player) return;
+      const el = document.getElementById(playerId);
+      if (!el) return;
+      const duration = activePlayback?.duration_seconds || selected.duration_seconds || 0;
+      try {
+        playerRef.current = new window.YT.Player(playerId, {
+          events: {
+            onReady: (event:any) => { if (cancelled) return; const resume = activePlayback?.resume_position_seconds || 0; if (resume > 0) event.target.seekTo(resume, true); if (focusAutoPlayRef.current) { focusAutoPlayRef.current = false; try { event.target.playVideo(); } catch { /* the learner presses play */ } } },
+            onStateChange: (event:any) => {
+              if (cancelled) return;
+              const YT = window.YT;
+              if (event.data === YT.PlayerState.PLAYING) {
+                focusPlayingRef.current = true;
+                if (timerRef.current) clearInterval(timerRef.current);
+                timerRef.current = setInterval(() => {
+                  try {
+                    const player = playerRef.current; if (!player) return;
+                    const current = Math.floor(player.getCurrentTime() || 0);
+                    const dur = Math.floor(player.getDuration() || duration || 0);
+                    if (dur > 0) setPlayerDuration(dur);
+                    watchedRef.current.add(current);
+                    const total = watchedRef.current.size;
+                    setWatched(total);
+                    if (total % 15 === 0) void sendProgress(selected.id, { watched_seconds: total, duration_seconds: dur || undefined, resume_position_seconds: current });
+                  } catch { /* player not ready */ }
+                }, 1000);
+              } else {
+                focusPlayingRef.current = false;
+                if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+                if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+                  try {
+                    const player = playerRef.current; if (!player) return;
+                    const current = Math.floor(player.getCurrentTime() || 0);
+                    const dur = Math.floor(player.getDuration() || duration || 0);
+                    if (dur > 0) setPlayerDuration(dur);
+                    void sendProgress(selected.id, { watched_seconds: watchedRef.current.size, duration_seconds: dur || undefined, resume_position_seconds: current });
+                  } catch { /* ignore */ }
+                  if (event.data === YT.PlayerState.ENDED) {
+                    // Deep Focus carries across videos: keep the session
+                    // running into the next lesson until the time is up.
+                    const focus = focusSessionRef.current;
+                    if (focus && focusCountRef.current < focus.target_minutes * 60) {
+                      const currentIndex = lessons.findIndex(lesson => lesson.id === selected.id);
+                      const next = lessons[currentIndex + 1];
+                      if (next) { focusAutoPlayRef.current = true; setSelectedId(next.id); }
+                    }
                   }
                 }
               }
-            }
+            },
           },
-        },
-      });
+        });
+      } catch { /* ignore if iframe unmounted mid-init */ }
     };
-    if (window.YT?.Player) { startPlayer(); return; }
-    const tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    document.body.appendChild(tag);
-    window.onYouTubeIframeAPIReady = () => startPlayer();
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [playback?.embed_url, selectedId]);
+    if (window.YT?.Player) { startPlayer(); }
+    else {
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.body.appendChild(tag);
+      }
+      window.onYouTubeIframeAPIReady = () => startPlayer();
+    }
+    return () => { cancelled = true; playerRef.current = null; if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; } };
+  }, [activeEmbed, selectedId]);
 
   async function complete() {
     if (!selected || selected.lesson_type === 'coding') return;
     setSaving(true);setNotice('');
     try {
       if (selected.lesson_type === 'video') {
-        const threshold = playback?.completion_threshold ?? 90;
-        const duration = playerDuration || playback?.duration_seconds || selected.duration_seconds || 0;
-        const pct = duration ? Math.min(100, Math.round(watched * 100 / duration)) : (playback?.watch_percentage || 0);
+        const threshold = activePlayback?.completion_threshold ?? 90;
+        const duration = playerDuration || activePlayback?.duration_seconds || selected.duration_seconds || 0;
+        const pct = duration ? Math.min(100, Math.round(watched * 100 / duration)) : (activePlayback?.watch_percentage || 0);
         if (pct < threshold) { setNotice(`Watch ${threshold}% of this video to complete it — you are at ${pct}%.`); return; }
-        const result = await sendProgress(selected.id, { watched_seconds: watched, duration_seconds: duration || undefined, resume_position_seconds: playback?.resume_position_seconds || 0 });
+        const result = await sendProgress(selected.id, { watched_seconds: watched, duration_seconds: duration || undefined, resume_position_seconds: activePlayback?.resume_position_seconds || 0 });
         if (result) setNotice('Lesson progress saved.');
       } else {
         const result = await patch<{progress:number}>(`/lessons/${selected.id}/progress/`,{progress:100});
@@ -282,7 +297,8 @@ export default function Learning() {
     if (!selected) return;setSaving(true);setRunnerResult('');
     try {
       const result = await post(`/lessons/${selected.id}/run/`,{code,language_id:Number(language)});
-      setRunnerResult(typeof result.output === 'string' ? result.output : JSON.stringify(result,null,2));
+      const parts = [typeof result.output === 'string' ? result.output.trimEnd() : '', typeof result.stderr === 'string' ? result.stderr.trimEnd() : ''].filter(Boolean);
+      setRunnerResult(parts.length ? parts.join('\n') : (typeof result.status === 'string' ? result.status : JSON.stringify(result,null,2)));
       if (result.passed) {setProgress(old => ({...old,[selected.id]:100}));setNotice('Challenge passed. Lesson completion saved.');}
       else setNotice('The challenge has not passed. Review the execution result and try again.');
     } catch (err) {setRunnerResult(message(err));} finally {setSaving(false);}
@@ -294,9 +310,9 @@ export default function Learning() {
   }
   if (loading) return <main className="learn-page"><LearnerLoading label="Loading your course…"/></main>;
   if (error || !course) return <main className="learn-page"><LearnerError message={error || 'Course not found.'} retry={load}/><p><Link href={`/courses/${id}`}>Course overview and enrollment</Link></p></main>;
-  const embed = playback?.embed_url || youtubeEmbed(selected?.video_url, selected?.provider_video_id); const index = lessons.findIndex(lesson => lesson.id === selectedId);
-  const videoDuration = playerDuration || playback?.duration_seconds || selected?.duration_seconds || 0;
-  const videoPct = videoDuration ? Math.min(100, Math.round(watched * 100 / videoDuration)) : (playback?.watch_percentage || selected?.watch_percentage || 0);
+  const embed = activeEmbed; const index = lessons.findIndex(lesson => lesson.id === selectedId);
+  const videoDuration = playerDuration || activePlayback?.duration_seconds || selected?.duration_seconds || 0;
+  const videoPct = videoDuration ? Math.min(100, Math.round(watched * 100 / videoDuration)) : (activePlayback?.watch_percentage || selected?.watch_percentage || 0);
   // Final exam: at most one quiz per course is the final exam. Regular
   // quizzes stay inline below; the final is shown in its own section at
   // the end of the course and is taken only with camera monitoring.
@@ -318,7 +334,7 @@ export default function Learning() {
     </aside>}<article className="lesson-content">{selected ? <>
       <span className="tag">Lesson {index+1} · {selected.lesson_type}</span><h1>{selected.title}</h1>
       {selected.content && <p className="lead" style={{whiteSpace:'pre-wrap'}}>{selected.content}</p>}
-      {embed ? <><iframe id="lesson-player" title={selected.title} src={embed} allow="fullscreen; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" style={{width:'100%',aspectRatio:'16 / 9',border:0,borderRadius:14}} allowFullScreen/>{selected.lesson_type === 'video' && <p className="muted">Watched {videoPct}%{videoDuration ? ` · resumes where you left off` : ''} · complete at {playback?.completion_threshold ?? 90}% watched.</p>}</> : safeLink(selected.video_url) && <p><a href={safeLink(selected.video_url)} target="_blank" rel="noopener noreferrer" className="text-link">Open lesson video ↗</a></p>}
+      {embed ? <div key={`player-wrap-${selected.id}`}><iframe id={`lesson-player-${selected.id}`} title={selected.title} src={embed} allow="fullscreen; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" style={{width:'100%',aspectRatio:'16 / 9',border:0,borderRadius:14}} allowFullScreen/><p className="muted">Watched {videoPct}%{videoDuration ? ` · resumes where you left off` : ''} · complete at {activePlayback?.completion_threshold ?? 90}% watched.</p></div> : selected.lesson_type === 'video' && safeLink(selected.video_url) && <p><a href={safeLink(selected.video_url)} target="_blank" rel="noopener noreferrer" className="text-link">Open lesson video ↗</a></p>}
       {selected.lesson_type === 'video' && <section className="panel" style={{padding:16,marginTop:16}}>
         {focusSession ? <>
           <div className="panel-head"><h2>Deep Focus · {focusSession.target_minutes}-minute session</h2><b style={{whiteSpace:'nowrap'}}>{formatRemaining(focusRemaining)} left</b></div>
