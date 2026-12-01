@@ -312,7 +312,7 @@ export default function Learning() {
   const finalUnlocked = finalExam !== null && finalPool.length > 0 && finalDone === finalPool.length;
   return <main className="learn-page">
     <div className="learn-top"><Link href={`/courses/${id}`}>← Course overview</Link><span>{course.title}</span><b>{Object.values(progress).filter(value => value === 100).length} / {lessons.length} complete</b></div>
-    <div className="learn-layout">{!focusSession && <aside className="lesson-nav"><h3>Course contents</h3>
+    <div className={focusSession ? 'learn-layout focusing' : 'learn-layout'}>{!focusSession && <aside className="lesson-nav"><h3>Course contents</h3>
       {units.map(unit => <div key={unit.id}><p className="muted">{unit.title}</p>{unit.lessons.map((lesson,number) => <button className={selectedId === lesson.id ? 'selected' : ''} onClick={() => setSelectedId(lesson.id)} key={lesson.id}><i>{progress[lesson.id] === 100 ? '✓' : number+1}</i>{lesson.title}<small>{progress[lesson.id] === 100 ? 'Complete' : lesson.lesson_type}</small></button>)}</div>)}
       <p><Link href="/certificates">Your certificates →</Link></p>
     </aside>}<article className="lesson-content">{selected ? <>
@@ -321,7 +321,7 @@ export default function Learning() {
       {embed ? <><iframe id="lesson-player" title={selected.title} src={embed} allow="fullscreen; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" style={{width:'100%',aspectRatio:'16 / 9',border:0,borderRadius:14}} allowFullScreen/>{selected.lesson_type === 'video' && <p className="muted">Watched {videoPct}%{videoDuration ? ` · resumes where you left off` : ''} · complete at {playback?.completion_threshold ?? 90}% watched.</p>}</> : safeLink(selected.video_url) && <p><a href={safeLink(selected.video_url)} target="_blank" rel="noopener noreferrer" className="text-link">Open lesson video ↗</a></p>}
       {selected.lesson_type === 'video' && <section className="panel" style={{padding:16,marginTop:16}}>
         {focusSession ? <>
-          <div className="panel-head"><h2>Deep Focus · {focusSession.target_minutes}-minute session</h2><b>{formatRemaining(focusRemaining)} left</b></div>
+          <div className="panel-head"><h2>Deep Focus · {focusSession.target_minutes}-minute session</h2><b style={{whiteSpace:'nowrap'}}>{formatRemaining(focusRemaining)} left</b></div>
           <p className="muted">Stay on this tab until the timer ends — the timer only counts while the video is playing and carries across lessons. Switching tabs, minimizing or closing ends the session with no badge.</p>
           {focusConfirmEnd ? <><p><b>End focus session?</b> You will not earn the badge.</p><button className="btn btn-primary" onClick={() => void endFocusNow()}>Yes, end session</button>{' '}<button className="btn btn-soft" onClick={() => setFocusConfirmEnd(false)}>Keep focusing</button></> : <button className="btn btn-soft" onClick={() => setFocusConfirmEnd(true)}>End session</button>}
         </> : <>

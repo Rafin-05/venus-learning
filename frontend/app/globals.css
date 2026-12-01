@@ -237,6 +237,7 @@ img{max-width:100%}
 .learn-top{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(28px,calc((100% - 1180px)/2));font-size:14px}
 .learn-top a{color:var(--accent);font-weight:600}
 .learn-layout{max-width:1180px;margin:auto;display:grid;grid-template-columns:275px 1fr;gap:64px;padding:44px 28px}
+.learn-layout.focusing{grid-template-columns:1fr}
 .lesson-nav h3{font-family:'Playfair Display',Georgia,serif;font-size:20px;font-weight:700}
 .lesson-nav button{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 5px;text-align:left;display:grid;grid-template-columns:28px 1fr;gap:3px;font-weight:600;color:var(--text)}
 .lesson-nav button i{grid-row:span 2;width:23px;height:23px;border:1px solid var(--line-strong);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--muted)}
