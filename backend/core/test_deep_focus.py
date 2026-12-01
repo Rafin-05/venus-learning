@@ -50,9 +50,16 @@ class DeepFocusTests(TestCase):
     def test_instructor_cannot_start(self):
         self.assertEqual(self.start(30, user=self.instructor).status_code, 403)
 
-    def test_second_active_session_is_rejected(self):
-        self.assertEqual(self.start(30, user=self.learner).status_code, 201)
-        self.assertEqual(self.start(60).status_code, 400)
+    def test_second_start_ends_previous_active_session(self):
+        first = self.start(30, user=self.learner)
+        self.assertEqual(first.status_code, 201)
+        second = self.start(60)
+        self.assertEqual(second.status_code, 201, second.data)
+        old = FocusSession.objects.get(pk=first.data['id'])
+        self.assertEqual(old.status, 'interrupted')
+        self.assertIsNotNone(old.ended_at)
+        self.assertEqual(second.data['target_minutes'], 60)
+        self.assertEqual(second.data['status'], 'active')
 
     def test_heartbeat_is_monotonic_and_capped(self):
         session = self.start(30, user=self.learner).data

@@ -837,8 +837,11 @@ class FocusSessionViewSet(viewsets.GenericViewSet, mixins.ListModelMixin, mixins
         target = request.data.get('target_minutes')
         if target not in (30, 60):
             raise ValidationError({'target_minutes': 'Choose 30 or 60 minutes.'})
-        if FocusSession.objects.filter(learner=request.user, status='active').exists():
-            raise ValidationError({'detail': 'You already have an active focus session.'})
+        # An earlier session can stay 'active' if the tab was closed or the
+        # server restarted before it ended. End it as interrupted instead of
+        # blocking the learner with a 400 - a stuck session must never lock
+        # the feature.
+        FocusSession.objects.filter(learner=request.user, status='active').update(status='interrupted', ended_at=timezone.now())
         session = FocusSession.objects.create(learner=request.user, target_minutes=target)
         return Response(FocusSessionSerializer(session).data, status=201)
 
