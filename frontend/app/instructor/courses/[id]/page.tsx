@@ -2,6 +2,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import PortalShell from '../../../../components/PortalShell';
+import SuccessMessage from '../../../../components/SuccessMessage';
 import { api, list, patch, post } from '../../../../lib/api';
 import AssetUpload from '../../../../components/AssetUpload';
 
@@ -326,7 +327,7 @@ export default function CourseEditor() {
     <div id={`lesson-form-${unit.id}`} className="panel" style={{ marginTop: 12 }}>
       <h3>{editLesson ? 'Edit lesson' : 'New lesson'} — {unit.title}</h3>
       {error && <div className="form-error" role="alert">{error}</div>}
-      {lessonNotice && <p className="success">{lessonNotice}</p>}
+      {lessonNotice && <SuccessMessage>{lessonNotice}</SuccessMessage>}
       <form onSubmit={saveLesson}>
         <div className="field"><label>Unit</label><p className="muted" style={{ margin: 0 }}>{unit.title}</p></div>
         <div className="field"><label htmlFor="lesson-title">Title *</label><input id="lesson-title" required value={l.title} onChange={e => setL({ ...l, title: e.target.value })} /></div>
@@ -370,7 +371,7 @@ export default function CourseEditor() {
       <h2>Course details</h2>
       <p className="muted">Status: <b>{c?.status}</b>{c?.status === 'draft' ? ' — not submitted yet. Learners cannot see it, and no admin review is open.' : c?.status === 'pending' ? ' — submitted and awaiting admin review. Learners cannot see it yet.' : c?.status === 'approved' ? ' — visible to learners.' : c?.status === 'rejected' ? ' — sent back by an admin. Read the review notes below, fix the course, and resubmit.' : ''}</p>
       {error && <div className="form-error" role="alert">{error}</div>}
-      {notice && <p className="success">{notice}</p>}
+      {notice && <SuccessMessage>{notice}</SuccessMessage>}
       <AssetUpload purpose="thumbnail" course={courseId} onUploaded={url => setF(x => ({ ...x, thumbnail: url }))} />
       <form onSubmit={saveCourse}>
         <div className="field"><label htmlFor="title">Title *</label><input id="title" required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></div>

@@ -3,6 +3,7 @@
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
+import SuccessMessage from '../../components/SuccessMessage';
 import {all, api, post} from '../../lib/api';
 import {LearnerEmpty, LearnerError, LearnerLoading} from '../../components/LearnerStates';
 
@@ -98,7 +99,7 @@ export default function FinancePage() {
 
   return <PortalShell title="Finance" eyebrow="Your money on Venus">
     {error && <p className="form-error" role="alert">{error}</p>}
-    {notice && <p className="success" role="status">{notice}</p>}
+    {notice && <SuccessMessage>{notice}</SuccessMessage>}
 
     {loading && !summary ? <LearnerLoading label="Loading your balance…"/> : <div className="finance-stack">
       <section className="finance-band" aria-label="Account summary">

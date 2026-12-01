@@ -3,6 +3,7 @@ import {FormEvent, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
+import SuccessMessage from '../../components/SuccessMessage';
 import AssetUpload from '../../components/AssetUpload';
 import {api, patch, post, type InstructorProfile, type ProfileSummary, type User} from '../../lib/api';
 import {LearnerError, LearnerLoading, LearnerEmpty} from '../../components/LearnerStates';
@@ -153,7 +154,7 @@ export default function Profile() {
           <div className="field"><label htmlFor="expertise">Areas of interest</label><input id="expertise" maxLength={200} value={form.expertise} onChange={e => setForm({...form, expertise: e.target.value})} /></div>
           <div className="field"><label htmlFor="bio">About you</label><textarea id="bio" rows={5} maxLength={2000} value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} /></div>
           <button className="btn btn-primary" disabled={busy}>Save changes</button>
-          {message && <p className="success" role="status">{message}</p>}
+          {message && <SuccessMessage>{message}</SuccessMessage>}
         </form>
       </section>
 

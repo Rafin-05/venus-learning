@@ -3,6 +3,7 @@
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import PortalShell from '../../components/PortalShell';
+import SuccessMessage from '../../components/SuccessMessage';
 import {all, api, patch, post, type User} from '../../lib/api';
 import {LearnerEmpty, LearnerLoading} from '../../components/LearnerStates';
 
@@ -137,7 +138,7 @@ export default function MentorHiring() {
   return <PortalShell title={isMentor ? 'My mentoring' : 'Mentor hiring'} eyebrow="1-to-1 sessions">
     {loading ? <LearnerLoading label="Loading mentor hiring…"/> : <>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {notice && <p className="success" role="status">{notice}</p>}
+      {notice && <SuccessMessage>{notice}</SuccessMessage>}
       <div className="tabs" role="tablist">
         {isMentor && <button type="button" className={tab === 'incoming' ? 'active' : ''} onClick={() => setTab('incoming')}>Incoming requests{incoming.length ? ` (${incoming.length})` : ''}</button>}
         {!isMentor && <button type="button" className={tab === 'browse' ? 'active' : ''} onClick={() => setTab('browse')}>Browse mentors</button>}
