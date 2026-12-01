@@ -17,7 +17,8 @@ const toIso = (value: string) => new Date(value).toISOString();
 
 export default function MentorHiring() {
   const [user, setUser] = useState<User | null>(null);
-  const [tab, setTab] = useState<'browse' | 'requests' | 'sessions'>('browse');
+  const [tab, setTab] = useState<'browse' | 'requests' | 'sessions' | 'incoming' | 'profile'>('browse');
+  const [selectedMentor, setSelectedMentor] = useState<MentorProfile | null>(null);
   const [mentors, setMentors] = useState<MentorProfile[]>([]);
   const [requests, setRequests] = useState<SessionRequest[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -61,6 +62,9 @@ export default function MentorHiring() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  const isMentor = user?.role === 'instructor';
+  // Instructors open on their incoming student requests, not the browse list.
+  useEffect(() => { if (isMentor && tab === 'browse') setTab('incoming'); }, [isMentor, tab]);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true); setError(''); setNotice('');
@@ -83,7 +87,7 @@ export default function MentorHiring() {
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await post<{elapsed_minutes: number; total_fee: string; platform_deduction: string; credited_to_mentor: string}>(`/mentor-hiring/bookings/${session.id}/end/`, {});
-      setNotice(`Session ended after ${result.elapsed_minutes} min. Final fare ${money(result.total_fee)} — the mentor receives ${money(result.credited_to_mentor)} after the 10% platform deduction (${money(result.platform_deduction)}).`);
+      setNotice(`Session ended after ${result.elapsed_minutes} min. Final fare ${money(result.total_fee)} — the mentor receives the full ${money(result.credited_to_mentor)} when you pay. The 10% platform deduction applies only when they withdraw.`);
       await load();
     } catch (err) { setError(err instanceof Error ? err.message : 'The session could not be ended.'); }
     finally { setBusy(false); }
@@ -93,7 +97,8 @@ export default function MentorHiring() {
     event.preventDefault();
     const form = bookingForms[mentor.id] || {topic: '', duration: '1', when: ''};
     if (!form.topic || !form.when) { setError('Add a topic and pick a time slot before booking.'); return; }
-    await run(() => post('/mentor-hiring/bookings/', {mentor: mentor.user, topic: form.topic, duration_hours: Number(form.duration), scheduled_at: toIso(form.when)}), 'Booking request sent. The mentor confirms it before the session is final.');
+    await run(() => post('/mentor-hiring/bookings/', {mentor: mentor.user, topic: form.topic, duration_hours: Number(form.duration), scheduled_at: toIso(form.when)}), 'Booking request sent. It stays pending until the mentor accepts it — the Meet link appears here once they set it.');
+    setSelectedMentor(null);
   }
 
   async function createRequest(event: FormEvent) {
@@ -120,46 +125,72 @@ export default function MentorHiring() {
     await run(() => post('/mentor-hiring/mentors/', {qualifications: profileForm.qualifications, topics: profileForm.topics, hourly_rate: profileForm.rate, is_available: true}), 'Your mentor profile is live in Browse Mentors.');
   }
 
-  const isMentor = user?.role === 'instructor';
   const bookingTotal = (mentor: MentorProfile) => Number(mentor.hourly_rate) * Number((bookingForms[mentor.id]?.duration) || '1');
+  const incoming = bookings.filter(session => session.mentor === user?.id && session.status === 'pending');
 
-  return <PortalShell title="Mentor hiring" eyebrow="1-to-1 sessions">
+  return <PortalShell title={isMentor ? 'My mentoring' : 'Mentor hiring'} eyebrow="1-to-1 sessions">
     {loading ? <LearnerLoading label="Loading mentor hiring…"/> : <>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success" role="status">{notice}</p>}
       <div className="tabs" role="tablist">
-        <button type="button" className={tab === 'browse' ? 'active' : ''} onClick={() => setTab('browse')}>Browse mentors</button>
-        <button type="button" className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>Session requests</button>
+        {isMentor && <button type="button" className={tab === 'incoming' ? 'active' : ''} onClick={() => setTab('incoming')}>Incoming requests{incoming.length ? ` (${incoming.length})` : ''}</button>}
+        {!isMentor && <button type="button" className={tab === 'browse' ? 'active' : ''} onClick={() => setTab('browse')}>Browse mentors</button>}
         <button type="button" className={tab === 'sessions' ? 'active' : ''} onClick={() => setTab('sessions')}>My sessions</button>
+        <button type="button" className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>Session requests</button>
+        {isMentor && <button type="button" className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>My profile</button>}
       </div>
 
       {tab === 'browse' && <>
-        {isMentor && !myProfile && <section className="panel form-panel"><div className="panel-head"><h2>Create your mentor profile</h2></div>
+        {selectedMentor && (() => { const mentor = selectedMentor; const form = bookingForms[mentor.id] || {topic: '', duration: '1', when: ''}; return <section className="panel form-panel"><div className="panel-head"><h2>Request {mentor.mentor_name}</h2><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
+          <p><b>Expertise:</b> {mentor.topics}</p>
+          <p className="muted">{mentor.qualifications}</p>
+          <p className="muted">{mentor.is_available ? 'Available for sessions' : 'Not available right now'}</p>
+          <form onSubmit={event => book(event, mentor)}>
+            <div className="field"><label>Topic you need help with</label><input required value={form.topic} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, topic: e.target.value}})}/></div>
+            <div className="form-grid">
+              <div className="field"><label>Duration</label><select value={form.duration} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, duration: e.target.value}})}><option value="1">1 hour</option><option value="2">2 hours</option></select></div>
+              <div className="field"><label>Time slot (your local time)</label><input type="datetime-local" required value={form.when} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, when: e.target.value}})}/></div>
+            </div>
+            <p><b>Wallet cost: {money(bookingTotal(mentor))}</b> <span className="muted">({money(mentor.hourly_rate)} × {form.duration}h — paid from your Finance balance only after the session)</span></p>
+            <div className="actions"><button className="btn btn-primary" disabled={busy}>Confirm request</button><button type="button" className="btn btn-ghost" onClick={() => setSelectedMentor(null)}>Back to mentors</button></div>
+          </form></section>; })()}
+        <div className="cards">
+          {mentors.filter(mentor => mentor.user !== user?.id).map(mentor => <article className="course-card" key={mentor.id}><div className="course-body">
+            <span className="tag">{money(mentor.hourly_rate)} / hour</span>
+            <h3>{mentor.mentor_name}</h3>
+            <p><Link href={`/instructors/${mentor.user}`} className="text-link">View full profile →</Link></p>
+            <p className="muted">{mentor.qualifications}</p>
+            <p><b>Expertise:</b> {mentor.topics}</p>
+            {user?.role === 'learner' && <button className="btn btn-primary" onClick={() => setSelectedMentor(mentor)}>Request</button>}
+          </div></article>)}
+        </div>
+        {!mentors.length && <LearnerEmpty>No mentors are available yet.</LearnerEmpty>}
+      </>}
+
+      {tab === 'profile' && isMentor && <>
+        {!myProfile && <section className="panel form-panel"><div className="panel-head"><h2>Create your mentor profile</h2></div>
           <form onSubmit={createProfile}>
             <div className="field"><label htmlFor="qualifications">Qualifications</label><textarea id="qualifications" rows={3} required value={profileForm.qualifications} onChange={e => setProfileForm({...profileForm, qualifications: e.target.value})}/></div>
             <div className="field"><label htmlFor="topics">Expertise / topics</label><input id="topics" required maxLength={500} value={profileForm.topics} onChange={e => setProfileForm({...profileForm, topics: e.target.value})}/></div>
             <div className="field"><label htmlFor="rate">Hourly rate (Tk)</label><input id="rate" type="number" min="1" step="0.01" required value={profileForm.rate} onChange={e => setProfileForm({...profileForm, rate: e.target.value})}/></div>
             <button className="btn btn-primary" disabled={busy}>Publish profile</button>
           </form></section>}
-        {isMentor && myProfile && <section className="panel"><div className="panel-head"><h2>Your mentor profile</h2></div><p><b>{money(myProfile.hourly_rate)}</b> per hour · {myProfile.topics}</p><p className="muted">{myProfile.qualifications}</p></section>}
-        <div className="cards">
-          {mentors.filter(mentor => mentor.user !== user?.id).map(mentor => { const form = bookingForms[mentor.id] || {topic: '', duration: '1', when: ''}; return <article className="course-card" key={mentor.id}><div className="course-body">
-            <span className="tag">{money(mentor.hourly_rate)} / hour</span>
-            <h3>{mentor.mentor_name}</h3>
-            <p><Link href={`/instructors/${mentor.user}`} className="text-link">View full profile →</Link></p>
-            <p className="muted">{mentor.qualifications}</p>
-            <p><b>Expertise:</b> {mentor.topics}</p>
-            {user?.role === 'learner' && <form onSubmit={event => book(event, mentor)}>
-              <div className="field"><label>Topic you need help with</label><input required value={form.topic} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, topic: e.target.value}})}/></div>
-              <div className="field"><label>Duration</label><select value={form.duration} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, duration: e.target.value}})}><option value="1">1 hour</option><option value="2">2 hours</option></select></div>
-              <div className="field"><label>Time slot (your local time)</label><input type="datetime-local" required value={form.when} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, when: e.target.value}})}/></div>
-              <p><b>Total: {money(bookingTotal(mentor))}</b> <span className="muted">({money(mentor.hourly_rate)} × {form.duration}h — paid from your Finance balance only after the session)</span></p>
-              <button className="btn btn-primary" disabled={busy}>Send booking request</button>
-            </form>}
-          </div></article>; })}
-        </div>
-        {!mentors.length && <LearnerEmpty>No mentors are available yet.</LearnerEmpty>}
+        {myProfile && <section className="panel"><div className="panel-head"><h2>Your mentor profile</h2></div><p><b>{money(myProfile.hourly_rate)}</b> per hour · {myProfile.topics}</p><p className="muted">{myProfile.qualifications}</p><p className="muted">{myProfile.is_available ? 'Available for sessions' : 'Not available right now'}</p></section>}
       </>}
+
+      {tab === 'incoming' && isMentor && <div className="learning-list">
+        <p className="muted">Student requests waiting for you. Accept one and it moves to My sessions, where you add the Google Meet link.</p>
+        {incoming.map(session => <section className="panel" key={session.id}>
+          <div className="panel-head"><h2>{session.topic}</h2><span className="tag">{session.status} · {session.payment_status}</span></div>
+          <p className="muted">Learner: {session.student_name} · {localTime(session.scheduled_at)} (your local time) · {session.duration_hours}h · Total {money(session.total_fee)} ({session.pricing_type === 'fixed' ? `Fixed ${money(session.agreed_amount || 0)}` : `${money(session.hourly_rate)} / hour`})</p>
+          <p className="muted">Wallet payment: {session.payment_status === 'paid' ? 'Paid' : session.payment_status === 'refunded' ? 'Refunded' : 'Unpaid — the learner pays from their Finance balance after the session.'}</p>
+          <div className="actions">
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/confirm/`, {}), 'Request accepted. Add the Meet link in My sessions.')}>Accept request</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/cancel/`, {}), 'Request cancelled. No fee is charged.')}>Decline</button>
+          </div>
+        </section>)}
+        {!incoming.length && <LearnerEmpty>No incoming requests. New booking requests from learners will appear here.</LearnerEmpty>}
+      </div>}
 
       {tab === 'requests' && <>
         {user?.role === 'learner' && <section className="panel form-panel"><div className="panel-head"><h2>Post what you are stuck on</h2></div>
@@ -200,22 +231,23 @@ export default function MentorHiring() {
       </>}
 
       {tab === 'sessions' && <div className="learning-list">
-        <p className="muted">Session fees are paid from your <Link href="/finance"><b>Finance</b></Link> balance after the session. Mentors receive 90%; the 10% platform deduction is listed in your finance history.</p>
+        <p className="muted">Session fees are paid from your <Link href="/finance"><b>Finance</b></Link> balance after the session. The full fee goes to the mentor — the 10% platform deduction is taken only when they withdraw.</p>
         {bookings.map(session => { const mine = session.student === user?.id; const rating = ratingForms[session.id] || {rating: '5', comment: ''}; return <section className="panel" key={session.id}>
           <div className="panel-head"><h2>{session.topic}</h2><span className="tag">{session.status} · {session.payment_status}</span></div>
           <p className="muted">{mine ? `Mentor: ${session.mentor_name}` : `Learner: ${session.student_name}`} · {localTime(session.scheduled_at)} (your local time) · {session.duration_hours}h · Total {money(session.total_fee)} ({session.pricing_type === 'fixed' ? `Fixed ${money(session.agreed_amount || 0)}` : `${money(session.hourly_rate)} / hour`})</p>
           {mine && session.status === 'live' && (joined[session.id] ? <p role="status"><b>You are in the class</b> · {elapsedText(session.started_at, session.ended_at)}</p> : <p><a className="btn btn-primary" href={session.meet_link} target="_blank" rel="noreferrer" onClick={() => setJoined({...joined, [session.id]: true})}>Join now</a></p>)}
-          {mine && session.status === 'confirmed' && <p className="muted">Join now will appear here once your mentor starts the session.</p>}
+          {mine && session.status === 'confirmed' && session.meet_link && <p><a className="btn btn-primary" href={session.meet_link} target="_blank" rel="noreferrer">Join Google Meet</a></p>}
+          {mine && session.status === 'confirmed' && !session.meet_link && <p className="muted">Waiting for your mentor to add the Google Meet link.</p>}
           {!mine && (session.meet_link ? <p><a className="btn btn-primary" href={session.meet_link} target="_blank" rel="noreferrer">Join Google Meet</a></p> : <p className="muted">Add the Google Meet link below — the session cannot start without it.</p>)}
           {!mine && session.status === 'live' && <p role="status"><b>Class in progress</b> · {elapsedText(session.started_at, session.ended_at)}</p>}
-          {session.status === 'completed' && session.started_at && <p className="muted">Class lasted {elapsedText(session.started_at, session.ended_at)} · Final fare {money(session.total_fee)} — mentor receives {money(Number(session.total_fee) * 0.9)} after the 10% platform deduction.</p>}
+          {session.status === 'completed' && session.started_at && <p className="muted">Class lasted {elapsedText(session.started_at, session.ended_at)} · Final fare {money(session.total_fee)} — the mentor receives the full amount when paid; the 10% platform deduction applies only when they withdraw.</p>}
           <div className="actions">
             {!mine && session.status === 'pending' && <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/confirm/`, {}), 'Booking confirmed.')}>Confirm booking</button>}
             {!mine && session.status === 'confirmed' && <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/start/`, {}), 'Session started — the learner can now join.')}>Start session</button>}
             {!mine && session.status === 'live' && <button className="btn btn-primary" disabled={busy} onClick={() => endSession(session)}>End session</button>}
             {session.status === 'confirmed' && <button className="btn btn-soft" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/complete/`, {}), 'Session marked completed.')}>Mark completed</button>}
             {(session.status === 'pending' || session.status === 'confirmed') && <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/cancel/`, {}), 'Session cancelled. No fee is charged.')}>Cancel</button>}
-            {mine && session.status === 'completed' && session.payment_status === 'unpaid' && <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/pay/`, {}), 'Paid. 90% was credited to your mentor; the 10% platform deduction is in your Finance history.')}>Pay {money(session.total_fee)} from Finance</button>}
+            {mine && session.status === 'completed' && session.payment_status === 'unpaid' && <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/pay/`, {}), 'Paid. The full amount was credited to your mentor; the 10% platform deduction applies only when they withdraw.')}>Pay {money(session.total_fee)} from Finance</button>}
             {mine && session.payment_status === 'paid' && <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/bookings/${session.id}/refund/`, {}), 'Payment refunded to your Finance balance.')}>Refund payment</button>}
           </div>
           {!mine && session.status !== 'cancelled' && <div className="field"><label>Google Meet link</label><div className="searchbar"><input type="url" placeholder="https://meet.google.com/…" value={meetLinks[session.id] ?? session.meet_link ?? ''} onChange={e => setMeetLinks({...meetLinks, [session.id]: e.target.value})}/><button className="btn btn-soft" disabled={busy} onClick={() => run(() => patch(`/mentor-hiring/bookings/${session.id}/`, {meet_link: meetLinks[session.id] || ''}), 'Meeting link saved.')}>Save link</button></div></div>}

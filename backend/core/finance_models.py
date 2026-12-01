@@ -34,6 +34,10 @@ class WithdrawalRequest(models.Model):
     method = models.CharField(max_length=10, choices=PAYMENT_METHODS)
     account_number = models.CharField(max_length=20)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1.00'))])
+    # 10% platform deduction, taken only at withdrawal (not at session
+    # payment). Set when an admin approves the payout; 0.00 until then.
+    deduction_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
+    payout_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     review_note = models.CharField(max_length=255, blank=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='reviewed_withdrawals')

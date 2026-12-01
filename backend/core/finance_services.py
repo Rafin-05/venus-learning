@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -5,6 +7,17 @@ from rest_framework.exceptions import ValidationError
 from .finance_models import TopUpRequest, WithdrawalRequest
 from .mentor_models import WalletTransaction
 from .mentor_views import locked_wallet
+
+# The 10% platform deduction is taken only here, when a mentor withdraws.
+# Session payments credit the full fee to the mentor (mentor_views.pay).
+WITHDRAWAL_DEDUCTION_RATE = Decimal('0.10')
+CENT = Decimal('0.01')
+
+
+def split_withdrawal(amount):
+    """Split a requested withdrawal into (deduction, payout)."""
+    deduction = (amount * WITHDRAWAL_DEDUCTION_RATE).quantize(CENT)
+    return deduction, amount - deduction
 
 
 def _reviewer_fields(reviewer, note):
@@ -50,16 +63,25 @@ def approve_withdrawal(withdrawal_id, reviewer=None, note=''):
         wallet = locked_wallet(withdrawal.user)
         if wallet.balance < withdrawal.amount:
             raise ValidationError('The available balance is lower than this withdrawal request.')
+        deduction, payout = split_withdrawal(withdrawal.amount)
         wallet.balance -= withdrawal.amount
         wallet.save(update_fields=['balance', 'updated_at'])
         WalletTransaction.objects.create(
             wallet=wallet, user=withdrawal.user, kind='withdrawal', status='paid', amount=-withdrawal.amount,
-            note=f'{withdrawal.get_method_display()} payout to {withdrawal.account_number}.',
+            deduction_amount=deduction, credited_amount=payout,
+            note=f'{withdrawal.get_method_display()} payout to {withdrawal.account_number}: requested {withdrawal.amount}, 10% platform deduction {deduction}, you receive {payout}.',
         )
+        WalletTransaction.objects.create(
+            wallet=None, user=None, kind='platform_deduction', status='deduction', amount=deduction,
+            deduction_amount=deduction, credited_amount=payout,
+            note=f'Platform deduction (10%) on withdrawal by {withdrawal.user}.',
+        )
+        withdrawal.deduction_amount = deduction
+        withdrawal.payout_amount = payout
         withdrawal.status = 'paid'
         for field, value in _reviewer_fields(reviewer, note).items():
             setattr(withdrawal, field, value)
-        withdrawal.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note'])
+        withdrawal.save(update_fields=['status', 'deduction_amount', 'payout_amount', 'reviewed_by', 'reviewed_at', 'review_note'])
     return withdrawal
 
 
