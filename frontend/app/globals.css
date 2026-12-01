@@ -23,6 +23,8 @@
   --danger:#f3b8b8;
   --danger-line:#5c2b33;
   --ok:#9fd6ae;
+  --ok-bg:#1e2e22;
+  --ok-line:#33523d;
   --warn-bg:#3a2c14;
   --warn:#f0c979;
 }
@@ -151,6 +153,8 @@ img{max-width:100%}
 .field{margin:16px 0}
 .field label{font-size:13px;font-weight:600;display:block;margin-bottom:8px;color:var(--text)}
 .form-error{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line);padding:12px 14px;border-radius:10px;font-size:14px}
+.success-banner{display:flex;align-items:flex-start;gap:12px;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-line);padding:14px 16px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.45}
+.success-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--ok);color:#16241a;font-size:17px;font-weight:800;line-height:1}
 .empty{padding:40px;text-align:center;border:1px dashed var(--line-strong);border-radius:12px;color:var(--muted)}
 
 /* Dashboard / portal */
