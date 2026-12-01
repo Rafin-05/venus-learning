@@ -1,2 +1,88 @@
-'use client';import {useEffect,useState} from 'react';import Link from 'next/link';import CourseCard from '../components/CourseCard';import {api,list,Course} from '../lib/api';
-export default function Home(){const[courses,setCourses]=useState<Course[]>([]);const[loading,setLoading]=useState(true);const[error,setError]=useState('');useEffect(()=>{api('/courses/').then(d=>setCourses(list(d))).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);return <><main><div className="container hero"><div><div className="eyebrow">Learning, in your orbit</div><h1>Grow into the <em>next version</em> of you.</h1><p>Thoughtful courses, practical projects, and a community that makes progress feel possible. Find your next skill and make it yours.</p><div className="actions"><Link className="btn btn-primary" href="/courses">Explore courses</Link><Link className="btn btn-ghost" href="/register">Start learning free</Link></div></div><div className="hero-art"><div className="hero-card"><strong>Learn boldly.</strong><span className="muted">One meaningful step at a time.</span></div></div></div><section className="section"><div className="container"><div className="section-head"><div><div className="eyebrow">Made for momentum</div><h2>Featured learning</h2></div><Link href="/courses" className="btn btn-soft">View all courses →</Link></div>{loading?<div className="empty">Finding the right courses…</div>:error?<div className="empty">Courses are temporarily unavailable. Please try again shortly.</div>:courses.length?<div className="cards">{courses.slice(0,3).map((c,i)=><CourseCard key={c.id} course={c} index={i}/>)}</div>:<div className="empty">No published courses yet. Check back soon.</div>}</div></section><section className="section" style={{background:'#f4e8eb'}}><div className="container" style={{textAlign:'center'}}><div className="eyebrow">A kinder way to learn</div><h2>Build skills. Keep your spark.</h2><p className="muted" style={{maxWidth:560,margin:'auto',lineHeight:1.7}}>Track your progress, celebrate small wins, and learn from instructors who care about the work behind the outcome.</p></div></section></main></>}
+'use client';
+import {useEffect,useMemo,useState} from 'react';
+import Link from 'next/link';
+import CourseCard from '../components/CourseCard';
+import {api,list,Course} from '../lib/api';
+
+export default function Home(){
+  const [courses,setCourses]=useState<Course[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [category,setCategory]=useState('All');
+  useEffect(()=>{api('/courses/').then(d=>setCourses(list(d))).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
+  const categories=useMemo(()=>['All',...Array.from(new Set(courses.map(c=>c.category).filter(Boolean)))],[courses]);
+  const visible=category==='All'?courses:courses.filter(c=>c.category===category);
+  const featured=visible.slice(0,6);
+  const upcoming=visible.slice(6,9);
+
+  return <main>
+    <div className="container hero">
+      <div>
+        <div className="eyebrow">Venus Learning</div>
+        <h1>Grow into the <em>next version</em> of you.</h1>
+        <p>Thoughtful courses, practical projects, and a community that makes progress feel possible. Find your next skill and make it yours.</p>
+        <div className="actions">
+          <Link className="btn btn-primary" href="/courses">Explore courses</Link>
+          <Link className="btn btn-ghost" href="/register">Start learning free</Link>
+        </div>
+        <p className="hero-meta"><span>Free courses</span><span>Live classes</span><span>Mentor hiring</span></p>
+      </div>
+      <div className="hero-art">
+        <div className="hero-card"><strong>Learn boldly.</strong><span className="muted">One meaningful step at a time.</span></div>
+      </div>
+    </div>
+
+    <div className="container">
+      <div className="welcome-strip">
+        <p>Welcome to Venus Learning.<small>Browse the catalog — courses marked Free are free to enrol, and your progress is saved in your workspace.</small></p>
+        <Link className="btn btn-ghost" href="/courses">Browse all courses</Link>
+      </div>
+    </div>
+
+    <section className="section" aria-labelledby="featured-heading">
+      <div className="container">
+        <div className="section-head">
+          <div><div className="eyebrow">Made for momentum</div><h2 id="featured-heading">Featured courses</h2></div>
+          <Link href="/courses" className="text-link">View all courses →</Link>
+        </div>
+        {categories.length>1&&<div className="chip-row" role="group" aria-label="Filter featured courses by category">
+          {categories.map(c=><button key={c} type="button" className="chip" aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}
+        </div>}
+        {loading?<div className="empty">Finding the right courses…</div>
+        :error?<div className="empty">Courses are temporarily unavailable. Please try again shortly.</div>
+        :featured.length?<div className="cards">{featured.map((c,i)=><CourseCard key={c.id} course={c} index={i}/>)}</div>
+        :<div className="empty">No courses in this category yet. Check back soon.</div>}
+      </div>
+    </section>
+
+    <section className="section" aria-labelledby="upcoming-heading" style={{paddingTop:0}}>
+      <div className="container">
+        <div className="section-head">
+          <div><div className="eyebrow">Keep going</div><h2 id="upcoming-heading">Upcoming sessions</h2></div>
+        </div>
+        {loading?<div className="empty">Finding the right courses…</div>
+        :error?<div className="empty">Courses are temporarily unavailable. Please try again shortly.</div>
+        :upcoming.length?<div className="panel upcoming-list">
+          {upcoming.map(c=><div className="upcoming-row" key={c.id}>
+            <div>
+              <span className="tag">{c.category||'Learning path'}</span>
+              <h3><Link href={`/courses/${c.id}`}>{c.title}</Link></h3>
+              <div className="meta"><span>By {c.instructor_name||'Venus instructor'}</span>{c.level&&<span>{c.level}</span>}{c.lesson_count!=null&&<span>{c.lesson_count} lessons</span>}</div>
+            </div>
+            <Link className="btn btn-ghost" href={`/courses/${c.id}`}>View course</Link>
+          </div>)}
+        </div>
+        :<div className="empty">Nothing scheduled beyond the featured courses yet. New live classes will appear here when instructors schedule them.</div>}
+        <p className="muted upcoming-note">Live class times appear here once an instructor schedules one.</p>
+      </div>
+    </section>
+
+    <section className="section closing" style={{paddingTop:0}}>
+      <div className="container">
+        <div className="eyebrow">A kinder way to learn</div>
+        <h2>Build skills. Keep your spark.</h2>
+        <p className="muted">Track your progress, celebrate small wins, and learn from instructors who care about the work behind the outcome.</p>
+      </div>
+    </section>
+  </main>;
+}

@@ -18,12 +18,15 @@ function imageSource(value: string | undefined, fallback: string): string {
 }
 export default function CourseCard({course, index = 0}: {course: Course; index?: number}) {
   const fallback = ['/course-1.png', '/course-2.png', '/hero-cover.png'][index % 3];
+  const isFree = course.is_free !== false;
+  const price = isFree ? 'Free' : (course.price === undefined || course.price === '' ? 'Paid course' : String(course.price));
   return <article className="course-card">
-    <div className="course-cover"><img src={imageSource(course.thumbnail, fallback)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{width:'100%',height:'100%',objectFit:'cover'}} onError={event => {event.currentTarget.onerror = null; event.currentTarget.src = fallback;}}/></div>
+    <div className="course-cover"><img src={imageSource(course.thumbnail, fallback)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => {event.currentTarget.onerror = null; event.currentTarget.src = fallback;}}/></div>
     <div className="course-body"><span className="tag">{course.category || 'Learning path'}</span>
       <h3><Link href={`/courses/${course.id}`}>{course.title}</Link></h3>
-      <p className="muted" style={{minHeight:42}}>{course.description?.slice(0,92) || 'Build practical skills with a clear, guided curriculum.'}</p>
-      <div className="meta"><span>By {course.instructor_name || 'Venus instructor'}</span><span className="stars">Rating {course.average_rating ? Number(course.average_rating).toFixed(1) : '—'}</span></div>
+      <p className="muted">{course.description?.slice(0,92) || 'Build practical skills with a clear, guided curriculum.'}</p>
+      <div className="meta"><span>By {course.instructor_name || 'Venus instructor'}</span><span className="stars">{course.average_rating ? `★ ${Number(course.average_rating).toFixed(1)} / 5` : 'Not rated yet'}</span></div>
+      <div className="course-foot"><span className={`course-price${isFree ? ' free' : ''}`}>{price}</span><span className="course-level">{course.level || 'All levels'}</span></div>
     </div>
   </article>;
 }
