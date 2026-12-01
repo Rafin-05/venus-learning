@@ -3,7 +3,7 @@ import {AdminPage,useCollection,Notice,Action,post} from '../_components';
 
 function ReviewTable({path,kind,labels}:{path:string;kind:'top-ups'|'withdrawals';labels:Record<string,string>}) {
   const {data,loading,error,reload}=useCollection<any>(path);
-  const review=async(id:number,action:'approve'|'reject')=>{await post(`${path}/${id}/${action}/`,{});reload()};
+  const review=async(id:number,action:'approve'|'reject')=>{await post(`${path}${id}/${action}/`,{});reload()};
   const pending=data.filter(x=>x.status==='pending');
   return <div className="panel"><h2>{labels.title}</h2><p className="muted">{labels.subtitle}</p><Notice error={error}/>
   {loading?<p>Loading…</p>:pending.length?<div className="table-wrap"><table className="table"><thead><tr>{kind==='top-ups'&&<th>User</th>}{kind==='withdrawals'&&<th>Instructor</th>}<th>Amount</th><th>Method</th><th>Account</th>{kind==='top-ups'&&<th>Transaction ID</th>}<th>Submitted</th><th>Actions</th></tr></thead><tbody>
