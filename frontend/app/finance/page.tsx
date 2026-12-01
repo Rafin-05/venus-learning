@@ -116,7 +116,7 @@ export default function FinancePage() {
       </section>
 
       <div className="finance-split">
-        <section className="panel" aria-labelledby="top-up-heading">
+        {summary?.role === 'learner' && <section className="panel" aria-labelledby="top-up-heading">
           <div className="panel-head"><h2 id="top-up-heading">Top up</h2><span className="tag">bKash · Nagad · Rocket</span></div>
           <p className="muted">Send the amount from your mobile wallet first, then submit the receipt details here. Balance is credited after we match the transaction ID.</p>
           <form onSubmit={submitTopUp}>
@@ -133,7 +133,7 @@ export default function FinancePage() {
             <div className="field"><label htmlFor="topup-transaction">Transaction ID from the receipt</label><input id="topup-transaction" required autoComplete="off" placeholder="e.g. BKH8J2K9QW" value={topUpForm.transaction} onChange={e => setTopUpForm({...topUpForm, transaction: e.target.value})}/></div>
             <div className="actions"><button className="btn btn-primary" disabled={busy === 'top-up'}>{busy === 'top-up' ? 'Submitting…' : 'Submit top-up'}</button></div>
           </form>
-        </section>
+        </section>}
 
         {canWithdraw ? <section className="panel" aria-labelledby="withdraw-heading">
           <div className="panel-head"><h2 id="withdraw-heading">Withdraw</h2><span className="tag">Instructors only</span></div>
