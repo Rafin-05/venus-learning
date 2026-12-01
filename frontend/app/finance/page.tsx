@@ -10,7 +10,7 @@ type Method = {value: string; label: string};
 
 type Summary = {
   balance: string; role: string; can_withdraw: boolean; payment_methods: Method[];
-  pending_top_ups: number; approved_top_ups: string; pending_withdrawals: number; paid_withdrawals: string;
+  pending_top_ups: number; approved_top_ups: string; pending_withdrawals: number; paid_withdrawals: string; paid_withdrawals_received: string;
 };
 
 type TopUp = {
@@ -20,6 +20,7 @@ type TopUp = {
 
 type Withdrawal = {
   id: number; method: string; method_label: string; account_number: string; amount: string;
+  deduction_amount: string; payout_amount: string;
   status: string; status_label: string; review_note: string; created_at: string;
 };
 
@@ -109,7 +110,7 @@ export default function FinancePage() {
         <dl className="finance-facts">
           <div><dt>Top-ups waiting for verification</dt><dd>{summary?.pending_top_ups ?? 0}</dd></div>
           <div><dt>Approved top-ups</dt><dd>{summary ? money(summary.approved_top_ups) : '—'}</dd></div>
-          {canWithdraw && <div><dt>Paid out to you</dt><dd>{summary ? money(summary.paid_withdrawals) : '—'}</dd></div>}
+          {canWithdraw && <div><dt>Paid out to you</dt><dd>{summary ? money(summary.paid_withdrawals_received) : '—'}</dd></div>}
           {canWithdraw && <div><dt>Withdrawals pending</dt><dd>{summary?.pending_withdrawals ?? 0}</dd></div>}
         </dl>
       </section>
@@ -136,7 +137,7 @@ export default function FinancePage() {
 
         {canWithdraw ? <section className="panel" aria-labelledby="withdraw-heading">
           <div className="panel-head"><h2 id="withdraw-heading">Withdraw</h2><span className="tag">Instructors only</span></div>
-          <p className="muted">Your teaching earnings can be sent to your own bKash, Nagad or Rocket number. The amount is deducted when the payout is completed.</p>
+          <p className="muted">Your teaching earnings can be sent to your own bKash, Nagad or Rocket number. The amount is deducted when the payout is completed. A 10% platform deduction applies at payout — for example, withdrawing Tk 1,000.00 pays you Tk 900.00.</p>
           <form onSubmit={submitWithdrawal}>
             <fieldset className="finance-methods"><legend>Payout service</legend>
               {methods.map(method => <label key={method.value} className={withdrawForm.method === method.value ? 'method-chip active' : 'method-chip'}>
@@ -172,10 +173,12 @@ export default function FinancePage() {
       {canWithdraw && <section className="panel" aria-labelledby="payout-history-heading">
         <div className="panel-head"><h2 id="payout-history-heading">Withdrawal requests</h2></div>
         {withdrawals.length ? <div className="table-wrap"><table className="table">
-          <thead><tr><th>Requested</th><th>Service</th><th>To</th><th>Amount</th><th>Status</th></tr></thead>
+          <thead><tr><th>Requested</th><th>Service</th><th>To</th><th>Amount requested</th><th>10% deduction</th><th>You receive</th><th>Status</th></tr></thead>
           <tbody>{withdrawals.map(row => <tr key={row.id}>
             <td>{localTime(row.created_at)}</td><td>{row.method_label}</td><td>{row.account_number}</td>
             <td className="num">{money(row.amount)}</td>
+            <td className="num">{row.status === 'paid' ? money(row.deduction_amount) : '—'}</td>
+            <td className="num">{row.status === 'paid' ? money(row.payout_amount) : '—'}</td>
             <td><span className={`tag ${statusClass(row.status)}`}>{row.status_label}</span>{row.review_note && <small className="muted verdict">{row.review_note}</small>}</td>
           </tr>)}</tbody>
         </table></div> : <LearnerEmpty>No withdrawals yet. Your first payout request will appear here.</LearnerEmpty>}
