@@ -39,6 +39,7 @@ class FinanceViewSet(viewsets.ViewSet):
             'approved_top_ups': top_ups.filter(status='approved').aggregate(total=Sum('amount'))['total'] or '0.00',
             'pending_withdrawals': withdrawals.filter(status='pending').count(),
             'paid_withdrawals': withdrawals.filter(status='paid').aggregate(total=Sum('amount'))['total'] or '0.00',
+            'paid_withdrawals_received': withdrawals.filter(status='paid').aggregate(total=Sum('payout_amount'))['total'] or '0.00',
         })
 
     @action(detail=False, methods=['get', 'post'], url_path='top-ups')

@@ -12,7 +12,6 @@ from .mentor_models import MentorOffer, MentorProfile, MentorSession, SessionRat
 from .mentor_serializers import MentorOfferSerializer, MentorProfileSerializer, MentorSessionSerializer, SessionRatingSerializer, SessionRequestSerializer, WalletTransactionSerializer
 from .permissions import Verified
 
-PLATFORM_DEDUCTION_RATE = Decimal('0.10')
 CENT = Decimal('0.01')
 
 
@@ -32,11 +31,6 @@ def get_or_create_wallet(user):
 def locked_wallet(user):
     wallet, _ = Wallet.objects.select_for_update().get_or_create(user=user)
     return wallet
-
-
-def split_fee(fee):
-    deduction = (fee * PLATFORM_DEDUCTION_RATE).quantize(CENT)
-    return deduction, fee - deduction
 
 
 class MentorProfileViewSet(viewsets.ModelViewSet):
@@ -268,13 +262,15 @@ class MentorSessionViewSet(viewsets.ModelViewSet):
         session.ended_at = ended_at
         session.save(update_fields=['status', 'ended_at', 'updated_at'])
         elapsed_minutes = max(0, int((ended_at - session.started_at).total_seconds() // 60)) if session.started_at else 0
-        deduction, credited = split_fee(session.total_fee)
+        # No platform deduction here: the full fee is credited to the mentor
+        # when the learner pays, and the 10% deduction is taken only when the
+        # mentor withdraws (see finance_services.approve_withdrawal).
         return Response({
             'session': MentorSessionSerializer(session).data,
             'elapsed_minutes': elapsed_minutes,
             'total_fee': str(session.total_fee),
-            'platform_deduction': str(deduction),
-            'credited_to_mentor': str(credited),
+            'platform_deduction': '0.00',
+            'credited_to_mentor': str(session.total_fee),
         })
 
     @action(detail=True, methods=['post'])
@@ -287,7 +283,8 @@ class MentorSessionViewSet(viewsets.ModelViewSet):
         if session.payment_status != 'unpaid':
             raise ValidationError('This session has already been paid.')
         fee = session.total_fee
-        deduction, credited = split_fee(fee)
+        # The full fee goes to the mentor. The 10% platform deduction is
+        # taken only when the mentor withdraws (finance_services).
         with transaction.atomic():
             student_wallet = locked_wallet(session.student)
             if student_wallet.balance < fee:
@@ -295,16 +292,15 @@ class MentorSessionViewSet(viewsets.ModelViewSet):
             mentor_wallet = locked_wallet(session.mentor)
             student_wallet.balance -= fee
             student_wallet.save(update_fields=['balance', 'updated_at'])
-            mentor_wallet.balance += credited
+            mentor_wallet.balance += fee
             mentor_wallet.save(update_fields=['balance', 'updated_at'])
-            breakdown = {'fee_amount': fee, 'deduction_amount': deduction, 'credited_amount': credited, 'session': session}
+            breakdown = {'fee_amount': fee, 'deduction_amount': Decimal('0.00'), 'credited_amount': fee, 'session': session}
             WalletTransaction.objects.create(wallet=student_wallet, user=session.student, kind='session_payment', status='paid', amount=-fee, note=f'Session payment for "{session.topic}".', **breakdown)
-            WalletTransaction.objects.create(wallet=mentor_wallet, user=session.mentor, kind='mentor_credit', status='credited', amount=credited, note=f'Session earning for "{session.topic}" after the 10% platform deduction.', **breakdown)
-            WalletTransaction.objects.create(wallet=None, user=None, kind='platform_deduction', status='deduction', amount=deduction, note=f'Platform deduction (10%) for "{session.topic}".', **breakdown)
+            WalletTransaction.objects.create(wallet=mentor_wallet, user=session.mentor, kind='mentor_credit', status='credited', amount=fee, note=f'Session earning for "{session.topic}" — full fee credited.', **breakdown)
             session.payment_status = 'paid'
             session.paid_at = timezone.now()
             session.save(update_fields=['payment_status', 'paid_at', 'updated_at'])
-        return Response({'session': MentorSessionSerializer(session).data, 'fee': str(fee), 'platform_deduction': str(deduction), 'credited_to_mentor': str(credited)})
+        return Response({'session': MentorSessionSerializer(session).data, 'fee': str(fee), 'platform_deduction': '0.00', 'credited_to_mentor': str(fee)})
 
     @action(detail=True, methods=['post'])
     def refund(self, request, pk=None):
@@ -314,18 +310,19 @@ class MentorSessionViewSet(viewsets.ModelViewSet):
         if session.payment_status != 'paid':
             raise ValidationError('Only a paid session can be refunded.')
         fee = session.total_fee
-        deduction, credited = split_fee(fee)
+        # The mentor was credited the full fee at payment, so the refund
+        # reverses the full fee from the mentor's balance.
         with transaction.atomic():
             student_wallet = locked_wallet(session.student)
             mentor_wallet = locked_wallet(session.mentor)
             student_wallet.balance += fee
             student_wallet.save(update_fields=['balance', 'updated_at'])
-            mentor_wallet.balance -= credited
+            mentor_wallet.balance -= fee
             mentor_wallet.save(update_fields=['balance', 'updated_at'])
-            breakdown = {'fee_amount': fee, 'deduction_amount': deduction, 'credited_amount': credited, 'session': session}
+            breakdown = {'fee_amount': fee, 'deduction_amount': Decimal('0.00'), 'credited_amount': fee, 'session': session}
             WalletTransaction.objects.filter(session=session, kind__in=('session_payment', 'mentor_credit', 'platform_deduction')).exclude(status='refunded').update(status='refunded')
             WalletTransaction.objects.create(wallet=student_wallet, user=session.student, kind='refund', status='refunded', amount=fee, note=f'Refund for "{session.topic}" — payment returned to the learner balance.', **breakdown)
-            WalletTransaction.objects.create(wallet=mentor_wallet, user=session.mentor, kind='refund', status='refunded', amount=-credited, note=f'Refund reversal for "{session.topic}" — credited amount removed.', **breakdown)
+            WalletTransaction.objects.create(wallet=mentor_wallet, user=session.mentor, kind='refund', status='refunded', amount=-fee, note=f'Refund reversal for "{session.topic}" — full credited amount removed.', **breakdown)
             session.payment_status = 'refunded'
             session.save(update_fields=['payment_status', 'updated_at'])
         return Response(MentorSessionSerializer(session).data)

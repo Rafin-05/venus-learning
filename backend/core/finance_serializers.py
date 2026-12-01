@@ -51,8 +51,8 @@ class WithdrawalRequestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WithdrawalRequest
-        fields = ('id', 'user_email', 'method', 'method_label', 'account_number', 'amount', 'status', 'status_label', 'review_note', 'created_at')
-        read_only_fields = ('id', 'status', 'status_label', 'review_note', 'created_at')
+        fields = ('id', 'user_email', 'method', 'method_label', 'account_number', 'amount', 'deduction_amount', 'payout_amount', 'status', 'status_label', 'review_note', 'created_at')
+        read_only_fields = ('id', 'deduction_amount', 'payout_amount', 'status', 'status_label', 'review_note', 'created_at')
 
     def validate_account_number(self, value):
         return clean_account_number(value)
