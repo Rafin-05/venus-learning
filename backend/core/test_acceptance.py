@@ -280,6 +280,16 @@ class CodingRatingAndStaffTests(AcceptanceBase):
         self.assertEqual(r.status_code, 200)
         ticket.refresh_from_db(); self.assertEqual(ticket.response, "Resolved"); self.assertEqual(ticket.status, "closed")
 
+    def test_support_ticket_category_defaults_and_validates(self):
+        r = self.post('/api/issues/', {'subject': 'Payment issue', 'message': 'Charged twice.', 'category': 'payment'}, user=self.learner)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['category'], 'payment')
+        r = self.post('/api/issues/', {'subject': 'Bad category', 'message': 'Nope.', 'category': 'nonsense'}, user=self.learner)
+        self.assertEqual(r.status_code, 400)
+        r = self.post('/api/issues/', {'subject': 'No category', 'message': 'Defaults.'}, user=self.learner)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['category'], 'other')
+
 
 class ContestAndAuthTests(AcceptanceBase):
     def contest(self, starts=None, ends=None):

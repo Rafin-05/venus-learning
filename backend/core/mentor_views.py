@@ -302,31 +302,6 @@ class MentorSessionViewSet(viewsets.ModelViewSet):
             session.save(update_fields=['payment_status', 'paid_at', 'updated_at'])
         return Response({'session': MentorSessionSerializer(session).data, 'fee': str(fee), 'platform_deduction': '0.00', 'credited_to_mentor': str(fee)})
 
-    @action(detail=True, methods=['post'])
-    def refund(self, request, pk=None):
-        session = self.get_object()
-        if session.student_id != request.user.id and not staff(request.user):
-            raise PermissionDenied('Only the learner who paid, or an administrator, can refund this payment.')
-        if session.payment_status != 'paid':
-            raise ValidationError('Only a paid session can be refunded.')
-        fee = session.total_fee
-        # The mentor was credited the full fee at payment, so the refund
-        # reverses the full fee from the mentor's balance.
-        with transaction.atomic():
-            student_wallet = locked_wallet(session.student)
-            mentor_wallet = locked_wallet(session.mentor)
-            student_wallet.balance += fee
-            student_wallet.save(update_fields=['balance', 'updated_at'])
-            mentor_wallet.balance -= fee
-            mentor_wallet.save(update_fields=['balance', 'updated_at'])
-            breakdown = {'fee_amount': fee, 'deduction_amount': Decimal('0.00'), 'credited_amount': fee, 'session': session}
-            WalletTransaction.objects.filter(session=session, kind__in=('session_payment', 'mentor_credit', 'platform_deduction')).exclude(status='refunded').update(status='refunded')
-            WalletTransaction.objects.create(wallet=student_wallet, user=session.student, kind='refund', status='refunded', amount=fee, note=f'Refund for "{session.topic}" — payment returned to the learner balance.', **breakdown)
-            WalletTransaction.objects.create(wallet=mentor_wallet, user=session.mentor, kind='refund', status='refunded', amount=-fee, note=f'Refund reversal for "{session.topic}" — full credited amount removed.', **breakdown)
-            session.payment_status = 'refunded'
-            session.save(update_fields=['payment_status', 'updated_at'])
-        return Response(MentorSessionSerializer(session).data)
-
 
 class SessionRatingViewSet(viewsets.ModelViewSet):
     serializer_class = SessionRatingSerializer
