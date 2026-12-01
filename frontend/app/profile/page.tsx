@@ -131,13 +131,13 @@ export default function Profile() {
           <p><Link href={`/instructors/${user.id}`} className="text-link">View your public instructor page →</Link></p>
         </div>
         <div className="panel">
-          <div className="panel-head"><h2>Mentor overview</h2><Link href="/mentor-hiring">Mentor hiring</Link></div>
+          <div className="panel-head"><h2>Mentor overview</h2><Link href="/mentor-hiring">My Mentoring</Link></div>
           {summary?.mentor_profile ? <>
             <p><b>{summary.mentor_profile.hourly_rate} Tk</b> per hour · {summary.mentor_profile.is_available ? 'Available' : 'Not available'}</p>
             <p className="muted">{summary.mentor_profile.topics}</p>
             <p><b>Qualifications</b></p>
             <p>{summary.mentor_profile.qualifications || 'Not listed yet.'}</p>
-          </> : <p className="muted">You have no mentor profile yet. <Link href="/mentor-hiring" className="text-link">Create one in Mentor hiring →</Link></p>}
+          </> : <p className="muted">You have no mentor profile yet. <Link href="/mentor-hiring" className="text-link">Create one in My Mentoring →</Link></p>}
           <div className="panel-head"><h2>Upcoming mentor sessions</h2></div>
           {upcoming.slice(0, 4).map(session => <div className="activity-row" key={session.id}><i>✦</i><span><b>{session.topic}</b> with {session.student_name}<small>{localTime(session.scheduled_at)} · {session.duration_hours}h · {session.status}</small></span></div>)}
           {!upcoming.length && <p className="muted">No upcoming mentor sessions.</p>}
