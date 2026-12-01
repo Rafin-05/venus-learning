@@ -14,6 +14,8 @@ type Booking = {id: number; student: number; student_name: string; mentor: numbe
 const money = (value: string | number) => `Tk ${Number(value).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
 const localTime = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 const toIso = (value: string) => new Date(value).toISOString();
+// Today's date in the learner's local time (YYYY-MM-DD) — the earliest bookable date.
+const todayDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export default function MentorHiring() {
   const [user, setUser] = useState<User | null>(null);
@@ -28,9 +30,9 @@ export default function MentorHiring() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  const [bookingForms, setBookingForms] = useState<Record<number, {topic: string; duration: string; when: string}>>({});
+  const [bookingForms, setBookingForms] = useState<Record<number, {topic: string; duration: string; whenDate: string; whenTime: string}>>({});
   const [requestForm, setRequestForm] = useState({topic: '', problem: '', tried: '', duration: '1', times: ''});
-  const [offerForms, setOfferForms] = useState<Record<number, {when: string; rate: string; message: string; pricing: 'hourly' | 'fixed'; amount: string}>>({});
+  const [offerForms, setOfferForms] = useState<Record<number, {whenDate: string; whenTime: string; rate: string; message: string; pricing: 'hourly' | 'fixed'; amount: string}>>({});
   const [profileForm, setProfileForm] = useState({qualifications: '', topics: '', rate: ''});
   const [meetLinks, setMeetLinks] = useState<Record<number, string>>({});
   const [ratingForms, setRatingForms] = useState<Record<number, {rating: string; comment: string}>>({});
@@ -95,9 +97,11 @@ export default function MentorHiring() {
 
   async function book(event: FormEvent, mentor: MentorProfile) {
     event.preventDefault();
-    const form = bookingForms[mentor.id] || {topic: '', duration: '1', when: ''};
-    if (!form.topic || !form.when) { setError('Add a topic and pick a time slot before booking.'); return; }
-    await run(() => post('/mentor-hiring/bookings/', {mentor: mentor.user, topic: form.topic, duration_hours: Number(form.duration), scheduled_at: toIso(form.when)}), 'Booking request sent. It stays pending until the mentor accepts it — the Meet link appears here once they set it.');
+    const form = bookingForms[mentor.id] || {topic: '', duration: '1', whenDate: '', whenTime: ''};
+    if (!form.topic || !form.whenDate || !form.whenTime) { setError('Add a topic, pick a date and pick a time before booking.'); return; }
+    const when = `${form.whenDate}T${form.whenTime}`;
+    if (new Date(when).getTime() <= Date.now()) { setError('Pick a time in the future.'); return; }
+    await run(() => post('/mentor-hiring/bookings/', {mentor: mentor.user, topic: form.topic, duration_hours: Number(form.duration), scheduled_at: toIso(when)}), 'Booking request sent. It stays pending until the mentor accepts it — the Meet link appears here once they set it.');
     setSelectedMentor(null);
   }
 
@@ -109,9 +113,11 @@ export default function MentorHiring() {
 
   async function makeOffer(event: FormEvent, request: SessionRequest) {
     event.preventDefault();
-    const form = offerForms[request.id] || {when: '', rate: '', message: '', pricing: 'hourly', amount: ''};
-    if (!form.when) { setError('Pick a time for your offer.'); return; }
-    const body: Record<string, unknown> = {session_request: request.id, proposed_time: toIso(form.when), message: form.message, pricing_type: form.pricing};
+    const form = offerForms[request.id] || {whenDate: '', whenTime: '', rate: '', message: '', pricing: 'hourly', amount: ''};
+    if (!form.whenDate || !form.whenTime) { setError('Pick a date and a time for your offer.'); return; }
+    const when = `${form.whenDate}T${form.whenTime}`;
+    if (new Date(when).getTime() <= Date.now()) { setError('Pick a time in the future.'); return; }
+    const body: Record<string, unknown> = {session_request: request.id, proposed_time: toIso(when), message: form.message, pricing_type: form.pricing};
     if (form.rate) body.hourly_rate = form.rate;
     if (form.pricing === 'fixed') {
       if (!form.amount || Number(form.amount) <= 0) { setError('A fixed-price offer needs an agreed amount above zero.'); return; }
@@ -141,15 +147,16 @@ export default function MentorHiring() {
       </div>
 
       {tab === 'browse' && <>
-        {selectedMentor && (() => { const mentor = selectedMentor; const form = bookingForms[mentor.id] || {topic: '', duration: '1', when: ''}; return <section className="panel form-panel"><div className="panel-head"><h2>Request {mentor.mentor_name}</h2><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
+        {selectedMentor && (() => { const mentor = selectedMentor; const form = bookingForms[mentor.id] || {topic: '', duration: '1', whenDate: '', whenTime: ''}; return <section className="panel form-panel"><div className="panel-head"><h2>Request {mentor.mentor_name}</h2><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
           <p><b>Expertise:</b> {mentor.topics}</p>
           <p className="muted">{mentor.qualifications}</p>
           <p className="muted">{mentor.is_available ? 'Available for sessions' : 'Not available right now'}</p>
           <form onSubmit={event => book(event, mentor)}>
             <div className="field"><label>Topic you need help with</label><input required value={form.topic} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, topic: e.target.value}})}/></div>
+            <div className="field"><label>Duration</label><select value={form.duration} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, duration: e.target.value}})}><option value="1">1 hour</option><option value="2">2 hours</option></select></div>
             <div className="form-grid">
-              <div className="field"><label>Duration</label><select value={form.duration} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, duration: e.target.value}})}><option value="1">1 hour</option><option value="2">2 hours</option></select></div>
-              <div className="field"><label>Time slot (your local time)</label><input type="datetime-local" required value={form.when} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, when: e.target.value}})}/></div>
+              <div className="field"><label>Date</label><input type="date" required min={todayDate()} value={form.whenDate} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, whenDate: e.target.value, whenTime: ''}})}/></div>
+              <div className="field"><label>Time (your local time)</label><input type="time" required disabled={!form.whenDate} value={form.whenTime} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, whenTime: e.target.value}})}/></div>
             </div>
             <p><b>Wallet cost: {money(bookingTotal(mentor))}</b> <span className="muted">({money(mentor.hourly_rate)} × {form.duration}h — paid from your Finance balance only after the session)</span></p>
             <div className="actions"><button className="btn btn-primary" disabled={busy}>Confirm request</button><button type="button" className="btn btn-ghost" onClick={() => setSelectedMentor(null)}>Back to mentors</button></div>
@@ -213,12 +220,13 @@ export default function MentorHiring() {
             {request.offers?.length > 0 && <div>{request.offers.map(offer => <div className="activity-row" key={offer.id}><i>✦</i><span><b>{offer.mentor_name}</b> — {offer.pricing_type === 'fixed' ? `Fixed ${money(offer.agreed_amount || 0)} total` : `${money(offer.hourly_rate)} / hour · total ${money(Number(offer.hourly_rate) * request.preferred_duration_hours)}`} · {localTime(offer.proposed_time)}<small>{offer.message || 'No message'} · {offer.status}</small></span>
               {user?.role === 'learner' && request.status === 'open' && offer.status === 'pending' && <button className="btn btn-soft" disabled={busy} onClick={() => run(() => post(`/mentor-hiring/offers/${offer.id}/accept/`, {}), 'Offer accepted — your session is booked. See My sessions.')}>Accept offer</button>}
             </div>)}</div>}
-            {isMentor && request.status === 'open' && request.student !== user?.id && (() => { const form = offerForms[request.id] || {when: '', rate: myProfile ? String(myProfile.hourly_rate) : '', message: '', pricing: 'hourly', amount: ''}; return <form onSubmit={event => makeOffer(event, request)}>
+            {isMentor && request.status === 'open' && request.student !== user?.id && (() => { const form = offerForms[request.id] || {whenDate: '', whenTime: '', rate: myProfile ? String(myProfile.hourly_rate) : '', message: '', pricing: 'hourly', amount: ''}; return <form onSubmit={event => makeOffer(event, request)}>
               <div className="form-grid">
-                <div className="field"><label>Proposed time (your local time)</label><input type="datetime-local" required value={form.when} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, when: e.target.value}})}/></div>
-                <div className="field"><label>Hourly rate (Tk)</label><input type="number" min="1" step="0.01" value={form.rate} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, rate: e.target.value}})}/></div>
+                <div className="field"><label>Date</label><input type="date" required min={todayDate()} value={form.whenDate} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, whenDate: e.target.value, whenTime: ''}})}/></div>
+                <div className="field"><label>Time (your local time)</label><input type="time" required disabled={!form.whenDate} value={form.whenTime} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, whenTime: e.target.value}})}/></div>
               </div>
               <div className="form-grid">
+                <div className="field"><label>Hourly rate (Tk)</label><input type="number" min="1" step="0.01" value={form.rate} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, rate: e.target.value}})}/></div>
                 <div className="field"><label>Pricing</label><select value={form.pricing} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, pricing: e.target.value as 'hourly' | 'fixed'}})}><option value="hourly">Hourly</option><option value="fixed">Fixed amount</option></select></div>
                 {form.pricing === 'fixed' && <div className="field"><label>Agreed fixed amount (Tk)</label><input type="number" min="1" step="0.01" required value={form.amount} onChange={e => setOfferForms({...offerForms, [request.id]: {...form, amount: e.target.value}})}/></div>}
               </div>

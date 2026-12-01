@@ -129,6 +129,7 @@ img{max-width:100%}
 .searchbar input:focus,.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
 .searchbar input{flex:1}
 .searchbar input::placeholder,.field input::placeholder,.field textarea::placeholder{color:var(--faint)}
+.field input[type=date],.field input[type=time]{color-scheme:dark}
 .field select option{background:var(--surface);color:var(--text)}
 
 /* Footer */
