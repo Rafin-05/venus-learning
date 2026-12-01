@@ -334,7 +334,7 @@ class TicketSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SupportTicket
-        fields = ('id', 'user', 'subject', 'message', 'response', 'status', 'created_at')
+        fields = ('id', 'user', 'subject', 'message', 'response', 'status', 'category', 'created_at')
         read_only_fields = ('id', 'user', 'response', 'status', 'created_at')
         extra_kwargs = {'message': {'max_length': 10000}}
 

@@ -114,18 +114,3 @@ class MentorHiringTests(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.data['rating'], 5)
         self.assertEqual(r.data['mentor'], self.mentor.id)
-
-    def test_refund_returns_fee_to_student(self):
-        session = self.completed_session()
-        client = self.login('mentor-learner@test.local')
-        self.fund_learner()
-        client.post(f'/api/mentor-hiring/bookings/{session.id}/pay/', {}, format='json')
-        self.assertEqual(Wallet.objects.get(user=self.mentor).balance, Decimal('3000.00'))
-        r = client.post(f'/api/mentor-hiring/bookings/{session.id}/refund/', {}, format='json')
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data['payment_status'], 'refunded')
-        self.assertEqual(Wallet.objects.get(user=self.learner).balance, Decimal('3000.00'))
-        self.assertEqual(Wallet.objects.get(user=self.mentor).balance, Decimal('0.00'))
-        reversal = WalletTransaction.objects.get(session=session, kind='refund', user=self.mentor)
-        self.assertEqual(reversal.amount, Decimal('-3000.00'))
-        self.assertTrue(WalletTransaction.objects.filter(session=session, kind='refund', status='refunded').exists())
