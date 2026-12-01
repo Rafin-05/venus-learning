@@ -11,6 +11,7 @@ type Course = { id: number; title: string; subtitle?: string; description: strin
 
 // Video is the common lesson type, so a new lesson starts as a video lesson.
 const blankLesson = () => ({ title: '', description: '', lesson_type: 'video', content: '', video_url: '', document_url: '', coding_language: '', coding_boilerplate: '', coding_expected_output: '', duration_seconds: '' as any, is_preview: false, is_required: true });
+const CODING_LANGUAGES = ['python', 'javascript', 'java', 'cpp', 'c', 'go', 'rust'];
 const assetIdFromUrl = (url: string) => url.match(/\/uploads\/([0-9a-f-]{36})\/content\//)?.[1] || '';
 
 // Video length, read the same way the learning page reads it: the
@@ -254,7 +255,7 @@ export default function CourseEditor() {
       video_url: next === 'video' ? x.video_url : '',
       document_url: next === 'document' ? x.document_url : '',
       duration_seconds: next === 'video' ? x.duration_seconds : '',
-      coding_language: next === 'coding' ? x.coding_language : '',
+      coding_language: next === 'coding' ? (x.coding_language || 'python') : '',
       coding_boilerplate: next === 'coding' ? x.coding_boilerplate : '',
       coding_expected_output: next === 'coding' ? x.coding_expected_output : '',
     }));
@@ -345,7 +346,7 @@ export default function CourseEditor() {
           <div className="field"><label htmlFor="lesson-content">Content / instructions</label><textarea id="lesson-content" rows={3} value={l.content} onChange={e => setL({ ...l, content: e.target.value })} /></div>
         </>}
         {l.lesson_type === 'coding' && <>
-          <div className="field"><label htmlFor="lesson-lang">Coding language</label><input id="lesson-lang" value={l.coding_language} onChange={e => setL({ ...l, coding_language: e.target.value })} /></div>
+          <div className="field"><label htmlFor="lesson-lang">Coding language</label><select id="lesson-lang" value={l.coding_language} onChange={e => setL({ ...l, coding_language: e.target.value })}>{CODING_LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}</select></div>
           <div className="field"><label htmlFor="lesson-boiler">Coding boilerplate</label><textarea id="lesson-boiler" rows={3} value={l.coding_boilerplate} onChange={e => setL({ ...l, coding_boilerplate: e.target.value })} /></div>
           <div className="field"><label htmlFor="lesson-output">Coding expected output</label><textarea id="lesson-output" rows={3} value={l.coding_expected_output} onChange={e => setL({ ...l, coding_expected_output: e.target.value })} /></div>
         </>}
