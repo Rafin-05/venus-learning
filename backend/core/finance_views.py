@@ -45,6 +45,8 @@ class FinanceViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get', 'post'], url_path='top-ups')
     def top_ups(self, request):
         if request.method == 'POST':
+            if request.user.role != 'learner':
+                raise PermissionDenied('Only learners can top up their balance.')
             serializer = TopUpRequestSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             top_up = serializer.save(user=request.user)
