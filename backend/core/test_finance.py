@@ -96,6 +96,14 @@ class FinanceTests(TestCase):
         self.assertEqual(self.login('fin-learner@test.local').get('/api/finance/withdrawals/').data, [])
         self.assertFalse(WithdrawalRequest.objects.exists())
 
+    def test_instructor_cannot_top_up(self):
+        r = self.login('fin-inst@test.local').post('/api/finance/top-ups/', {
+            'method': 'bkash', 'account_number': '01712345678',
+            'transaction_id': 'BKHINST1', 'amount': '500.00',
+        }, format='json')
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(TopUpRequest.objects.exists())
+
     def test_instructor_withdrawal_pays_out_from_balance(self):
         self.credit_instructor('2000.00')
         r = self.withdraw('700.00')
