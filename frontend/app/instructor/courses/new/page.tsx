@@ -2,6 +2,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PortalShell from '../../../../components/PortalShell';
+import SuccessMessage from '../../../../components/SuccessMessage';
 import AssetUpload from '../../../../components/AssetUpload';
 import { api, list, post } from '../../../../lib/api';
 
@@ -253,7 +254,7 @@ export default function NewCourse() {
         <li><span className="btn btn-soft" aria-current={step === 2 ? 'step' : undefined}>Step 3 — Submit for review</span></li>
       </ol>
       {error && <div className="form-error" role="alert">{error}</div>}
-      {notice && <p className="success">{notice}</p>}
+      {notice && <SuccessMessage>{notice}</SuccessMessage>}
 
       {step === 1 && !created && <form onSubmit={createCourse}>
         <h3>Step 1 — Course basics</h3>
