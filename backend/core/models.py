@@ -97,10 +97,17 @@ class FocusSession(models.Model):
 class Quiz(models.Model):
     course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='quizzes'); lesson=models.ForeignKey(Lesson,on_delete=models.SET_NULL,null=True,blank=True,related_name='quizzes'); title=models.CharField(max_length=200); owner=models.ForeignKey(User,on_delete=models.CASCADE); pass_percentage=models.PositiveSmallIntegerField(default=70)
     time_limit_minutes=models.PositiveIntegerField(null=True,blank=True); attempts_allowed=models.PositiveIntegerField(null=True,blank=True); shuffle_questions=models.BooleanField(default=False); shuffle_options=models.BooleanField(default=False); show_answers=models.CharField(max_length=20,default='after_review',choices=(('immediate','Immediately'),('after_review','After review'),('never','Never')))
-    # Final exam: at most one per course. It sits after all lessons, is taken
-    # only with camera monitoring, and gates the certificate. Regular quizzes
-    # (is_final=False) stay freely addable after any unit/lesson.
+    # Final exam: at most one per course. It sits after all lessons, gates the
+    # certificate, and defaults to camera/AI exam monitoring unless explicitly
+    # turned off via monitor_exam=False. Regular quizzes can also opt in with
+    # monitor_exam=True.
     is_final=models.BooleanField(default=False)
+    monitor_exam=models.BooleanField(null=True,blank=True)
+    require_fullscreen=models.BooleanField(default=False)
+
+    @property
+    def requires_monitoring(self):
+        return bool(self.is_final if self.monitor_exam is None else self.monitor_exam)
 
     def clean(self):
         # One final exam per course. No conditional UniqueConstraint here:

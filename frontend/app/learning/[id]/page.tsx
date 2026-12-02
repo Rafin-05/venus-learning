@@ -11,7 +11,7 @@ type Lesson = {id:number; title:string; description?:string; content:string; pos
 type Unit = {id:number; title:string; position:number; lessons:Lesson[]};
 type Course = {id:number; title:string; description:string; units?:Unit[]};
 type Question = {id:number; question:string; option_a:string; option_b:string; option_c?:string; option_d?:string};
-type Quiz = {id:number; title:string; is_final:boolean; pass_percentage:number; questions:Question[]};
+type Quiz = {id:number; title:string; is_final:boolean; monitor_exam?:boolean|null; is_monitored?:boolean; require_fullscreen?:boolean; pass_percentage:number; time_limit_minutes?:number|null; attempts_allowed?:number|null; questions:Question[]};
 const message = (error:unknown) => error instanceof Error ? error.message : 'The request could not be completed.';
 function safeLink(value?:string) {try {const url = new URL(value || '');return ['https:','http:'].includes(url.protocol) ? url.href : '';} catch {return '';}}
 function youtubeEmbed(value?:string, providerVideoId?:string) {
@@ -352,11 +352,55 @@ export default function Learning() {
       <p className="muted">Video progress is tracked from playback — paused time is not counted. Coding completion is awarded by the server after a passing execution.</p>
     </> : <LearnerEmpty>No lessons are available yet.</LearnerEmpty>}
     {notice && <p role="status" className="form-error">{notice}</p>}
-    {regularQuizzes.map(quiz => <section className="panel quiz-panel" style={{padding:24,marginTop:28}} key={quiz.id}><h2>{quiz.title}</h2><p className="muted">Pass mark: {quiz.pass_percentage}%. Answers are graded by the server.</p>{quiz.questions?.map(question => <fieldset key={question.id} style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" name={`quiz-${quiz.id}-question-${question.id}`} value={option} checked={answers[quiz.id]?.[String(question.id)] === option} onChange={() => setAnswers(old => ({...old,[quiz.id]:{...old[quiz.id],[String(question.id)]:option}}))}/> {text}</label> : null;})}</fieldset>)}<button className="btn btn-primary" disabled={saving || !quiz.questions?.length || quiz.questions.some(question => !answers[quiz.id]?.[String(question.id)])} onClick={() => submitQuiz(quiz)}>Submit quiz</button>{results[quiz.id] && <p role="status">{results[quiz.id].passed ? 'Passed' : 'Not yet passed'}: {results[quiz.id].score} / {results[quiz.id].total} ({Number(results[quiz.id].percentage).toFixed(1)}%)</p>}</section>)}
+    {regularQuizzes.map(quiz => {
+      const monitored = quiz.is_monitored ?? Boolean(quiz.monitor_exam);
+      return <section className="panel quiz-panel" style={{padding:24,marginTop:28}} key={quiz.id}>
+        <h2>{quiz.title}</h2>
+        <p className="muted">Pass mark: {quiz.pass_percentage}%{quiz.time_limit_minutes ? ` · ${quiz.time_limit_minutes} min limit` : ''}{quiz.attempts_allowed ? ` · ${quiz.attempts_allowed} attempt(s)` : ''}. Answers are graded by the server.</p>
+        {monitored ? (
+          <Link className="btn btn-primary" href={`/exams/${quiz.id}/proctored`}>Take monitored quiz →</Link>
+        ) : <>
+          {quiz.questions?.map(question => <fieldset key={question.id} style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" name={`quiz-${quiz.id}-question-${question.id}`} value={option} checked={answers[quiz.id]?.[String(question.id)] === option} onChange={() => setAnswers(old => ({...old,[quiz.id]:{...old[quiz.id],[String(question.id)]:option}}))}/> {text}</label> : null;})}</fieldset>)}
+          <button className="btn btn-primary" disabled={saving || !quiz.questions?.length || quiz.questions.some(question => !answers[quiz.id]?.[String(question.id)])} onClick={() => submitQuiz(quiz)}>Submit quiz</button>
+          {results[quiz.id] && <p role="status">{results[quiz.id].passed ? 'Passed' : 'Not yet passed'}: {results[quiz.id].score} / {results[quiz.id].total} ({Number(results[quiz.id].percentage).toFixed(1)}%)</p>}
+        </>}
+      </section>;
+    })}
     {resources.length > 0 && <section className="panel" style={{padding:24,marginTop:28}}><h2>Learning resources</h2>{resources.filter(r => !r.lesson || r.lesson === selected?.id).map(r => <p key={r.id}><a href={r.download_url} target="_blank" rel="noopener noreferrer" className="text-link">{r.title}</a>{r.description ? ` — ${r.description}` : ''}</p>)}</section>}
     {assignments.length > 0 && assignments.map(a => <section className="panel" style={{padding:24,marginTop:28}} key={a.id}><h2>{a.title}</h2><p>{a.instructions}</p><p className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''} · {a.accepted_types === 'file' ? 'file upload' : a.accepted_types === 'text' ? 'text response' : 'file or text'}</p>{a.accepted_types !== 'file' && <div className="field"><label htmlFor={`asg-text-${a.id}`}>Your response</label><textarea id={`asg-text-${a.id}`} rows={4} value={assignmentText[a.id] || ''} onChange={e => setAssignmentText(old => ({...old,[a.id]:e.target.value}))}/></div>}{a.accepted_types !== 'text' && <AssetUpload purpose="document" course={Number(id)} onUploaded={url => setAssignmentAsset(old => ({...old,[a.id]:url.match(/\/uploads\/([0-9a-f-]{36})\/content\//)?.[1] || ''}))} />}{assignmentAsset[a.id] && <p className="muted">File attached.</p>}<button className="btn btn-primary" disabled={saving} onClick={() => void submitAssignment(a)}>Submit assignment</button></section>)}
     {attempts.length > 0 && <section className="panel" style={{padding:24,marginTop:28}}><h2>Your quiz results</h2>{attempts.map(a => <div className="problem-row" key={a.id}><div><b>{a.quiz_title}</b><small className="muted">{a.score}/{a.total} ({Number(a.percentage).toFixed(1)}%) · {a.passed ? 'Passed' : 'Not passed'}</small></div><small className="muted">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</small></div>)}</section>}
-    {finalExam && <section className="panel quiz-panel" style={{padding:24,marginTop:28}}><h2>Final exam: {finalExam.title}</h2><p className="muted">Pass mark: {finalExam.pass_percentage}%. This exam is taken only with camera monitoring, and passing it unlocks your certificate.</p>{finalUnlocked ? <><p>All required lessons are complete — you can take the final exam now.</p><Link className="btn btn-primary" href={`/exams/${finalExam.id}/proctored`}>Take the final exam with camera monitoring →</Link></> : finalPool.length === 0 ? <p role="status">Locked — this course has no lessons yet. The instructor needs to add lessons before the final exam can be taken.</p> : <p role="status">Locked — complete {finalDone} of {finalPool.length} required lessons to unlock the final exam ({finalPool.length - finalDone} remaining).</p>}</section>}
+    {finalExam && (() => {
+      const finalMonitored = finalExam.is_monitored ?? (finalExam.monitor_exam === null || finalExam.monitor_exam === undefined ? true : finalExam.monitor_exam);
+      return <section className="panel quiz-panel" style={{padding:24,marginTop:28}}>
+        <h2>Final exam: {finalExam.title}</h2>
+        <p className="muted">
+          Pass mark: {finalExam.pass_percentage}%
+          {finalExam.time_limit_minutes ? ` · ${finalExam.time_limit_minutes} min limit` : ''}
+          {finalExam.attempts_allowed ? ` · ${finalExam.attempts_allowed} attempt(s) max` : ''}
+          {finalMonitored ? ' · Camera & AI exam monitoring required' : ''}
+          {' · Passing unlocks your certificate.'}
+        </p>
+        {finalUnlocked ? (
+          finalMonitored ? (
+            <>
+              <p>All required lessons are complete — you can take the monitored final exam now.</p>
+              <Link className="btn btn-primary" href={`/exams/${finalExam.id}/proctored`}>Take the final exam with camera monitoring →</Link>
+            </>
+          ) : (
+            <>
+              <p>All required lessons are complete — you can take the final exam below.</p>
+              {finalExam.questions?.map(question => <fieldset key={question.id} style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" name={`quiz-${finalExam.id}-question-${question.id}`} value={option} checked={answers[finalExam.id]?.[String(question.id)] === option} onChange={() => setAnswers(old => ({...old,[finalExam.id]:{...old[finalExam.id],[String(question.id)]:option}}))}/> {text}</label> : null;})}</fieldset>)}
+              <button className="btn btn-primary" disabled={saving || !finalExam.questions?.length || finalExam.questions.some(question => !answers[finalExam.id]?.[String(question.id)])} onClick={() => submitQuiz(finalExam)}>Submit final exam</button>
+              {results[finalExam.id] && <p role="status">{results[finalExam.id].passed ? 'Passed' : 'Not yet passed'}: {results[finalExam.id].score} / {results[finalExam.id].total} ({Number(results[finalExam.id].percentage).toFixed(1)}%)</p>}
+            </>
+          )
+        ) : finalPool.length === 0 ? (
+          <p role="status">Locked — this course has no lessons yet. The instructor needs to add lessons before the final exam can be taken.</p>
+        ) : (
+          <p role="status">Locked — complete {finalDone} of {finalPool.length} required lessons to unlock the final exam ({finalPool.length - finalDone} remaining).</p>
+        )}
+      </section>;
+    })()}
     </article></div>
     {focusCongrats && <div role="dialog" aria-label="Deep Focus complete" style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.6)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:50,padding:20}}>
       <div className="panel" style={{padding:32,maxWidth:480,textAlign:'center'}}>

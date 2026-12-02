@@ -5,12 +5,12 @@ export function proxy(request:NextRequest) {
   const development=process.env.NODE_ENV==='development';
   const policy=[
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development?" 'unsafe-eval'":''}`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval' https://cdn.jsdelivr.net${development?" 'unsafe-eval'":''}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' https: data: blob:",
-    "media-src 'self' https:",
-    "font-src 'self'",
-    `connect-src 'self'${development?' ws: wss:':''}`,
+    "media-src 'self' https: blob:",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    `connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com${development?' ws: wss:':''}`,
     "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
     "object-src 'none'",
     "base-uri 'self'",

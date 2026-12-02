@@ -1,56 +1,141 @@
 'use client';
 import Link from 'next/link';
 import {useParams} from 'next/navigation';
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import ProctorMonitor from '../../../../components/ProctorMonitor';
-import {api, post} from '../../../../lib/api';
+import {all, api, post} from '../../../../lib/api';
 
 /**
- * Proctored exam page. This is a wrapper around the existing quiz: it
- * loads the same quiz the learner would take on the course learning
- * page and submits answers to the same /quizzes/<id>/submit/ endpoint,
- * so quiz grading is completely unchanged. The only addition is the
- * ProctorMonitor above the questions, which runs only while the exam
- * is in progress. The questions stay locked until monitoring is active.
+ * Proctored exam page. Supports all final-exam & quiz options:
+ * - Camera & AI exam monitoring (ProctorMonitor, plus optional fullscreen enforcement)
+ * - Optional time limit (countdown timer with automatic submission on expiry)
+ * - Optional attempt limit (shows remaining attempts)
+ * - Optional question & option shuffling (maps chosen option back to original key for server grading)
+ * - Optional immediate answer review after submission
  */
 
+type OptionKey = 'a' | 'b' | 'c' | 'd';
 type Question = {id: number; question: string; option_a: string; option_b: string; option_c?: string; option_d?: string};
-type Quiz = {id: number; course: number; title: string; pass_percentage: number; questions: Question[]};
-type Result = {passed: boolean; score: number; total: number; percentage: number | string};
+type Quiz = {
+  id: number;
+  course: number;
+  title: string;
+  is_final?: boolean;
+  is_monitored?: boolean;
+  require_fullscreen?: boolean;
+  pass_percentage: number;
+  time_limit_minutes?: number | null;
+  attempts_allowed?: number | null;
+  shuffle_questions?: boolean;
+  shuffle_options?: boolean;
+  show_answers?: 'immediate' | 'after_review' | 'never';
+  questions: Question[];
+};
+type AnswerReviewItem = {question_id: number; selected: string; correct_answer: string; is_correct: boolean};
+type Result = {passed: boolean; score: number; total: number; percentage: number | string; answer_review?: AnswerReviewItem[]};
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function formatClock(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
 
 export default function ProctoredExam() {
   const {id} = useParams<{id: string}>();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [attemptCount, setAttemptCount] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [monitoring, setMonitoring] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const answersRef = useRef<Record<string, string>>({});
+  const autoSubmittedRef = useRef(false);
 
   useEffect(() => {
-    api<Quiz>(`/quizzes/${id}/`)
-      .then(setQuiz)
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    Promise.all([
+      api<Quiz>(`/quizzes/${id}/`),
+      all(`/quiz-attempts/?quiz=${id}`).catch(() => []),
+    ])
+      .then(([q, prevAttempts]) => {
+        setQuiz(q);
+        setAttemptCount(prevAttempts.length);
+        if (q.time_limit_minutes && q.time_limit_minutes > 0) {
+          setRemainingSeconds(q.time_limit_minutes * 60);
+        }
+      })
       .catch(err => setError(err instanceof Error ? err.message : 'Could not load this exam.'))
       .finally(() => setLoading(false));
   }, [id]);
 
-  async function submit() {
-    if (!quiz || !monitoring) return;
-    setSaving(true);
-    setError('');
-    try {
-      const value = await post<Result>(`/quizzes/${quiz.id}/submit/`, {answers});
-      setResult(value);
-      setStopped(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit this exam.');
-    } finally {
-      setSaving(false);
+  // Prepare display order once per loaded exam so radio clicks never re-shuffle.
+  const displayQuestions = useMemo(() => {
+    if (!quiz?.questions) return [];
+    const ordered = quiz.shuffle_questions ? shuffleArray(quiz.questions) : quiz.questions;
+    return ordered.map(q => {
+      const rawOptions = (['a', 'b', 'c', 'd'] as OptionKey[])
+        .map(key => ({key, text: q[`option_${key}`] || ''}))
+        .filter(opt => Boolean(opt.text));
+      return {
+        ...q,
+        displayOptions: quiz.shuffle_options ? shuffleArray(rawOptions) : rawOptions,
+      };
+    });
+  }, [quiz]);
+
+  const submitExam = useCallback(
+    async (payloadAnswers: Record<string, string>) => {
+      if (!quiz) return;
+      setSaving(true);
+      setError('');
+      try {
+        const value = await post<Result>(`/quizzes/${quiz.id}/submit/`, {answers: payloadAnswers});
+        setResult(value);
+        setStopped(true);
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => undefined);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not submit this exam.');
+      } finally {
+        setSaving(false);
+      }
+    },
+    [quiz],
+  );
+
+  // Countdown timer while monitoring is active and the exam has a time limit.
+  useEffect(() => {
+    if (!monitoring || result || remainingSeconds === null) return;
+    if (remainingSeconds <= 0) {
+      if (!autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        void submitExam(answersRef.current);
+      }
+      return;
     }
-  }
+    const timer = window.setInterval(() => {
+      setRemainingSeconds(prev => (prev !== null ? Math.max(0, prev - 1) : null));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [monitoring, result, remainingSeconds, submitExam]);
 
   if (loading) return <main className="container section"><p className="muted" aria-live="polite">Loading exam…</p></main>;
   if (!quiz) {
@@ -61,51 +146,121 @@ export default function ProctoredExam() {
     );
   }
 
+  const attemptsExhausted =
+    quiz.attempts_allowed !== null &&
+    quiz.attempts_allowed !== undefined &&
+    attemptCount >= quiz.attempts_allowed;
   const allAnswered = quiz.questions?.length > 0 && quiz.questions.every(q => answers[String(q.id)]);
 
   return (
     <main className="container section">
-      <div className="page-title"><div><div className="eyebrow">Monitored exam</div><h1>{quiz.title}</h1></div></div>
-      <ProctorMonitor
-        quizId={quiz.id}
-        stopped={stopped}
-        onSessionChange={() => undefined}
-        onMonitoringChange={(active, isBlocked) => { setMonitoring(active); setBlocked(isBlocked); }}
-      />
-      {blocked && (
-        <div className="panel" role="alert">
-          <h2>Answer the exam once your camera is on</h2>
-          <p className="muted">The questions below unlock as soon as the camera check passes.</p>
+      <div className="page-title">
+        <div>
+          <div className="eyebrow">{quiz.is_final ? 'Monitored Final Exam' : 'Monitored Exam'}</div>
+          <h1>{quiz.title}</h1>
+          <p className="muted" style={{margin: '6px 0 0'}}>
+            Pass mark: {quiz.pass_percentage}%
+            {quiz.time_limit_minutes ? ` · Time limit: ${quiz.time_limit_minutes} min` : ' · No time limit'}
+            {quiz.attempts_allowed ? ` · Attempts: ${attemptCount} / ${quiz.attempts_allowed} used` : ' · Unlimited attempts'}
+            {quiz.require_fullscreen ? ' · Fullscreen required' : ''}
+          </p>
         </div>
+        {monitoring && !result && remainingSeconds !== null && (
+          <div className={`tag ${remainingSeconds <= 60 ? 't-no' : 't-ok'}`} style={{fontSize: 15, padding: '8px 14px'}}>
+            Time left: {formatClock(remainingSeconds)}
+          </div>
+        )}
+      </div>
+
+      {attemptsExhausted && !result ? (
+        <div className="panel" role="alert">
+          <h2>No attempts remaining</h2>
+          <p className="muted">
+            You have used all {quiz.attempts_allowed} allowed attempt(s) for this exam.
+          </p>
+          <Link className="btn btn-primary" href={`/learning/${quiz.course}`}>Back to the course</Link>
+        </div>
+      ) : (
+        <>
+          <ProctorMonitor
+            quizId={quiz.id}
+            requireFullscreen={Boolean(quiz.require_fullscreen)}
+            stopped={stopped}
+            onSessionChange={() => undefined}
+            onMonitoringChange={(active, isBlocked) => { setMonitoring(active); setBlocked(isBlocked); }}
+          />
+          {blocked && (
+            <div className="panel" role="alert">
+              <h2>Answer the exam once your camera is on</h2>
+              <p className="muted">The questions below unlock as soon as the camera check passes.</p>
+            </div>
+          )}
+          {monitoring && !result && (
+            <section className="panel quiz-panel" style={{padding: 24, marginTop: 28}}>
+              <div className="panel-head">
+                <div>
+                  <h2>Questions ({displayQuestions.length})</h2>
+                  <p className="muted" style={{margin: '4px 0 0'}}>
+                    Pass mark: {quiz.pass_percentage}%. Answers are graded by the server. Monitoring stays on until you submit.
+                  </p>
+                </div>
+                {remainingSeconds !== null && (
+                  <b>{formatClock(remainingSeconds)} remaining</b>
+                )}
+              </div>
+              {displayQuestions.map((question, idx) => (
+                <fieldset key={question.id} style={{border: '1px solid #eadfe3', padding: 16, margin: '16px 0', borderRadius: 12}}>
+                  <legend>{idx + 1}. {question.question}</legend>
+                  {question.displayOptions.map((opt, optIdx) => (
+                    <label key={opt.key} style={{display: 'block', margin: '10px 0'}}>
+                      <input
+                        type="radio"
+                        name={`proctored-${quiz.id}-question-${question.id}`}
+                        value={opt.key}
+                        checked={answers[String(question.id)] === opt.key}
+                        onChange={() => setAnswers(old => ({...old, [String(question.id)]: opt.key}))}
+                      />{' '}
+                      <b>{String.fromCharCode(65 + optIdx)}.</b> {opt.text}
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+              {error && <p className="form-error" role="alert">{error}</p>}
+              <button className="btn btn-primary" disabled={saving || !allAnswered} onClick={() => void submitExam(answers)}>
+                {saving ? 'Submitting…' : 'Submit exam'}
+              </button>
+            </section>
+          )}
+        </>
       )}
-      {monitoring && !result && (
-        <section className="panel quiz-panel" style={{padding: 24, marginTop: 28}}>
-          <h2>Questions</h2>
-          <p className="muted">Pass mark: {quiz.pass_percentage}%. Answers are graded by the server. Monitoring stays on until you submit.</p>
-          {quiz.questions?.map(question => (
-            <fieldset key={question.id} style={{border: '1px solid #eadfe3', padding: 16, margin: '16px 0', borderRadius: 12}}>
-              <legend>{question.question}</legend>
-              {(['a', 'b', 'c', 'd'] as const).map(option => {
-                const text = question[`option_${option}`];
-                return text ? (
-                  <label key={option} style={{display: 'block', margin: '10px 0'}}>
-                    <input type="radio" name={`proctored-${quiz.id}-question-${question.id}`} value={option} checked={answers[String(question.id)] === option} onChange={() => setAnswers(old => ({...old, [String(question.id)]: option}))} /> {text}
-                  </label>
-                ) : null;
-              })}
-            </fieldset>
-          ))}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="btn btn-primary" disabled={saving || !allAnswered} onClick={() => void submit()}>
-            {saving ? 'Submitting…' : 'Submit exam'}
-          </button>
-        </section>
-      )}
+
       {result && (
         <div className="panel" role="status" style={{marginTop: 28}}>
           <h2>{result.passed ? 'Passed' : 'Not yet passed'}</h2>
           <p>{result.score} / {result.total} ({Number(result.percentage).toFixed(1)}%)</p>
           <p className="muted">Monitoring has ended and the camera is off.</p>
+          {result.answer_review && result.answer_review.length > 0 && (
+            <div style={{margin: '16px 0'}}>
+              <h3>Answer review</h3>
+              {quiz.questions.map((q, idx) => {
+                const rev = result.answer_review?.find(item => item.question_id === q.id);
+                if (!rev) return null;
+                return (
+                  <div className="problem-row" key={q.id}>
+                    <div>
+                      <b>{idx + 1}. {q.question}</b>
+                      <small className="muted">
+                        Your choice: {(rev.selected || 'none').toUpperCase()} · Correct: {rev.correct_answer.toUpperCase()}
+                      </small>
+                    </div>
+                    <span className={`tag ${rev.is_correct ? 't-ok' : 't-no'}`}>
+                      {rev.is_correct ? 'Correct' : 'Incorrect'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <Link className="btn btn-primary" href={`/learning/${quiz.course}`}>Back to the course</Link>
         </div>
       )}
