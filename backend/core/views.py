@@ -5,6 +5,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Mapping
 from datetime import timedelta
 
@@ -795,6 +796,31 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return Certificate.objects.filter(learner=self.request.user).select_related('course__instructor', 'learner').order_by('-issued_at', '-id')
+
+
+class VerifyCertificateView(APIView):
+    """Public certificate verification: anyone with a certificate number can
+    check it is real. No authentication; only the certificate's public
+    details are returned — no emails, ids or other learner data."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        number = (request.query_params.get('no') or '').strip()
+        try:
+            certificate_no = uuid.UUID(number)
+        except (ValueError, AttributeError, TypeError):
+            return Response({'valid': False, 'detail': 'No certificate matches this number.'}, status=404)
+        certificate = Certificate.objects.filter(certificate_no=certificate_no).select_related('course__instructor', 'learner').first()
+        if certificate is None:
+            return Response({'valid': False, 'detail': 'No certificate matches this number.'}, status=404)
+        return Response({
+            'valid': True,
+            'learner_name': certificate.learner.full_name,
+            'course_title': certificate.course.title,
+            'instructor_name': certificate.course.instructor.full_name,
+            'issued_at': certificate.issued_at,
+            'certificate_no': str(certificate.certificate_no),
+        })
 
 
 def focus_badges_for(user):

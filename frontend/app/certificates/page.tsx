@@ -15,7 +15,13 @@ function CertificatesContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<number | null>(null);
+  const [origin, setOrigin] = useState('');
   const downloadTriggered = useRef(false);
+
+  // The verify line on the certificate prints the site's own address, so it
+  // stays correct wherever the site is deployed. Read it after mount to
+  // avoid a server/client hydration mismatch.
+  useEffect(() => { setOrigin(window.location.origin); }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,13 +101,42 @@ function CertificatesContent() {
       </div>
       {!rows.length && <p className="non-certificate">No certificates yet. Complete every lesson, pass the final exam (or every quiz when there is no final), and finish every required assignment to qualify.</p>}
       {selectedCertificate && <article className="panel certificate selected">
-        <img src="/venus-wordmark.png" alt="Venus Learning" />
-        <p>Certificate of completion</p>
+        <span className="certificate-corner tl" aria-hidden="true" />
+        <span className="certificate-corner tr" aria-hidden="true" />
+        <span className="certificate-corner bl" aria-hidden="true" />
+        <span className="certificate-corner br" aria-hidden="true" />
+        <div className="certificate-meta">
+          <span>ID: {selectedCertificate.certificate_no}</span>
+          <span>Date Issued: {new Date(selectedCertificate.issued_at).toLocaleDateString()}</span>
+        </div>
+        <img className="certificate-wordmark" src="/venus-wordmark.png" alt="Venus Learning" />
+        <p className="certificate-title">Certificate of Completion</p>
+        <p className="certificate-certify">This is to certify that</p>
         <div className="recipient">{selectedCertificate.learner_name}</div>
-        <p>has completed the course</p>
+        <p className="certificate-certify">has successfully completed the</p>
         <h2>{selectedCertificate.course.title}</h2>
-        <p>Instructor: {selectedCertificate.course.instructor_name}</p>
-        <p>Issued {new Date(selectedCertificate.issued_at).toLocaleDateString()}<br />Certificate {selectedCertificate.certificate_no}</p>
+        <p className="certificate-instructor">Instructor: {selectedCertificate.course.instructor_name}</p>
+        <div className="certificate-bottom">
+          <div className="certificate-signature">
+            <div className="certificate-signature-script">Rafin</div>
+            <div className="certificate-signature-rule" aria-hidden="true" />
+            <div className="certificate-signature-name">Imam Hasan Rafin</div>
+            <div className="certificate-signature-title">CEO, Venus Learning</div>
+          </div>
+          <div className="certificate-seal" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="57" fill="#4a2a7a" />
+              <circle cx="60" cy="60" r="57" fill="none" stroke="#d69b55" strokeWidth="2" />
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#d69b55" strokeWidth="1" />
+              <defs><path id="seal-arc" d="M60,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" fill="none" /></defs>
+              <text fill="#ecd9a8" fontSize="12.5" fontWeight="700" letterSpacing="2.5">
+                <textPath href="#seal-arc" textLength="250">VENUS LEARNING</textPath>
+              </text>
+              <text x="60" y="70" textAnchor="middle" fill="#ecd9a8" fontSize="22" fontWeight="700">SEAL</text>
+            </svg>
+          </div>
+        </div>
+        {origin && <p className="certificate-verify">Verify this certificate at {origin}/certificates/verify?no={selectedCertificate.certificate_no} using ID {selectedCertificate.certificate_no}</p>}
         <div className="certificate-tools">
           <button className="btn btn-primary" onClick={() => print(selectedCertificate.id)}>Download PDF / Print</button>
           <p className="muted">In the print dialog, choose “Save as PDF” to download it.</p>
