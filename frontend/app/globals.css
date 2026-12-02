@@ -327,29 +327,26 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
    background with faint wavy guilloche lines, violet double border with gold
    corner ornaments, script signature, circular seal. A paper document, so it
    keeps its own light colours on purpose and prints with them. */
-.certificate{position:relative;overflow:hidden;text-align:center;color:#2c1a4d;background-color:#f7f3fd;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%23a78bda' stroke-opacity='0.16'/%3E%3C/svg%3E");background-size:140px 26px;border:3px double #5b3a8c;padding:52px 60px 40px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.certificate{position:relative;overflow:hidden;text-align:center;color:#1a2b3c;background-color:#fdfbf3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;padding:52px 60px 40px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.certificate::before{content:"";position:absolute;inset:12px;border:1.5px solid #1f7a5c;pointer-events:none}
 .certificate .certificate-wordmark{width:230px;max-width:100%}
-.certificate-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,4.5vw,44px);font-weight:700;color:#3d1f66;margin:18px 0 8px;line-height:1.2}
-.certificate-certify{font-style:italic;color:#5b3a8c;line-height:1.8;margin:0}
-.certificate .recipient{font-family:'Playfair Display',Georgia,serif;font-size:clamp(26px,4vw,38px);font-weight:700;color:#3d1f66;margin:16px 0}
-.certificate h2{font-family:'Playfair Display',Georgia,serif;font-size:clamp(24px,3.6vw,34px);font-weight:700;color:#2c1a4d;margin:10px 0;line-height:1.25}
-.certificate-instructor{color:#5b3a8c;line-height:1.8;margin:0}
-.certificate-meta{position:absolute;top:24px;right:28px;text-align:right;font-size:12px;line-height:1.6;color:#5b3a8c;max-width:46%;overflow-wrap:anywhere}
+.certificate-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,4.5vw,44px);font-weight:700;color:#14263d;margin:18px 0 8px;line-height:1.2}
+.certificate-certify{font-style:italic;color:#43566b;line-height:1.8;margin:0}
+.certificate .recipient{font-family:'Playfair Display',Georgia,serif;font-size:clamp(26px,4vw,38px);font-weight:700;color:#14263d;margin:16px 0}
+.certificate h2{font-family:'Playfair Display',Georgia,serif;font-size:clamp(24px,3.6vw,34px);font-weight:700;color:#1a2b3c;margin:10px 0;line-height:1.25}
+.certificate-instructor{color:#43566b;line-height:1.8;margin:0}
+.certificate-meta{position:absolute;top:24px;right:28px;text-align:right;font-size:12px;line-height:1.6;color:#43566b;max-width:46%;overflow-wrap:anywhere}
 .certificate-meta span{display:block}
-.certificate-corner{position:absolute;width:30px;height:30px;border:0 solid #d69b55}
-.certificate-corner.tl{top:14px;left:14px;border-top-width:3px;border-left-width:3px}
-.certificate-corner.tr{top:14px;right:14px;border-top-width:3px;border-right-width:3px}
-.certificate-corner.bl{bottom:14px;left:14px;border-bottom-width:3px;border-left-width:3px}
-.certificate-corner.br{bottom:14px;right:14px;border-bottom-width:3px;border-right-width:3px}
 .certificate-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:36px 8px 0}
 .certificate-signature{min-width:220px;text-align:center}
-.certificate-signature-script{font-family:'Brush Script MT','Segoe Script','Lucida Handwriting',cursive;font-size:40px;line-height:1.2;color:#2c1a4d}
-.certificate-signature-rule{border-top:1px solid #5b3a8c;margin:2px auto 6px;max-width:240px}
+.certificate-signature-script{font-family:'Brush Script MT','Segoe Script','Lucida Handwriting',cursive;font-size:40px;line-height:1.2;color:#1a2b3c}
+.certificate-signature-rule{border-top:1px solid #1f7a5c;margin:2px auto 6px;max-width:240px}
 .certificate-signature-name{font-weight:700;font-size:14px;line-height:1.5}
-.certificate-signature-title{font-size:13px;color:#5b3a8c;line-height:1.5}
+.certificate-signature-title{font-size:13px;color:#43566b;line-height:1.5}
 .certificate-seal{width:118px;height:118px;flex:none}
 .certificate-seal svg{width:100%;height:100%;display:block}
-.certificate-verify{font-size:12px;color:#5b3a8c;margin:28px 0 0;line-height:1.6;overflow-wrap:anywhere}
+.certificate-verify{font-size:12px;color:#43566b;margin:28px 0 0;line-height:1.6;overflow-wrap:anywhere}
+.certificate-tools{display:flex;flex-direction:column;align-items:center;gap:8px;margin:16px 0 0;text-align:center}
 @media (max-width:640px){.certificate{padding:44px 20px 32px}.certificate-meta{position:static;text-align:center;max-width:none;margin-bottom:14px}.certificate-bottom{flex-direction:column;align-items:center}}
 
 /* Public certificate verification — anyone can check a certificate number. */
