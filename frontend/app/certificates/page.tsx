@@ -100,11 +100,7 @@ function CertificatesContent() {
         </article>)}
       </div>
       {!rows.length && <p className="non-certificate">No certificates yet. Complete every lesson, pass the final exam (or every quiz when there is no final), and finish every required assignment to qualify.</p>}
-      {selectedCertificate && <article className="panel certificate selected">
-        <span className="certificate-corner tl" aria-hidden="true" />
-        <span className="certificate-corner tr" aria-hidden="true" />
-        <span className="certificate-corner bl" aria-hidden="true" />
-        <span className="certificate-corner br" aria-hidden="true" />
+      {selectedCertificate && <><article className="panel certificate selected">
         <div className="certificate-meta">
           <span>ID: {selectedCertificate.certificate_no}</span>
           <span>Date Issued: {new Date(selectedCertificate.issued_at).toLocaleDateString()}</span>
@@ -125,23 +121,23 @@ function CertificatesContent() {
           </div>
           <div className="certificate-seal" aria-hidden="true">
             <svg viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="57" fill="#4a2a7a" />
-              <circle cx="60" cy="60" r="57" fill="none" stroke="#d69b55" strokeWidth="2" />
-              <circle cx="60" cy="60" r="48" fill="none" stroke="#d69b55" strokeWidth="1" />
+              <circle cx="60" cy="60" r="57" fill="none" stroke="#1f7a5c" strokeWidth="1.5" strokeDasharray="0.5 4.5" strokeLinecap="round" />
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#1f7a5c" strokeWidth="1" />
+              <circle cx="60" cy="60" r="32" fill="none" stroke="#1f7a5c" strokeWidth="1" />
               <defs><path id="seal-arc" d="M60,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" fill="none" /></defs>
-              <text fill="#ecd9a8" fontSize="12.5" fontWeight="700" letterSpacing="2.5">
+              <text fill="#1f7a5c" fontSize="12.5" fontWeight="700" letterSpacing="2.5">
                 <textPath href="#seal-arc" textLength="250">VENUS LEARNING</textPath>
               </text>
-              <text x="60" y="70" textAnchor="middle" fill="#ecd9a8" fontSize="22" fontWeight="700">SEAL</text>
+              <text x="60" y="70" textAnchor="middle" fill="#1f7a5c" fontSize="22" fontWeight="700">SEAL</text>
             </svg>
           </div>
         </div>
         {origin && <p className="certificate-verify">Verify this certificate at {origin}/certificates/verify?no={selectedCertificate.certificate_no} using ID {selectedCertificate.certificate_no}</p>}
-        <div className="certificate-tools">
-          <button className="btn btn-primary" onClick={() => print(selectedCertificate.id)}>Download PDF / Print</button>
-          <p className="muted">In the print dialog, choose “Save as PDF” to download it.</p>
-        </div>
-      </article>}
+      </article>
+      <div className="certificate-tools">
+        <button className="btn btn-primary" onClick={() => print(selectedCertificate.id)}>Download PDF / Print</button>
+        <p className="muted">In the print dialog, choose “Save as PDF” to download it.</p>
+      </div></>}
       {badges.length > 0 && <section className="non-certificate">
         <h2>Deep Focus badges</h2>
         <p className="muted">Badges live on this website only — they never appear on a printed certificate.</p>
