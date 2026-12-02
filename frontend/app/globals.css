@@ -97,21 +97,27 @@ img{max-width:100%}
 /* Course cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .course-card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.course-card{display:flex;flex-direction:column;transition:border-color .15s ease,transform .15s ease}
-.course-card:hover{border-color:var(--line-strong);transform:translateY(-2px)}
-.course-cover{height:176px;background:var(--surface-2)}
+.course-card{display:flex;flex-direction:column;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease}
+.course-card:hover{border-color:var(--line-strong);transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.course-card:focus-within{border-color:var(--accent)}
+.course-cover{aspect-ratio:16/9;background:var(--surface-2)}
 .course-cover img{display:block;width:100%;height:100%;object-fit:cover}
 .course-body{padding:20px;display:flex;flex-direction:column;gap:0;flex:1}
 .course-body h3{font-size:18px;line-height:1.4;margin:12px 0 8px;font-weight:700}
+.course-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .course-body h3 a:hover{color:var(--accent-hover)}
 .course-body>p{font-size:14px;line-height:1.6;margin:0 0 16px;min-height:44px}
+.course-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tag{display:inline-block;color:#d8cbf7;font-size:12px;font-weight:600;background:#2e2138;border-radius:999px;padding:5px 10px}
+.course-card .tag{align-self:flex-start;color:var(--accent-hover);background:var(--accent-soft)}
+.course-card .meta .course-instructor{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.course-card .meta .stars{flex:none}
 .meta{display:flex;gap:16px;color:var(--muted);font-size:13px;flex-wrap:wrap}
 .stars{color:var(--accent)}
 .course-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:auto;padding-top:16px}
 .course-price{font-size:16px;font-weight:700}
 .course-price.free{color:var(--accent)}
-.course-level{font-size:13px;color:var(--faint)}
+.course-level{font-size:13px;color:var(--muted)}
 
 /* Upcoming sessions — rows of real courses, no invented times */
 .upcoming-list{padding:8px 24px}
