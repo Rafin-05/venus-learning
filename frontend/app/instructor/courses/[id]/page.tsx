@@ -5,6 +5,7 @@ import PortalShell from '../../../../components/PortalShell';
 import SuccessMessage from '../../../../components/SuccessMessage';
 import { api, list, patch, post } from '../../../../lib/api';
 import AssetUpload from '../../../../components/AssetUpload';
+import CourseExamPanel, { type ExamQuizItem } from '../../../../components/CourseExamPanel';
 
 type Lesson = { id: number; title: string; description?: string; lesson_type: string; content: string; video_url: string; provider?: string; provider_video_id?: string; document_url: string; coding_language: string; coding_boilerplate: string; coding_expected_output: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; unit: number };
 type Unit = { id: number; title: string; position: number; lessons: Lesson[] };
@@ -84,6 +85,7 @@ export default function CourseEditor() {
   const [reviews, setReviews] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
   const [attempts, setAttempts] = useState<any[]>([]);
+  const [quizzes, setQuizzes] = useState<ExamQuizItem[]>([]);
   const [resources, setResources] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [resourceForm, setResourceForm] = useState({ title: '', description: '', lesson: '', external_url: '', asset: '' });
@@ -96,12 +98,12 @@ export default function CourseEditor() {
     try {
       const x = await api<Course>(`/courses/${id}/`);
       setC(x);
-      const [studentData, reviewData, historyData, resourceData, assignmentData, attemptData] = await Promise.all([
+      const [studentData, reviewData, historyData, resourceData, assignmentData, quizData, attemptData] = await Promise.all([
         api(`/courses/${id}/students/`), api(`/courses/${id}/reviews/`), api(`/courses/${id}/review-history/`).catch(() => []),
-        api(`/resources/?course=${id}`), api(`/assignments/?course=${id}`), api(`/quiz-attempts/?course=${id}`).catch(() => []),
+        api(`/resources/?course=${id}`), api(`/assignments/?course=${id}`), api(`/quizzes/?course=${id}`).catch(() => []), api(`/quiz-attempts/?course=${id}`).catch(() => []),
       ]);
       setStudents(list(studentData)); setReviews(list(reviewData)); setHistory(list(historyData));
-      setResources(list(resourceData)); setAssignments(list(assignmentData)); setAttempts(list(attemptData));
+      setResources(list(resourceData)); setAssignments(list(assignmentData)); setQuizzes(list(quizData)); setAttempts(list(attemptData));
       setF({
         title: x.title, subtitle: x.subtitle || '', description: x.description, category: x.category, subcategory: x.subcategory || '',
         level: x.level || '', language: x.language || 'en', thumbnail: x.thumbnail || '', promo_video_url: x.promo_video_url || '',
@@ -412,6 +414,13 @@ export default function CourseEditor() {
         {editUnit && <button type="button" className="btn btn-soft" onClick={() => { setEditUnit(null); setUnitTitle(''); }}>Cancel</button>}
       </form>
     </div>
+
+    <CourseExamPanel
+      courseId={courseId}
+      quizzes={quizzes}
+      lessons={allLessons.map(x => ({ id: x.id, title: x.title }))}
+      onReload={load}
+    />
 
     <div className="panel"><h2>Learning resources</h2><p className="muted">PDF and other files for the course, or attached to one lesson. Only enrolled learners can download them.</p>
       {resources.length === 0 ? <p className="muted">No resources yet.</p> : resources.map((r: any) => <div className="problem-row" key={r.id}><div><b>{r.title}</b><small className="muted">{r.lesson ? `Lesson ${r.lesson}` : 'Course level'} · {r.original_name || r.external_url || ''}</small></div><span><a className="btn btn-soft" href={r.download_url} target="_blank" rel="noopener noreferrer">Open</a> <button className="btn btn-soft" onClick={() => void remove(`/resources/${r.id}/`)}>Delete</button></span></div>)}

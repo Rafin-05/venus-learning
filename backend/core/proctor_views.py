@@ -65,11 +65,16 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         quiz = serializer.validated_data["quiz"]
         if not Enrollment.objects.filter(learner=user, course=quiz.course).exists():
             raise PermissionDenied("Enrollment is required.")
-        if ProctoredExamSession.objects.filter(
+        # If an earlier browser tab was closed or refreshed before ending,
+        # close that orphaned session rather than locking the learner out.
+        now = timezone.now()
+        for stale in ProctoredExamSession.objects.filter(
             learner=user, quiz=quiz, status="active"
-        ).exists():
-            raise ValidationError("You already have an active proctored session for this exam.")
-        serializer.save(learner=user, course=quiz.course, consent_at=timezone.now())
+        ):
+            stale.ended_at = now
+            stale.status = "flagged" if stale.risk_score >= FLAG_THRESHOLD else "completed"
+            stale.save(update_fields=["ended_at", "status"])
+        serializer.save(learner=user, course=quiz.course, consent_at=now)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)

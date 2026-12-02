@@ -147,3 +147,63 @@ class ProctoringTests(TestCase):
         r = client.post(f'/api/proctoring/{session_id}/end/', {}, format='json')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data['status'], 'flagged')
+
+    def test_instructor_creates_monitored_final_exam_with_options_and_links_attempt(self):
+        instructor = self.login('proc-inst@test.local')
+        r = instructor.post('/api/quizzes/', {
+            'course': self.course.id,
+            'title': 'Monitored Final Exam',
+            'is_final': True,
+            'monitor_exam': True,
+            'require_fullscreen': True,
+            'pass_percentage': 75,
+            'time_limit_minutes': 45,
+            'attempts_allowed': 2,
+            'shuffle_questions': True,
+            'shuffle_options': True,
+            'show_answers': 'immediate',
+            'questions': [{
+                'question': 'What is 3 + 3?',
+                'option_a': '5',
+                'option_b': '6',
+                'option_c': '7',
+                'option_d': '8',
+                'correct_answer': 'b',
+            }],
+        }, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        final_id = r.data['id']
+        self.assertTrue(r.data['is_final'])
+        self.assertTrue(r.data['is_monitored'])
+        self.assertTrue(r.data['require_fullscreen'])
+        self.assertEqual(r.data['time_limit_minutes'], 45)
+        self.assertEqual(r.data['attempts_allowed'], 2)
+        self.assertTrue(r.data['shuffle_questions'])
+        self.assertTrue(r.data['shuffle_options'])
+        self.assertEqual(r.data['show_answers'], 'immediate')
+
+        # Adding a final exam to an approved course sends it to pending review;
+        # once approved by admin, learners see and take the monitored exam.
+        self.assertEqual(
+            self.login('proc-admin@test.local').post(f'/api/courses/{self.course.id}/approve/', {}, format='json').status_code,
+            200,
+        )
+
+        learner = self.login('proc-learner@test.local')
+        q_id = str(r.data['questions'][0]['id'])
+        # Unmonitored submit is blocked.
+        self.assertEqual(learner.post(f'/api/quizzes/{final_id}/submit/', {'answers': {q_id: 'b'}}, format='json').status_code, 403)
+        # Orphaned active session is cleanly replaced rather than locking the learner out.
+        first_session = learner.post('/api/proctoring/', {'quiz': final_id, 'consent_given': True}, format='json')
+        self.assertEqual(first_session.status_code, 201)
+        second_session = learner.post('/api/proctoring/', {'quiz': final_id, 'consent_given': True}, format='json')
+        self.assertEqual(second_session.status_code, 201)
+        self.assertEqual(ProctoredExamSession.objects.get(pk=first_session.data['id']).status, 'completed')
+
+        submit = learner.post(f'/api/quizzes/{final_id}/submit/', {'answers': {q_id: 'b'}}, format='json')
+        self.assertEqual(submit.status_code, 200, submit.data)
+        self.assertTrue(submit.data['passed'])
+        self.assertEqual(len(submit.data.get('answer_review', [])), 1)
+        self.assertTrue(submit.data['answer_review'][0]['is_correct'])
+        active_row = ProctoredExamSession.objects.get(pk=second_session.data['id'])
+        self.assertEqual(active_row.quiz_attempt_id, submit.data['id'])

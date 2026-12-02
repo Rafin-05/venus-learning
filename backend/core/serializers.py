@@ -358,11 +358,22 @@ class QuestionSerializer(serializers.ModelSerializer):
 
 class QuizSerializer(serializers.ModelSerializer):
     questions = QuestionSerializer(many=True)
+    is_monitored = serializers.BooleanField(source='requires_monitoring', read_only=True)
 
     class Meta:
         model = Quiz
-        fields = ('id', 'course', 'lesson', 'title', 'is_final', 'pass_percentage', 'time_limit_minutes', 'attempts_allowed', 'shuffle_questions', 'shuffle_options', 'show_answers', 'questions', 'owner')
-        read_only_fields = ('id', 'owner')
+        fields = ('id', 'course', 'lesson', 'title', 'is_final', 'monitor_exam', 'is_monitored', 'require_fullscreen', 'pass_percentage', 'time_limit_minutes', 'attempts_allowed', 'shuffle_questions', 'shuffle_options', 'show_answers', 'questions', 'owner')
+        read_only_fields = ('id', 'owner', 'is_monitored')
+
+    def validate_time_limit_minutes(self, value):
+        if value is not None and not 1 <= value <= 600:
+            raise serializers.ValidationError('Time limit must be between 1 and 600 minutes.')
+        return value
+
+    def validate_attempts_allowed(self, value):
+        if value is not None and not 1 <= value <= 100:
+            raise serializers.ValidationError('Attempts allowed must be between 1 and 100.')
+        return value
 
     def validate(self, attrs):
         # One final exam per course (same rule as Quiz.clean(); see models.py

@@ -1165,13 +1165,19 @@ class QuizViewSet(viewsets.ModelViewSet):
         quiz = self.get_object()
         if request.user.role != 'learner' or not course_is_published(quiz.course) or not Enrollment.objects.filter(learner=request.user, course=quiz.course).exists():
             raise PermissionDenied('Enrollment is required.')
-        if quiz.is_final:
-            # The final exam is taken only through the monitored route
-            # (/exams/<id>/proctored), which opens an active proctoring
-            # session before the learner answers. A direct unmonitored
-            # submit has no such session and is refused.
-            if not ProctoredExamSession.objects.filter(learner=request.user, quiz=quiz, status='active').exists():
-                raise PermissionDenied('The final exam must be taken with camera monitoring.')
+        active_proctor = None
+        if quiz.requires_monitoring:
+            # Monitored exams are taken only through /exams/<id>/proctored,
+            # which opens an active proctoring session before answering.
+            active_proctor = ProctoredExamSession.objects.filter(
+                learner=request.user, quiz=quiz, status='active'
+            ).order_by('-started_at', '-id').first()
+            if not active_proctor:
+                raise PermissionDenied(
+                    'The final exam must be taken with camera monitoring.'
+                    if quiz.is_final else
+                    'This exam must be taken with camera monitoring.'
+                )
         require_object_body(request)
         if quiz.attempts_allowed is not None and QuizAttempt.objects.filter(learner=request.user, quiz=quiz).count() >= quiz.attempts_allowed:
             return Response({'detail': 'No attempts remain for this quiz.'}, status=409)
@@ -1182,8 +1188,22 @@ class QuizViewSet(viewsets.ModelViewSet):
         score = sum(answers.get(str(question.id)) == question.correct_answer for question in questions)
         percentage = score * 100 / len(questions)
         attempt = QuizAttempt.objects.create(learner=request.user, quiz=quiz, score=score, total=len(questions), percentage=percentage, passed=percentage >= quiz.pass_percentage, answers=answers)
+        if active_proctor is not None and active_proctor.quiz_attempt_id is None:
+            active_proctor.quiz_attempt = attempt
+            active_proctor.save(update_fields=['quiz_attempt'])
         activity(request.user)
-        return Response(AttemptSerializer(attempt).data)
+        payload = AttemptSerializer(attempt).data
+        if quiz.show_answers == 'immediate':
+            payload['answer_review'] = [
+                {
+                    'question_id': question.id,
+                    'selected': answers.get(str(question.id), ''),
+                    'correct_answer': question.correct_answer,
+                    'is_correct': answers.get(str(question.id)) == question.correct_answer,
+                }
+                for question in questions
+            ]
+        return Response(payload)
 
 
 def validated_answers(value, questions):

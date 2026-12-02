@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import PortalShell from '../../../../components/PortalShell';
 import SuccessMessage from '../../../../components/SuccessMessage';
 import AssetUpload from '../../../../components/AssetUpload';
+import CourseExamPanel, { type ExamQuizItem } from '../../../../components/CourseExamPanel';
 import { api, list, post } from '../../../../lib/api';
 
 // Multi-page course creation.
@@ -28,15 +29,13 @@ import { api, list, post } from '../../../../lib/api';
 //   "draft" from creation; the review record, and the admin queue entry it
 //   represents, are only created by this final call, which also requires
 //   at least one unit and one lesson.)
-type Question = { question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct_answer: string };
 type Category = { id: number; name: string };
-type QuizItem = { id: number; title: string; is_final: boolean; pass_percentage: number; questions: Question[] };
+type QuizItem = ExamQuizItem;
 type AssignmentItem = { id: number; title: string; max_points: number; due_at?: string | null };
 type CurrLesson = { id: number; title: string; lesson_type: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; provider_video_id?: string };
 type CurrUnit = { id: number; title: string; position: number; lessons: CurrLesson[] };
 type CreatedCourse = { id: number; title: string; status?: string };
 
-const blankQ = (): Question => ({ question: '', option_a: '', option_b: '', option_c: '', option_d: '', correct_answer: 'a' });
 const blankLesson = () => ({ title: '', description: '', lesson_type: 'video', content: '', video_url: '', document_url: '', coding_language: 'python', coding_boilerplate: '', coding_expected_output: '', duration_seconds: '' as any, is_preview: false, is_required: true });
 const CODING_LANGUAGES = ['python', 'javascript', 'java', 'cpp', 'c', 'go', 'rust'];
 
@@ -62,15 +61,14 @@ export default function NewCourse() {
 
   // Per-unit add panel: which unit the open form belongs to, and what kind.
   const [targetUnit, setTargetUnit] = useState<number | null>(null);
-  const [addKind, setAddKind] = useState<'lesson' | 'quiz' | 'assignment' | 'final' | ''>('');
+  const [addKind, setAddKind] = useState<'lesson' | 'assignment' | ''>('');
+  const [examOpenRequest, setExamOpenRequest] = useState<{ kind: 'final' | 'quiz'; seq: number } | null>(null);
   const [unitTitle, setUnitTitle] = useState('');
   const [lesson, setLesson] = useState<any>(blankLesson());
-  const [quizTitle, setQuizTitle] = useState('');
-  const [passPercentage, setPassPercentage] = useState(70);
-  const [questions, setQuestions] = useState<Question[]>([blankQ()]);
   const [asg, setAsg] = useState({ title: '', instructions: '', due_at: '', max_points: 100, rubric: '', accepted_types: 'both', is_required: false });
 
   const existingFinal = quizzes.find(q => q.is_final);
+  const allCurrLessons = units.flatMap(u => u.lessons.map(l => ({ id: l.id, title: `${u.title}: ${l.title}` })));
   const outcomes = f.outcomesText.split('\n').map(s => s.trim()).filter(Boolean);
   const lessonCount = units.reduce((n, u) => n + u.lessons.length, 0);
   const canSubmit = units.length > 0 && lessonCount > 0;
@@ -141,9 +139,15 @@ export default function NewCourse() {
 
   // ---- Step 2: lesson inside a unit (only after the unit exists) ----
   const pickAddKind = (unitId: number, kind: 'lesson' | 'quiz' | 'assignment' | 'final' | '') => {
+    setError('');
+    if (kind === 'final' || kind === 'quiz') {
+      setTargetUnit(null);
+      setAddKind('');
+      setExamOpenRequest({ kind, seq: Date.now() });
+      return;
+    }
     setTargetUnit(kind ? unitId : null);
     setAddKind(kind);
-    setError('');
     if (kind === 'lesson') setLesson(blankLesson());
   };
 
@@ -188,49 +192,29 @@ export default function NewCourse() {
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  // ---- Step 2: quiz / assignment / final exam, created from inside a unit ----
+  // ---- Step 2: assignment created from inside a unit ----
   const saveContent = async (e: FormEvent) => {
     e.preventDefault();
-    if (!created || (addKind !== 'assignment' && addKind !== 'quiz' && addKind !== 'final')) return;
+    if (!created || addKind !== 'assignment') return;
     setError(''); setNotice('');
-    if (addKind === 'assignment') {
-      if (!asg.title.trim() || !asg.instructions.trim()) { setError('Assignment title and instructions are required.'); return; }
-      setBusy(true);
-      try {
-        await post('/assignments/', {
-          course: created.id, title: asg.title.trim(), instructions: asg.instructions.trim(),
-          due_at: asg.due_at || null, max_points: asg.max_points, rubric: asg.rubric.trim(),
-          accepted_types: asg.accepted_types, is_required: asg.is_required,
-        });
-        setAsg({ title: '', instructions: '', due_at: '', max_points: 100, rubric: '', accepted_types: 'both', is_required: false });
-        setNotice('Assignment added.');
-        await loadCurriculum(created.id);
-      } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
-      return;
-    }
-    const isFinal = addKind === 'final';
-    if (!quizTitle.trim()) { setError(isFinal ? 'Final exam title is required.' : 'Quiz title is required.'); return; }
-    if (questions.some(q => { const options = { a: q.option_a, b: q.option_b, c: q.option_c, d: q.option_d }; return !q.question.trim() || !q.option_a.trim() || !q.option_b.trim() || !(options as Record<string, string>)[q.correct_answer]?.trim(); })) {
-      setError('Every question needs its text, options A and B, and a correct answer that points to a filled-in option. Options C and D are optional.'); return;
-    }
-    if (passPercentage < 1 || passPercentage > 100) { setError('Pass mark must be between 1 and 100.'); return; }
-    if (isFinal && existingFinal) { setError(`This course already has a final exam (“${existingFinal.title}”).`); return; }
+    if (!asg.title.trim() || !asg.instructions.trim()) { setError('Assignment title and instructions are required.'); return; }
     setBusy(true);
     try {
-      await post('/quizzes/', {
-        course: created.id, title: quizTitle.trim(), is_final: isFinal,
-        pass_percentage: passPercentage, questions,
+      await post('/assignments/', {
+        course: created.id, title: asg.title.trim(), instructions: asg.instructions.trim(),
+        due_at: asg.due_at || null, max_points: asg.max_points, rubric: asg.rubric.trim(),
+        accepted_types: asg.accepted_types, is_required: asg.is_required,
       });
-      setQuizTitle(''); setPassPercentage(70); setQuestions([blankQ()]);
-      setNotice(isFinal ? 'Final exam added. It sits after all lessons, is taken only with camera monitoring, and passing it unlocks the certificate.' : 'Quiz added.');
+      setAsg({ title: '', instructions: '', due_at: '', max_points: 100, rubric: '', accepted_types: 'both', is_required: false });
+      setNotice('Assignment added.');
       await loadCurriculum(created.id);
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  const removeContent = async (kind: 'quiz' | 'assignment', id: number) => {
-    if (!created || !window.confirm('Delete this item? This cannot be undone.')) return;
+  const removeContent = async (kind: 'assignment', id: number) => {
+    if (!created || !window.confirm('Delete this assignment? This cannot be undone.')) return;
     setBusy(true);
-    try { await api(kind === 'quiz' ? `/quizzes/${id}/` : `/assignments/${id}/`, { method: 'DELETE' }); await loadCurriculum(created.id); }
+    try { await api(`/assignments/${id}/`, { method: 'DELETE' }); await loadCurriculum(created.id); }
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
@@ -308,8 +292,8 @@ export default function NewCourse() {
       </div>}
 
       {step === 2 && created && <>
-        <h3>Step 2 — Curriculum</h3>
-        <p className="muted">Create a unit first. Its lessons, quizzes, assignments and the final exam are added inside it — they never appear before the unit exists.</p>
+        <h3>Step 2 — Curriculum &amp; Final Exam</h3>
+        <p className="muted">Create your units and lessons first, then configure your course Final Exam (with camera &amp; AI exam monitoring) in the panel below.</p>
 
         {units.length === 0 && <p className="muted">No units yet. Create your first unit below to get started.</p>}
         {units.map((u, ui) => <div className="panel" key={u.id}>
@@ -320,12 +304,11 @@ export default function NewCourse() {
           <div className="field"><label htmlFor={`add-${u.id}`}>Add to this unit</label>
             <select id={`add-${u.id}`} value={targetUnit === u.id ? addKind : ''} onChange={e => pickAddKind(u.id, e.target.value as 'lesson' | 'quiz' | 'assignment' | 'final' | '')}>
               <option value="">Choose what to add…</option>
-              <option value="lesson">Lesson</option>
+              <option value="lesson">Lesson (Video / Document / Coding)</option>
               <option value="assignment">Assignment</option>
-              <option value="quiz">Quiz</option>
-              <option value="final" disabled={!!existingFinal}>Final exam{existingFinal ? ' — already set' : ''}</option>
+              <option value="quiz">Quiz (opens quiz &amp; monitoring panel)</option>
+              <option value="final">Final exam with exam monitoring{existingFinal ? ' (edit existing)' : ''}</option>
             </select>
-            {addKind === 'final' && targetUnit === u.id && <small className="muted">Only one final exam per course. It appears after all lessons, is taken only with camera monitoring, and passing it unlocks the certificate.{existingFinal ? ` This course already has one (“${existingFinal.title}”).` : ''}</small>}
           </div>
 
           {targetUnit === u.id && addKind === 'lesson' && <form onSubmit={saveLesson}>
@@ -355,27 +338,15 @@ export default function NewCourse() {
             <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
           </form>}
 
-          {targetUnit === u.id && (addKind === 'quiz' || addKind === 'final' || addKind === 'assignment') && <form onSubmit={saveContent}>
-            {addKind === 'assignment' ? <>
-              <div className="field"><label htmlFor="asg-title">Assignment title *</label><input id="asg-title" required value={asg.title} onChange={e => setAsg({ ...asg, title: e.target.value })} /></div>
-              <div className="field"><label htmlFor="asg-inst">Instructions *</label><textarea id="asg-inst" rows={3} required value={asg.instructions} onChange={e => setAsg({ ...asg, instructions: e.target.value })} /></div>
-              <div className="field"><label htmlFor="asg-due">Due date (optional)</label><input id="asg-due" type="datetime-local" value={asg.due_at} onChange={e => setAsg({ ...asg, due_at: e.target.value })} /></div>
-              <div className="field"><label htmlFor="asg-points">Points</label><input id="asg-points" type="number" min="1" value={asg.max_points} onChange={e => setAsg({ ...asg, max_points: Number(e.target.value) })} /></div>
-              <div className="field"><label htmlFor="asg-rubric">Rubric</label><textarea id="asg-rubric" rows={2} value={asg.rubric} onChange={e => setAsg({ ...asg, rubric: e.target.value })} /></div>
-              <div className="field"><label htmlFor="asg-type">Accepted submission</label><select id="asg-type" value={asg.accepted_types} onChange={e => setAsg({ ...asg, accepted_types: e.target.value })}><option value="both">File or text</option><option value="file">File upload</option><option value="text">Text response</option></select></div>
-              <div className="field"><label><input type="checkbox" checked={asg.is_required} onChange={e => setAsg({ ...asg, is_required: e.target.checked })} /> Required for course completion</label></div>
-            </> : <>
-              <div className="field"><label htmlFor="quiz-title">{addKind === 'final' ? 'Final exam title *' : 'Quiz title *'}</label><input id="quiz-title" required value={quizTitle} onChange={e => setQuizTitle(e.target.value)} /></div>
-              <div className="field"><label htmlFor="pass">Pass mark (%)</label><input id="pass" type="number" min="1" max="100" required value={passPercentage} onChange={e => setPassPercentage(Number(e.target.value))} /></div>
-              {questions.map((q, i) => <fieldset key={i} className="panel"><legend>Question {i + 1}</legend>
-                <div className="field"><label htmlFor={`question-${i}`}>Question</label><textarea id={`question-${i}`} required rows={2} value={q.question} onChange={e => setQuestions(questions.map((x, j) => j === i ? { ...x, question: e.target.value } : x))} /></div>
-                {(['a', 'b', 'c', 'd'] as const).map(key => <div className="field" key={key}><label htmlFor={`option-${i}-${key}`}>Option {key.toUpperCase()}{(key === 'c' || key === 'd') ? ' (optional)' : ''}</label><input id={`option-${i}-${key}`} required={key === 'a' || key === 'b'} value={q[`option_${key}`]} onChange={e => setQuestions(questions.map((x, j) => j === i ? { ...x, [`option_${key}`]: e.target.value } : x))} /></div>)}
-                <div className="field"><label htmlFor={`answer-${i}`}>Correct answer</label><select id={`answer-${i}`} value={q.correct_answer} onChange={e => setQuestions(questions.map((x, j) => j === i ? { ...x, correct_answer: e.target.value } : x))}><option value="a">Option A</option><option value="b">Option B</option><option value="c">Option C</option><option value="d">Option D</option></select></div>
-                {questions.length > 1 && <button type="button" className="btn btn-soft" onClick={() => setQuestions(questions.filter((_, j) => j !== i))}>Remove question</button>}
-              </fieldset>)}
-              <button type="button" className="btn btn-soft" onClick={() => setQuestions([...questions, blankQ()])}>+ Add question</button>{' '}
-            </>}
-            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : addKind === 'assignment' ? 'Add assignment' : addKind === 'final' ? 'Add final exam' : 'Add quiz'}</button>{' '}
+          {targetUnit === u.id && addKind === 'assignment' && <form onSubmit={saveContent}>
+            <div className="field"><label htmlFor="asg-title">Assignment title *</label><input id="asg-title" required value={asg.title} onChange={e => setAsg({ ...asg, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="asg-inst">Instructions *</label><textarea id="asg-inst" rows={3} required value={asg.instructions} onChange={e => setAsg({ ...asg, instructions: e.target.value })} /></div>
+            <div className="field"><label htmlFor="asg-due">Due date (optional)</label><input id="asg-due" type="datetime-local" value={asg.due_at} onChange={e => setAsg({ ...asg, due_at: e.target.value })} /></div>
+            <div className="field"><label htmlFor="asg-points">Points</label><input id="asg-points" type="number" min="1" value={asg.max_points} onChange={e => setAsg({ ...asg, max_points: Number(e.target.value) })} /></div>
+            <div className="field"><label htmlFor="asg-rubric">Rubric</label><textarea id="asg-rubric" rows={2} value={asg.rubric} onChange={e => setAsg({ ...asg, rubric: e.target.value })} /></div>
+            <div className="field"><label htmlFor="asg-type">Accepted submission</label><select id="asg-type" value={asg.accepted_types} onChange={e => setAsg({ ...asg, accepted_types: e.target.value })}><option value="both">File or text</option><option value="file">File upload</option><option value="text">Text response</option></select></div>
+            <div className="field"><label><input type="checkbox" checked={asg.is_required} onChange={e => setAsg({ ...asg, is_required: e.target.checked })} /> Required for course completion</label></div>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add assignment'}</button>{' '}
             <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
           </form>}
 
@@ -395,13 +366,20 @@ export default function NewCourse() {
           </form>
         </div>
 
-        <div className="panel">
-          <h3>Quizzes, assignments &amp; final exam in this course</h3>
-          {quizzes.length === 0 && assignments.length === 0 && <p className="muted">Nothing added yet — use the “Add to this unit” dropdown inside a unit above.</p>}
-          {quizzes.map(q => <div className="problem-row" key={`q-${q.id}`}><div><b>{q.title}{q.is_final ? ' — Final exam' : ''}</b><small className="muted">{q.questions.length} question(s) · pass {q.pass_percentage}%{q.is_final ? ' · monitored · gates the certificate' : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('quiz', q.id)}>Delete</button></span></div>)}
-          {assignments.map(a => <div className="problem-row" key={`a-${a.id}`}><div><b>{a.title} — Assignment</b><small className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('assignment', a.id)}>Delete</button></span></div>)}
-          <p className="muted">Quizzes, assignments and the final exam belong to the course, not to one unit — that is how the API stores them — so they are listed here together, even though you add them from inside a unit.</p>
-        </div>
+        <CourseExamPanel
+          courseId={created.id}
+          quizzes={quizzes}
+          lessons={allCurrLessons}
+          onReload={() => loadCurriculum(created.id)}
+          openRequest={examOpenRequest}
+        />
+
+        {assignments.length > 0 && (
+          <div className="panel">
+            <h3>Assignments in this course</h3>
+            {assignments.map(a => <div className="problem-row" key={`a-${a.id}`}><div><b>{a.title} — Assignment</b><small className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('assignment', a.id)}>Delete</button></span></div>)}
+          </div>
+        )}
 
         <div className="panel">
           <h3>Step 3 — Submit for admin review</h3>
@@ -409,7 +387,7 @@ export default function NewCourse() {
           <ul>
             <li>{units.length > 0 ? '✓' : '○'} At least one unit — {units.length} added</li>
             <li>{lessonCount > 0 ? '✓' : '○'} At least one lesson — {lessonCount} added</li>
-            <li>{existingFinal ? '✓' : '○'} Final exam — {existingFinal ? `“${existingFinal.title}”` : 'not added (optional)'}</li>
+            <li>{existingFinal ? '✓' : '○'} Final exam — {existingFinal ? `“${existingFinal.title}” (${(existingFinal.is_monitored ?? existingFinal.is_final) ? 'camera & AI monitored' : 'unmonitored'})` : 'not added (optional — configure above)'}</li>
           </ul>
           <p className="muted">Note: the course status has read “draft” since Step 1 — learners cannot see it, and it does not put it in front of an admin. Pressing Submit moves it to “pending” and creates the review record the admin queue works from; you will land on the confirmation page.</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
