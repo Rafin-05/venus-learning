@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
 import SuccessMessage from '../../components/SuccessMessage';
+import FocusBadge from '../../components/FocusBadge';
 import AssetUpload from '../../components/AssetUpload';
 import {api, patch, post, type InstructorProfile, type ProfileSummary, type User} from '../../lib/api';
 import {LearnerError, LearnerLoading, LearnerEmpty} from '../../components/LearnerStates';
@@ -115,8 +116,8 @@ export default function Profile() {
         </div>
         <div className="panel">
           <div className="panel-head"><h2>Certificates & Badges</h2><Link href="/certificates">View all</Link></div>
-          {certificates.slice(0, 4).map(cert => <div className="activity-row" key={cert.id}><i>✓</i><span><b>{cert.course.title}</b><small>Issued {localTime(cert.issued_at)} · {cert.certificate_no}</small></span></div>)}
-          {focusBadges.map(badge => <div className="activity-row" key={`focus-${badge.target_minutes}`}><i>★</i><span><b>{badge.target_minutes}-minute Deep Focus{badge.count > 1 ? ` ×${badge.count}` : ''}</b><small>{badge.count > 1 ? `${badge.count} completed focus sessions` : 'Completed focus session'}</small></span></div>)}
+          {certificates.slice(0, 4).map(cert => <div className="activity-row" key={cert.id}><i>✓</i><span><b>{cert.course.title}</b><small>Issued {localTime(cert.issued_at)} · {cert.certificate_no}</small></span><span className="certificate-row-tools"><Link className="btn btn-soft" href={`/certificates?view=${cert.id}`}>View certificate</Link><Link className="btn btn-primary" href={`/certificates?download=${cert.id}`}>Download</Link></span></div>)}
+          {focusBadges.map(badge => <div className="activity-row" key={`focus-${badge.target_minutes}`}><FocusBadge badge={badge} /><span><b>{badge.count} {badge.target_minutes}-minute Deep Focus {badge.count === 1 ? 'badge' : 'badges'} collected</b></span></div>)}
           {!certificates.length && !focusBadges.length && <LearnerEmpty>No certificates yet. Finish a course to earn one.</LearnerEmpty>}
           <div className="panel-head"><h2>Upcoming mentor sessions</h2><Link href="/mentor-hiring">Mentor hiring</Link></div>
           {upcoming.slice(0, 4).map(session => <div className="activity-row" key={session.id}><i>✦</i><span><b>{session.topic}</b> with {session.mentor_name}<small>{localTime(session.scheduled_at)} · {session.duration_hours}h · {session.status}</small></span></div>)}

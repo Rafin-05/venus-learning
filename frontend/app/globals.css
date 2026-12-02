@@ -278,6 +278,21 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .certificate .recipient{font-family:Georgia,serif;font-size:32px;font-weight:700;color:#622f54;margin:30px 0}
 .certificate p{line-height:1.8}
 .certificate img{width:230px;max-width:100%}
+
+/* Certificate list — each earned certificate is a row with the course name
+   and View / Download actions. The full certificate is only rendered once a
+   row is opened, never inline in the list. */
+.certificate-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.certificate-row-info b{display:block}
+.certificate-row-tools{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+
+/* Deep Focus badges — diamond-circle art, shown circularly so the dark
+   square corners of the crop never show. The collected message sits under
+   each badge image. */
+.focus-badge-list{display:flex;flex-wrap:wrap;gap:24px}
+.focus-badge-item{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;max-width:170px}
+.focus-badge{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;flex:none}
+.focus-badge img{width:100%;height:100%;object-fit:cover;display:block}
 @media print{.nav,.footer,.side,.page-title,.certificate-tools,.non-certificate{display:none!important}.portal{display:block!important;min-height:0!important;padding:0!important}.certificate{display:none!important}.certificate.selected{display:block!important;margin:25mm 0;padding:25mm 15mm;break-inside:avoid}.certificate-list{display:block}body{background:#fff!important;color:#000!important}.portal-main{width:100%}}
 
 /* Finance — mobile-money account (bKash, Nagad, Rocket) */
