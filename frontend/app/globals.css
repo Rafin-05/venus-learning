@@ -27,10 +27,24 @@
   --ok-line:#33523d;
   --warn-bg:#3a2c14;
   --warn:#f0c979;
+  --space-orange:#ff8a5c;
+  --space-mint:#34d399;
+  --space-gold:#f5c86b;
+  --space-violet:#a78bfa;
 }
 *{box-sizing:border-box}
-html{scrollbar-color:var(--line-strong) var(--bg)}
-body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+html{scrollbar-color:var(--line-strong) #070b1a;background:#070b1a}
+body{margin:0;color:var(--text);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* Space sky — fixed CSS starfield + planet glows behind every page.
+   Two layers: ::before is the static sky, ::after is a second starfield
+   that twinkles (opacity animation). Both sit behind all content
+   (z-index:-1), are pointer-transparent, and use no images. The html
+   background stops the body background propagating to the canvas, so the
+   layers stay visible. */
+body::before,body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
+body::before{background-color:#070b1a;background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.85),transparent 1.5px),radial-gradient(1px 1px at 34% 8%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.75),transparent 2px),radial-gradient(1px 1px at 82% 38%,rgba(255,255,255,.55),transparent 1.5px),radial-gradient(1px 1px at 48% 62%,rgba(255,255,255,.5),transparent 1.5px),radial-gradient(1.5px 1.5px at 90% 72%,rgba(255,255,255,.7),transparent 2px),radial-gradient(1px 1px at 22% 84%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1px 1px at 58% 30%,rgba(255,255,255,.45),transparent 1.5px),radial-gradient(640px 420px at 8% 108%,rgba(255,122,69,.20),transparent 70%),radial-gradient(560px 420px at 105% 12%,rgba(45,212,191,.16),transparent 70%),radial-gradient(700px 500px at 50% -20%,rgba(139,92,246,.12),transparent 70%)}
+body::after{background-image:radial-gradient(1.5px 1.5px at 18% 48%,#fff,transparent 2px),radial-gradient(1px 1px at 44% 18%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 74% 52%,#fff,transparent 2px),radial-gradient(1px 1px at 88% 84%,#fff,transparent 1.5px),radial-gradient(1px 1px at 28% 68%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 62% 88%,#fff,transparent 2px);opacity:.55;animation:star-twinkle 3.6s ease-in-out infinite alternate}
+@keyframes star-twinkle{from{opacity:.15}to{opacity:.85}}
 ::selection{background:var(--accent);color:var(--accent-ink)}
 a{color:inherit;text-decoration:none}
 a:hover{color:var(--accent-hover)}
@@ -40,20 +54,20 @@ img{max-width:100%}
 .container{max-width:1180px;margin:auto;padding:0 28px}
 
 /* Top navigation */
-.nav{height:68px;display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:20}
+.nav{height:68px;display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(7,11,26,.88);backdrop-filter:blur(12px);position:sticky;top:0;z-index:20}
 .navin{display:flex;align-items:center;justify-content:space-between;width:100%}
 .brand{display:inline-flex;align-items:center;background:#fff;border-radius:10px;padding:6px 12px;line-height:0}
 .brand img{width:150px;height:auto;display:block}
 .navlinks{display:flex;gap:4px;align-items:center;font-weight:600;font-size:14px}
-.navlinks>a{padding:8px 12px;border-radius:8px;color:var(--muted)}
-.navlinks>a:hover{color:var(--text);background:var(--surface-2)}
-.navlinks>a[aria-current="page"]{color:var(--text);background:var(--surface-2)}
+.navlinks>a{padding:8px 12px;border-radius:8px;color:var(--muted);transition:background-color .2s ease,color .2s ease}
+.navlinks>a:hover{color:#fff;background:rgba(255,255,255,.08)}
+.navlinks>a[aria-current="page"]{color:#fff;background:rgba(167,139,250,.20)}
 .nav .form-error{flex:1 1 100%;margin:0;border-radius:0;border-left:0;border-right:0}
 
 /* Buttons — one height, one radius, no shadows */
 .btn{border:1px solid transparent;border-radius:10px;min-height:44px;padding:10px 18px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.25;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
 .btn-primary{background:var(--accent);color:var(--accent-ink)}
-.btn-primary:hover{background:var(--accent-hover)}
+.btn-primary:hover{background:var(--accent-hover);box-shadow:0 8px 22px rgba(167,139,250,.35)}
 .btn-ghost{border-color:var(--line-strong);color:var(--text);background:transparent}
 .btn-ghost:hover{border-color:var(--accent);background:var(--surface-2)}
 .btn-soft{background:var(--surface-2);color:var(--text);border-color:var(--line)}
@@ -69,12 +83,12 @@ img{max-width:100%}
 .hero-meta{margin-top:24px;font-size:13px;color:var(--faint)}
 .hero-meta span+span::before{content:'·';margin:0 10px;color:var(--line-strong)}
 .hero-art{height:420px;border-radius:14px;background:url('/hero-cover.png') center/cover;border:1px solid var(--line);position:relative}
-.hero-card{position:absolute;bottom:24px;left:-24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;max-width:220px}
+.hero-card{position:absolute;bottom:24px;left:-24px;background:rgba(13,18,38,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:16px 20px;max-width:220px;backdrop-filter:blur(12px)}
 .hero-card strong{font-size:20px;display:block;color:var(--text);font-weight:700}
 .hero-card span{font-size:13px;color:var(--muted)}
 
 /* Welcome strip — plain, honest; no discount claims */
-.welcome-strip{display:flex;align-items:center;justify-content:space-between;gap:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-top:8px}
+.welcome-strip{display:flex;align-items:center;justify-content:space-between;gap:24px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:20px 24px;margin-top:8px;backdrop-filter:blur(12px)}
 .welcome-strip p{margin:0;font-size:15px;color:var(--text)}
 .welcome-strip p small{display:block;color:var(--muted);margin-top:4px;font-size:13px}
 .welcome-strip .btn{flex:none}
@@ -96,9 +110,13 @@ img{max-width:100%}
 
 /* Course cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.course-card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.course-card{display:flex;flex-direction:column;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease}
-.course-card:hover{border-color:var(--line-strong);transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.course-card,.panel{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden;backdrop-filter:blur(12px)}
+.course-card{display:flex;flex-direction:column;transition:border-color .25s ease,transform .25s ease,box-shadow .25s ease}
+.course-card:hover{border-color:rgba(167,139,250,.45);transform:translateY(-4px);box-shadow:0 18px 36px rgba(0,0,0,.5),0 0 0 1px rgba(167,139,250,.22)}
+/* Course cards cycle the video's orange / violet / tan accent on the top edge. */
+.cards .course-card:nth-child(3n+1){border-top:2px solid rgba(255,138,92,.7)}
+.cards .course-card:nth-child(3n+2){border-top:2px solid rgba(167,139,250,.7)}
+.cards .course-card:nth-child(3n){border-top:2px solid rgba(214,178,110,.7)}
 .course-card:focus-within{border-color:var(--accent)}
 .course-cover{aspect-ratio:16/9;background:var(--surface-2)}
 .course-cover img{display:block;width:100%;height:100%;object-fit:cover}
@@ -154,7 +172,7 @@ img{max-width:100%}
 
 /* Auth */
 .auth-wrap{min-height:calc(100vh - 68px);display:grid;place-items:center;padding:48px 20px}
-.auth{width:min(440px,100%);background:var(--surface);padding:32px;border:1px solid var(--line);border-radius:16px}
+.auth{width:min(440px,100%);background:rgba(13,18,38,.72);padding:32px;border:1px solid rgba(255,255,255,.12);border-radius:16px;backdrop-filter:blur(14px)}
 .auth h1{font-family:'Playfair Display',Georgia,serif;font-size:32px;margin:0 0 8px;line-height:1.15}
 .field{margin:16px 0}
 .field label{font-size:13px;font-weight:600;display:block;margin-bottom:8px;color:var(--text)}
@@ -169,18 +187,23 @@ img{max-width:100%}
 .side a{display:block;padding:11px 12px;border-radius:8px;font-weight:600;font-size:14px;color:var(--muted)}
 .side a:hover,.side a.active{background:var(--accent-soft);color:var(--text)}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.stat{padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.stat{padding:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;backdrop-filter:blur(10px);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.stat:nth-child(3n+1){border-top:2px solid rgba(255,138,92,.8)}
+.stat:nth-child(3n+2){border-top:2px solid rgba(167,139,250,.8)}
+.stat:nth-child(3n){border-top:2px solid rgba(52,211,153,.8)}
+.stat:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.18);box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.stat b{color:#fff}
 .stat b{font-size:28px;display:block;color:var(--text);margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums}
 .stat small,.stat span{display:block;color:var(--muted);font-size:13px}
 .stat small{margin-top:6px}
-.detail-hero{padding:56px 0;background:var(--surface);border-bottom:1px solid var(--line)}
+.detail-hero{padding:56px 0;background:linear-gradient(180deg,rgba(139,92,246,.16),rgba(255,122,69,.05) 70%,transparent);border-bottom:1px solid rgba(255,255,255,.08)}
 .detail-hero h1{font-family:'Playfair Display',Georgia,serif;font-size:44px;line-height:1.1;margin:12px 0;font-weight:700}
 .detail-hero .lead{margin-top:12px}
 .lesson{padding:20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px}
 .lesson:last-child{border:0}
 .admin-tabs{display:flex;gap:8px;overflow:auto;margin:24px 0}
 .admin-tabs button{white-space:nowrap}
-.table{width:100%;border-collapse:collapse;background:var(--surface)}
+.table{width:100%;border-collapse:collapse;background:rgba(255,255,255,.04)}
 .table th,.table td{padding:13px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
 .table th{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .navin{display:flex;align-items:center;justify-content:space-between;width:100%}
@@ -206,16 +229,22 @@ img{max-width:100%}
 .progress-info{flex:1}
 .progress-info b{display:block;margin:3px 0 8px}
 .progress-info span{color:var(--muted);font-size:12px}
-.progress{height:7px;background:#33253c;border-radius:6px;overflow:hidden;margin:13px 0}
-.progress i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.progress{height:7px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin:13px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399);background-size:200% 100%;border-radius:6px;animation:progress-flow 4s ease-in-out infinite alternate}
+@keyframes progress-flow{from{background-position:0% 0}to{background-position:100% 0}}
 .activity-row{display:flex;gap:13px;padding:15px 0;border-top:1px solid var(--line);font-size:14px}
 .activity-row i{font-style:normal;color:var(--accent)}
 .activity-row small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
 .tabs{display:flex;gap:8px;margin-bottom:20px;overflow:auto}
-.tabs button{border:1px solid var(--line-strong);background:transparent;color:var(--muted);padding:10px 16px;border-radius:10px;font-weight:600;white-space:nowrap;min-height:40px}
-.tabs button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tabs button{border:1px solid var(--line-strong);background:transparent;color:var(--muted);padding:10px 16px;border-radius:10px;font-weight:600;white-space:nowrap;min-height:40px;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}
+.tabs button:hover{color:var(--text);border-color:var(--accent);transform:translateY(-1px)}
+.tabs button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 6px 18px rgba(167,139,250,.3)}
 .learning-list{display:grid;gap:18px}
-.learning-card{display:grid;grid-template-columns:210px 1fr;gap:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.learning-card{display:grid;grid-template-columns:210px 1fr;gap:24px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:16px;backdrop-filter:blur(12px);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.learning-card:hover{transform:translateY(-3px);border-color:rgba(167,139,250,.4);box-shadow:0 16px 34px rgba(0,0,0,.5)}
+.learning-list .learning-card:nth-child(3n+1){border-top:2px solid rgba(255,138,92,.7)}
+.learning-list .learning-card:nth-child(3n+2){border-top:2px solid rgba(167,139,250,.7)}
+.learning-list .learning-card:nth-child(3n){border-top:2px solid rgba(214,178,110,.7)}
 .wide-cover{min-height:170px;border-radius:10px;background:center/cover}
 .learning-card h2{font-family:'Playfair Display',Georgia,serif;font-size:24px;margin:10px 0 5px;font-weight:700}
 .learning-card .btn{margin-top:18px}
@@ -227,7 +256,7 @@ img{max-width:100%}
 .certificate-empty{text-align:center;padding:64px 20px}
 .medal{width:66px;height:66px;background:var(--warn-bg);color:var(--warn);border-radius:50%;display:grid;place-items:center;font-size:30px;margin:auto}
 .certificate-empty h2{font-family:'Playfair Display',Georgia,serif;font-size:25px;font-weight:700}
-.contest-hero{background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:28px;display:flex;justify-content:space-between;gap:20px;margin-bottom:22px}
+.contest-hero{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;color:var(--text);padding:28px;display:flex;justify-content:space-between;gap:20px;margin-bottom:22px;backdrop-filter:blur(12px)}
 .contest-hero h2{font-family:'Playfair Display',Georgia,serif;font-size:28px;margin:10px 0;font-weight:700}
 .contest-hero p{color:var(--muted)}
 .contest-number{font-family:'Playfair Display',Georgia,serif;font-size:54px;text-align:center;font-weight:700}
@@ -246,8 +275,8 @@ img{max-width:100%}
 .table-wrap{overflow:auto}
 .table{min-width:650px}
 .table td:last-child{white-space:nowrap}
-.learn-page{background:var(--bg);min-height:calc(100vh - 68px)}
-.learn-top{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(28px,calc((100% - 1180px)/2));font-size:14px}
+.learn-page{background:transparent;min-height:calc(100vh - 68px)}
+.learn-top{height:68px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(7,11,26,.85);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;padding:0 max(28px,calc((100% - 1180px)/2));font-size:14px}
 .learn-top a{color:var(--accent);font-weight:600}
 .learn-layout{max-width:1180px;margin:auto;display:grid;grid-template-columns:275px 1fr;gap:64px;padding:44px 28px}
 .learn-layout.focusing{grid-template-columns:1fr}
@@ -255,12 +284,12 @@ img{max-width:100%}
 .lesson-nav button{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 5px;text-align:left;display:grid;grid-template-columns:28px 1fr;gap:3px;font-weight:600;color:var(--text)}
 .lesson-nav button i{grid-row:span 2;width:23px;height:23px;border:1px solid var(--line-strong);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--muted)}
 .lesson-nav button.selected{color:var(--accent)}
-.lesson-nav button.selected i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lesson-nav button.selected i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 0 12px rgba(167,139,250,.5)}
 .lesson-nav small{grid-column:2;color:var(--muted);font-weight:400}
 .lesson-content{max-width:720px;min-width:0}
 .lesson-content h1{font-family:'Playfair Display',Georgia,serif;font-size:44px;margin:14px 0;font-weight:700;line-height:1.1}
 .lead{font-size:18px;color:var(--muted);line-height:1.7}
-.video-placeholder{height:275px;border-radius:14px;background:#241a2c;border:1px solid var(--line);display:grid;place-items:center;color:var(--text);margin:30px 0;position:relative}
+.video-placeholder{height:275px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;color:var(--text);margin:30px 0;position:relative;backdrop-filter:blur(10px)}
 .play{width:56px;height:56px;background:var(--accent);color:var(--accent-ink);border-radius:50%;display:grid;place-items:center;padding-left:3px}
 .video-placeholder span{position:absolute;bottom:17px;left:20px;font-size:12px;color:var(--muted)}
 .lesson-content h2{font-family:'Playfair Display',Georgia,serif;font-size:26px;font-weight:700}
@@ -297,24 +326,26 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
    each badge image. */
 .focus-badge-list{display:flex;flex-wrap:wrap;gap:24px}
 .focus-badge-item{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;max-width:170px}
-.focus-badge{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;flex:none}
+.focus-badge{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;flex:none;transition:transform .25s ease,box-shadow .25s ease}
+.focus-badge-item:hover .focus-badge{transform:scale(1.07);box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.15)}
 .focus-badge img{width:100%;height:100%;object-fit:cover;display:block}
-@media print{.nav,.footer,.side,.page-title,.certificate-tools,.non-certificate{display:none!important}.portal{display:block!important;min-height:0!important;padding:0!important}.certificate{display:none!important}.certificate.selected{display:block!important;margin:25mm 0;padding:25mm 15mm;break-inside:avoid}.certificate-list{display:block}body{background:#fff!important;color:#000!important}.portal-main{width:100%}}
+@media print{.nav,.footer,.side,.page-title,.certificate-tools,.non-certificate{display:none!important}.portal{display:block!important;min-height:0!important;padding:0!important}.certificate{display:none!important}.certificate.selected{display:block!important;margin:25mm 0;padding:25mm 15mm;break-inside:avoid}.certificate-list{display:block}body{background:#fff!important;color:#000!important}.portal-main{width:100%}body::before,body::after,.portal::before,.portal::after,.portal-main::before,.portal-main::after{display:none!important}}
 
 /* Finance — mobile-money account (bKash, Nagad, Rocket) */
 .finance-stack{display:grid;gap:20px}
-.finance-band{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px 30px}
+.finance-band{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:28px 30px;backdrop-filter:blur(12px)}
 .finance-balance{display:grid;gap:6px}
 .finance-amount{font-family:'DM Sans',sans-serif;font-size:clamp(34px,5.5vw,46px);line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text);font-weight:700}
 .finance-balance small{color:var(--muted);line-height:1.5;max-width:34ch}
 .finance-facts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0;padding:0}
-.finance-facts div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.finance-facts div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:14px 16px}
 .finance-facts dt{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .finance-facts dd{margin:6px 0 0;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .finance-split{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
 .finance-methods{border:0;padding:0;margin:18px 0 4px;display:flex;gap:10px;flex-wrap:wrap}
 .finance-methods legend{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px;padding:0}
-.method-chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);font-weight:600;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.method-chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--line-strong);border-radius:999px;background:rgba(255,255,255,.05);font-weight:600;cursor:pointer;transition:border-color .2s ease,background-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.method-chip:hover{border-color:var(--accent);box-shadow:0 0 0 1px rgba(167,139,250,.25);transform:translateY(-1px)}
 .method-chip input{position:absolute;opacity:0;width:0;height:0}
 .method-chip.active{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
 .method-chip:focus-within{outline:2px solid var(--accent);outline-offset:2px}
@@ -327,64 +358,56 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .tag.t-no{background:var(--danger-bg);color:var(--danger)}
 .finance-note p{line-height:1.6}
 
-/* Space dashboard — learner dashboard view ONLY (class "space-dash" is passed
-   by frontend/app/dashboard/page.tsx through PortalShell). No other page
-   gets this look. Dark space background (CSS starfield + planet glows),
-   glassy panels, orange / violet / tan accent treatment on the existing
-   course rows, hover lift + glow. All art is CSS/SVG-free gradients — no
-   images, no new dependencies. Real data and links are unchanged. */
-.portal.space-dash{position:relative;overflow:clip;border:1px solid rgba(255,255,255,.08);border-radius:20px;background-color:#070b1a;background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.85),transparent 1.5px),radial-gradient(1px 1px at 34% 8%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.75),transparent 2px),radial-gradient(1px 1px at 82% 38%,rgba(255,255,255,.55),transparent 1.5px),radial-gradient(1px 1px at 48% 62%,rgba(255,255,255,.5),transparent 1.5px),radial-gradient(1.5px 1.5px at 90% 72%,rgba(255,255,255,.7),transparent 2px),radial-gradient(1px 1px at 22% 84%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1px 1px at 58% 30%,rgba(255,255,255,.45),transparent 1.5px),radial-gradient(640px 420px at 8% 108%,rgba(255,122,69,.20),transparent 70%),radial-gradient(560px 420px at 105% 12%,rgba(45,212,191,.16),transparent 70%),radial-gradient(700px 500px at 50% -20%,rgba(139,92,246,.12),transparent 70%)}
+/* Space theme — site-wide. Every PortalShell page is a space card (the
+   .portal rules below), and every page gets the fixed starfield sky from
+   body::before/::after above. Glassy panels, orange / violet / tan accent
+   treatment on the existing course rows, hover lift + glow. All art is
+   CSS gradients — no images, no new dependencies. Real data and links
+   are unchanged; the greeting uses the real user's first name. */
+.portal{position:relative;overflow:clip;border:1px solid rgba(255,255,255,.08);border-radius:20px;background-color:#070b1a;background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.85),transparent 1.5px),radial-gradient(1px 1px at 34% 8%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.75),transparent 2px),radial-gradient(1px 1px at 82% 38%,rgba(255,255,255,.55),transparent 1.5px),radial-gradient(1px 1px at 48% 62%,rgba(255,255,255,.5),transparent 1.5px),radial-gradient(1.5px 1.5px at 90% 72%,rgba(255,255,255,.7),transparent 2px),radial-gradient(1px 1px at 22% 84%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1px 1px at 58% 30%,rgba(255,255,255,.45),transparent 1.5px),radial-gradient(640px 420px at 8% 108%,rgba(255,122,69,.20),transparent 70%),radial-gradient(560px 420px at 105% 12%,rgba(45,212,191,.16),transparent 70%),radial-gradient(700px 500px at 50% -20%,rgba(139,92,246,.12),transparent 70%)}
 /* Ringed planet, bottom-left corner — pure CSS disc + ring, slow float. */
-.portal.space-dash::before{content:'';position:absolute;left:40px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#ffd9b0,#ff8a5c 45%,#c94f2e 78%,#8f2f1a);box-shadow:0 0 44px rgba(255,122,69,.35);pointer-events:none}
-.portal.space-dash::after{content:'';position:absolute;left:0;bottom:41px;width:190px;height:64px;border:2px solid rgba(255,190,140,.55);border-radius:50%;transform:rotate(-18deg);box-shadow:0 0 18px rgba(255,138,92,.25);pointer-events:none;animation:space-float 7s ease-in-out infinite alternate}
+.portal::before{content:'';position:absolute;left:40px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#ffd9b0,#ff8a5c 45%,#c94f2e 78%,#8f2f1a);box-shadow:0 0 44px rgba(255,122,69,.35);pointer-events:none;animation:planet-bob 8s ease-in-out infinite alternate}
+@keyframes planet-bob{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+.portal::after{content:'';position:absolute;left:0;bottom:41px;width:190px;height:64px;border:2px solid rgba(255,190,140,.55);border-radius:50%;transform:rotate(-18deg);box-shadow:0 0 18px rgba(255,138,92,.25);pointer-events:none;animation:space-float 7s ease-in-out infinite alternate}
 @keyframes space-float{from{transform:rotate(-18deg) translateY(0)}to{transform:rotate(-18deg) translateY(-8px)}}
-.portal.space-dash>.portal-main{position:relative;z-index:1}
+.portal>.portal-main{position:relative;z-index:1}
+/* Twinkling stars inside every portal page — two layers at different
+   rates, so the sky feels alive behind the glass panels. */
+.portal-main::before,.portal-main::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.portal-main::before{background-image:radial-gradient(1.5px 1.5px at 18% 30%,#fff,transparent 2px),radial-gradient(1px 1px at 44% 12%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 74% 44%,#fff,transparent 2px),radial-gradient(1px 1px at 88% 76%,#fff,transparent 1.5px),radial-gradient(1px 1px at 28% 62%,#fff,transparent 1.5px);opacity:.5;animation:star-twinkle 4.2s ease-in-out infinite alternate}
+.portal-main::after{background-image:radial-gradient(1px 1px at 24% 52%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 58% 22%,#fff,transparent 2px),radial-gradient(1px 1px at 82% 30%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 38% 82%,#fff,transparent 2px);opacity:.35;animation:star-twinkle 5.8s ease-in-out infinite alternate-reverse}
 /* Sidebar — glassy, active item glows like the video's highlighted nav. */
-.portal.space-dash .side{background:rgba(13,18,38,.66);border:1px solid rgba(255,255,255,.09);border-radius:18px;backdrop-filter:blur(14px)}
-.portal.space-dash .side a{color:rgba(226,232,255,.72);transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .2s ease}
-.portal.space-dash .side a:hover{background:rgba(255,255,255,.08);color:#fff;transform:translateX(2px)}
-.portal.space-dash .side a.active{background:rgba(167,139,250,.20);color:#fff;box-shadow:inset 3px 0 0 #a78bfa,0 0 18px rgba(167,139,250,.25)}
-.portal.space-dash .side-role{color:rgba(226,232,255,.55)}
-.portal.space-dash .side-exit{border-top-color:rgba(255,255,255,.10)}
-.portal.space-dash .side .btn-soft.side-exit{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+.portal .side{background:rgba(13,18,38,.66);border:1px solid rgba(255,255,255,.09);border-radius:18px;backdrop-filter:blur(14px)}
+.portal .side a{color:rgba(226,232,255,.72);transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .2s ease}
+.portal .side a:hover{background:rgba(255,255,255,.08);color:#fff;transform:translateX(2px)}
+.portal .side a.active{background:rgba(167,139,250,.20);color:#fff;box-shadow:inset 3px 0 0 #a78bfa,0 0 18px rgba(167,139,250,.25)}
+.portal .side-role{color:rgba(226,232,255,.55)}
+.portal .side-exit{border-top-color:rgba(255,255,255,.10)}
+.portal .side .btn-soft.side-exit{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
 /* Greeting — the video's "Welcome back" treatment, real first name. */
-.portal.space-dash .page-title h1{font-family:'DM Sans',sans-serif;font-size:34px;letter-spacing:-.01em}
-.portal.space-dash .page-title .eyebrow{color:#8fd6c2}
-.portal.space-dash .avatar{background:linear-gradient(135deg,#a78bfa,#34d399);color:#0b1020;border:2px solid rgba(255,255,255,.45);box-shadow:0 0 18px rgba(167,139,250,.45)}
-/* Stat cards — glassy, one accent stripe each, hover lift. */
-.portal.space-dash .stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;backdrop-filter:blur(10px);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
-.portal.space-dash .stat:nth-child(1){border-top:2px solid rgba(255,138,92,.8)}
-.portal.space-dash .stat:nth-child(2){border-top:2px solid rgba(167,139,250,.8)}
-.portal.space-dash .stat:nth-child(3){border-top:2px solid rgba(52,211,153,.8)}
-.portal.space-dash .stat:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.18);box-shadow:0 14px 30px rgba(0,0,0,.45)}
-.portal.space-dash .stat b{color:#fff}
-/* Panels — glassy, like the video's rounded cards. */
-.portal.space-dash .panel{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:18px;backdrop-filter:blur(12px)}
-.portal.space-dash .panel-head h2{font-family:'DM Sans',sans-serif}
-.portal.space-dash .panel-head a{color:#8fd6c2}
-.portal.space-dash .activity-row{border-top-color:rgba(255,255,255,.08)}
-.portal.space-dash .activity-row i{color:#34d399}
+.portal .page-title h1{font-family:'DM Sans',sans-serif;font-size:34px;letter-spacing:-.01em}
+.portal .page-title .eyebrow{color:#8fd6c2}
+.portal .avatar{background:linear-gradient(135deg,#a78bfa,#34d399);color:#0b1020;border:2px solid rgba(255,255,255,.45);box-shadow:0 0 18px rgba(167,139,250,.45)}
+/* Panels — glassy, like the video's rounded cards (base .panel is global). */
+.portal .panel-head h2{font-family:'DM Sans',sans-serif}
+.portal .panel-head a{color:#8fd6c2}
+.portal .activity-row{border-top-color:rgba(255,255,255,.08)}
+.portal .activity-row i{color:#34d399}
 /* Existing course rows become the video's orange / violet / tan cards. */
-.portal.space-dash .progress-course{padding:16px;border:0;border-radius:16px;margin-top:12px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
-.portal.space-dash .progress-course.space-accent-1{background:linear-gradient(135deg,rgba(255,122,69,.30),rgba(255,122,69,.07));border:1px solid rgba(255,138,92,.35)}
-.portal.space-dash .progress-course.space-accent-2{background:linear-gradient(135deg,rgba(167,139,250,.30),rgba(167,139,250,.07));border:1px solid rgba(167,139,250,.38)}
-.portal.space-dash .progress-course.space-accent-3{background:linear-gradient(135deg,rgba(214,178,110,.30),rgba(214,178,110,.07));border:1px solid rgba(214,178,110,.38)}
-.portal.space-dash .progress-course:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.10)}
-.portal.space-dash .mini-cover{width:96px;height:96px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.portal.space-dash .progress-info b{color:#fff}
-.portal.space-dash .progress-info span{color:rgba(255,255,255,.75)}
-.portal.space-dash .progress{background:rgba(255,255,255,.20)}
-.portal.space-dash .progress i{background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399)}
-.portal.space-dash .progress-info .text-link{display:inline-flex;align-items:center;background:#fff;color:#17101d;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;margin-top:12px;transition:transform .2s ease,box-shadow .2s ease}
-.portal.space-dash .progress-info .text-link:hover{color:#17101d;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45)}
-/* Top bar on the dashboard route only — deep space glass, links unchanged. */
-.nav.space-top{background:rgba(7,11,26,.88);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,.08)}
-.nav.space-top .navlinks>a:hover{background:rgba(255,255,255,.08);color:#fff}
-.nav.space-top .navlinks>a[aria-current="page"]{background:rgba(167,139,250,.20);color:#fff}
+.portal .progress-course{padding:16px;border:0;border-radius:16px;margin-top:12px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.progress-course.space-accent-1{background:linear-gradient(135deg,rgba(255,122,69,.30),rgba(255,122,69,.07));border:1px solid rgba(255,138,92,.35)}
+.progress-course.space-accent-2{background:linear-gradient(135deg,rgba(167,139,250,.30),rgba(167,139,250,.07));border:1px solid rgba(167,139,250,.38)}
+.progress-course.space-accent-3{background:linear-gradient(135deg,rgba(214,178,110,.30),rgba(214,178,110,.07));border:1px solid rgba(214,178,110,.38)}
+.portal .progress-course:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.10)}
+.portal .mini-cover{width:96px;height:96px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.portal .progress-info b{color:#fff}
+.portal .progress-info span{color:rgba(255,255,255,.75)}
+.portal .progress-info .text-link{display:inline-flex;align-items:center;background:#fff;color:#17101d;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;margin-top:12px;transition:transform .2s ease,box-shadow .2s ease}
+.portal .progress-info .text-link:hover{color:#17101d;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45)}
 
 @media(max-width:1024px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.finance-band{grid-template-columns:1fr;padding:22px}.finance-split{grid-template-columns:1fr}}
 @media(max-width:850px){.portal{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow:auto;gap:4px}.side-role,.side-exit{display:none}.side a{white-space:nowrap;padding:10px}.dashboard-columns{grid-template-columns:1fr}.learn-layout{grid-template-columns:1fr;gap:20px}.lesson-nav{order:2}.lesson-nav button{display:inline-grid;width:48%;vertical-align:top;margin-right:1%}.lesson-nav h3{margin-top:0}.learn-top span{display:none}}
 @media(max-width:780px){.navlinks a:not(.keep){display:none}.hero{grid-template-columns:1fr;padding:48px 0;min-height:0;gap:32px}.hero-art{height:320px}.hero-card{left:16px;bottom:16px}.cards{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.statgrid{grid-template-columns:1fr 1fr}.footergrid{flex-direction:column}.section-head{display:block}.section-head .text-link{display:inline-block;margin-top:12px}.welcome-strip{flex-direction:column;align-items:flex-start;gap:16px}.upcoming-row{flex-direction:column;align-items:flex-start;gap:12px}.upcoming-row .btn{align-self:flex-start}}
 @media(max-width:560px){.container{padding-left:18px;padding-right:18px}.nav{height:64px}.brand img{width:132px}.navlinks{gap:8px}.page-title h1{font-size:31px}.detail-hero h1{font-size:34px}.statgrid{grid-template-columns:1fr}.learning-card{grid-template-columns:1fr}.wide-cover{min-height:130px}.form-grid{grid-template-columns:1fr}.contest-hero{padding:20px;flex-direction:column}.contest-number{font-size:38px}.learn-top{padding:0 18px}.learn-layout{padding:30px 18px}.lesson-content h1{font-size:34px}.lesson-actions{gap:10px;flex-wrap:wrap}.finance-facts{grid-template-columns:1fr}.finance-amount{font-size:34px}.section{padding:48px 0}.section-head h2{font-size:28px}.hero h1{font-size:42px}}
-@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip{transition:none}.portal.space-dash::after,.portal.space-dash .progress-course,.portal.space-dash .stat,.portal.space-dash .side a,.portal.space-dash .progress-info .text-link{transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip,.learning-card,.stat,.tabs button,.focus-badge,.portal .progress-course,.portal .side a,.portal .progress-info .text-link{transition:none}body::after,.portal-main::before,.portal-main::after,.portal::before,.portal::after,.progress i{animation:none}}
