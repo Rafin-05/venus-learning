@@ -1,5 +1,148 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
+import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
+import {useSearchParams} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
-import {all,api,post,getFocusBadges} from '../../lib/api';
-export default function Certificates(){const[rows,setRows]=useState<any[]>([]);const[badges,setBadges]=useState<any[]>([]);const[eligible,setEligible]=useState<any[]>([]);const[statusByCourse,setStatusByCourse]=useState<Record<number,any>>({});const[selected,setSelected]=useState<number|null>(null);const[loading,setLoading]=useState(true);const[error,setError]=useState('');const[busy,setBusy]=useState<number|null>(null);const load=useCallback(async()=>{setLoading(true);try{const[certificates,enrollments,focusBadges]=await Promise.all([all('/certificates/'),all('/enrollments/'),getFocusBadges()]);setRows(certificates);setBadges(focusBadges);setSelected(certificates[0]?.id??null);const eligibleRows=enrollments.filter((row:any)=>row.progress_percent===100);setEligible(eligibleRows);const statuses:Record<number,any>={};await Promise.all(eligibleRows.map(async (row:any)=>{try{statuses[row.course.id]=await api(`/courses/${row.course.id}/certificate-status/`);}catch{/* Leave the checklist blank; the button still reports the error. */}}));setStatusByCourse(statuses);}catch(err){setError(err instanceof Error?err.message:'Could not load certificates.');}finally{setLoading(false);}},[]);useEffect(()=>{void load();},[load]);async function generate(id:number){setBusy(id);setError('');try{await post(`/courses/${id}/certificate/`,{});await load();}catch(err){setError(err instanceof Error?err.message:'Could not issue certificate.');}finally{setBusy(null);}}function print(id:number){setSelected(id);requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));}return <PortalShell title="Your certificates & badges">{error&&<p className="form-error non-certificate" role="alert">{error}</p>}{loading?<p>Loading certificates…</p>:<><div className="certificate-list">{rows.map(certificate=><article className={`panel certificate ${selected===certificate.id?'selected':''}`} key={certificate.id}><img src="/venus-wordmark.png" alt="Venus Learning"/><p>Certificate of completion</p><div className="recipient">{certificate.learner_name}</div><p>has completed the course</p><h2>{certificate.course.title}</h2><p>Instructor: {certificate.course.instructor_name}</p><p>Issued {new Date(certificate.issued_at).toLocaleDateString()}<br/>Certificate {certificate.certificate_no}</p><div className="certificate-tools"><button className="btn btn-primary" onClick={()=>print(certificate.id)}>Download PDF / Print</button><p className="muted">In the print dialog, choose “Save as PDF” to download it.</p></div></article>)}</div>{!rows.length&&<p className="non-certificate">No certificates yet. Complete every lesson, pass the final exam (or every quiz when there is no final), and finish every required assignment to qualify.</p>}{badges.length>0&&<section className="non-certificate"><h2>Deep Focus badges</h2><p className="muted">Badges live on this website only — they never appear on a printed certificate.</p>{badges.map(badge=><p key={badge.target_minutes}><b>{badge.target_minutes}-minute Deep Focus{badge.count>1?` ×${badge.count}`:''}</b>{badge.count>1?` — ${badge.count} completed focus sessions`:' — completed focus session'}</p>)}</section>}<section className="non-certificate">{eligible.filter(enrollment=>!rows.some(certificate=>certificate.course.id===enrollment.course.id)).map(enrollment=>{const status=statusByCourse[enrollment.course.id];const canGenerate=status?.eligible===true;return <article className="panel" key={enrollment.course.id}><h3>{enrollment.course.title}</h3>{status?<><ul><li>{status.lessons.done===status.lessons.total?'✓':'✗'} Lessons — {status.lessons.done} of {status.lessons.total} complete</li>{status.final.exists?<li>{status.final.passed?'✓':'✗'} Final exam — {status.final.title}{status.final.passed?' — passed':' — not passed yet'}</li>:<li>{status.quizzes.done===status.quizzes.total?'✓':'✗'} Quizzes — {status.quizzes.done} of {status.quizzes.total} passed</li>}<li>{status.assignments.done===status.assignments.total?'✓':'✗'} Required assignments — {status.assignments.done} of {status.assignments.total} graded</li></ul>{!canGenerate&&status.reasons?.length>0&&<p className="muted">{status.reasons.join(' ')}</p>}</>:<p>All lessons are complete. Checking the remaining requirements…</p>}<button className="btn btn-primary" disabled={busy===enrollment.course.id||!canGenerate} onClick={()=>generate(enrollment.course.id)}>{busy===enrollment.course.id?'Issuing…':canGenerate?'Generate certificate':'Complete the checklist above first'}</button></article>;})}</section></>}</PortalShell>;}
+import FocusBadge from '../../components/FocusBadge';
+import {all, api, post, getFocusBadges} from '../../lib/api';
+
+function CertificatesContent() {
+  const searchParams = useSearchParams();
+  const [rows, setRows] = useState<any[]>([]);
+  const [badges, setBadges] = useState<any[]>([]);
+  const [eligible, setEligible] = useState<any[]>([]);
+  const [statusByCourse, setStatusByCourse] = useState<Record<number, any>>({});
+  const [selected, setSelected] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<number | null>(null);
+  const downloadTriggered = useRef(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [certificates, enrollments, focusBadges] = await Promise.all([all('/certificates/'), all('/enrollments/'), getFocusBadges()]);
+      setRows(certificates);
+      setBadges(focusBadges);
+      // Deep link from the profile page: ?view=<id> opens that certificate,
+      // ?download=<id> prints it. Otherwise the list starts with no
+      // certificate opened.
+      const target = Number(searchParams.get('view') || searchParams.get('download'));
+      setSelected(certificates.some((certificate: any) => certificate.id === target) ? target : null);
+      const eligibleRows = enrollments.filter((row: any) => row.progress_percent === 100);
+      setEligible(eligibleRows);
+      const statuses: Record<number, any> = {};
+      await Promise.all(eligibleRows.map(async (row: any) => {
+        try {
+          statuses[row.course.id] = await api(`/courses/${row.course.id}/certificate-status/`);
+        } catch {
+          /* Leave the checklist blank; the button still reports the error. */
+        }
+      }));
+      setStatusByCourse(statuses);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load certificates.');
+    } finally {
+      setLoading(false);
+    }
+  }, [searchParams]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function generate(id: number) {
+    setBusy(id);
+    setError('');
+    try {
+      await post(`/courses/${id}/certificate/`, {});
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not issue certificate.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function print(id: number) {
+    setSelected(id);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  }
+
+  // Deep link from the profile page: ?download=<id> prints that certificate
+  // once it has loaded.
+  useEffect(() => {
+    const downloadId = Number(searchParams.get('download'));
+    if (!loading && !downloadTriggered.current && downloadId && rows.some(certificate => certificate.id === downloadId)) {
+      downloadTriggered.current = true;
+      print(downloadId);
+    }
+  }, [loading, rows, searchParams]);
+
+  const selectedCertificate = rows.find(certificate => certificate.id === selected) ?? null;
+
+  return <PortalShell title="Your certificates & badges">
+    {error && <p className="form-error non-certificate" role="alert">{error}</p>}
+    {loading ? <p>Loading certificates…</p> : <>
+      <div className="certificate-list non-certificate">
+        {rows.map(certificate => <article className="panel certificate-row" key={certificate.id}>
+          <div className="certificate-row-info">
+            <b>{certificate.course.title}</b>
+            <span className="muted">Issued {new Date(certificate.issued_at).toLocaleDateString()} · Certificate {certificate.certificate_no}</span>
+          </div>
+          <div className="certificate-row-tools">
+            <button className="btn btn-soft" onClick={() => setSelected(selected === certificate.id ? null : certificate.id)}>{selected === certificate.id ? 'Hide certificate' : 'View certificate'}</button>
+            <button className="btn btn-primary" onClick={() => print(certificate.id)}>Download</button>
+          </div>
+        </article>)}
+      </div>
+      {!rows.length && <p className="non-certificate">No certificates yet. Complete every lesson, pass the final exam (or every quiz when there is no final), and finish every required assignment to qualify.</p>}
+      {selectedCertificate && <article className="panel certificate selected">
+        <img src="/venus-wordmark.png" alt="Venus Learning" />
+        <p>Certificate of completion</p>
+        <div className="recipient">{selectedCertificate.learner_name}</div>
+        <p>has completed the course</p>
+        <h2>{selectedCertificate.course.title}</h2>
+        <p>Instructor: {selectedCertificate.course.instructor_name}</p>
+        <p>Issued {new Date(selectedCertificate.issued_at).toLocaleDateString()}<br />Certificate {selectedCertificate.certificate_no}</p>
+        <div className="certificate-tools">
+          <button className="btn btn-primary" onClick={() => print(selectedCertificate.id)}>Download PDF / Print</button>
+          <p className="muted">In the print dialog, choose “Save as PDF” to download it.</p>
+        </div>
+      </article>}
+      {badges.length > 0 && <section className="non-certificate">
+        <h2>Deep Focus badges</h2>
+        <p className="muted">Badges live on this website only — they never appear on a printed certificate.</p>
+        <div className="focus-badge-list">
+          {badges.map(badge => <div className="focus-badge-item" key={badge.target_minutes}>
+            <FocusBadge badge={badge} />
+            <span>{badge.count} {badge.target_minutes}-minute Deep Focus {badge.count === 1 ? 'badge' : 'badges'} collected</span>
+          </div>)}
+        </div>
+      </section>}
+      <section className="non-certificate">
+        {eligible.filter(enrollment => !rows.some(certificate => certificate.course.id === enrollment.course.id)).map(enrollment => {
+          const status = statusByCourse[enrollment.course.id];
+          const canGenerate = status?.eligible === true;
+          return <article className="panel" key={enrollment.course.id}>
+            <h3>{enrollment.course.title}</h3>
+            {status ? <>
+              <ul>
+                <li>{status.lessons.done === status.lessons.total ? '✓' : '✗'} Lessons — {status.lessons.done} of {status.lessons.total} complete</li>
+                {status.final.exists
+                  ? <li>{status.final.passed ? '✓' : '✗'} Final exam — {status.final.title}{status.final.passed ? ' — passed' : ' — not passed yet'}</li>
+                  : <li>{status.quizzes.done === status.quizzes.total ? '✓' : '✗'} Quizzes — {status.quizzes.done} of {status.quizzes.total} passed</li>}
+                <li>{status.assignments.done === status.assignments.total ? '✓' : '✗'} Required assignments — {status.assignments.done} of {status.assignments.total} graded</li>
+              </ul>
+              {!canGenerate && status.reasons?.length > 0 && <p className="muted">{status.reasons.join(' ')}</p>}
+            </> : <p>All lessons are complete. Checking the remaining requirements…</p>}
+            <button className="btn btn-primary" disabled={busy === enrollment.course.id || !canGenerate} onClick={() => generate(enrollment.course.id)}>{busy === enrollment.course.id ? 'Issuing…' : canGenerate ? 'Generate certificate' : 'Complete the checklist above first'}</button>
+          </article>;
+        })}
+      </section>
+    </>}
+  </PortalShell>;
+}
+
+export default function Certificates() {
+  return <Suspense fallback={<PortalShell title="Your certificates & badges"><p>Loading certificates…</p></PortalShell>}>
+    <CertificatesContent />
+  </Suspense>;
+}
