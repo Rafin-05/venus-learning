@@ -321,9 +321,64 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .tag.t-no{background:var(--danger-bg);color:var(--danger)}
 .finance-note p{line-height:1.6}
 
+/* Space dashboard — learner dashboard view ONLY (class "space-dash" is passed
+   by frontend/app/dashboard/page.tsx through PortalShell). No other page
+   gets this look. Dark space background (CSS starfield + planet glows),
+   glassy panels, orange / violet / tan accent treatment on the existing
+   course rows, hover lift + glow. All art is CSS/SVG-free gradients — no
+   images, no new dependencies. Real data and links are unchanged. */
+.portal.space-dash{position:relative;overflow:clip;border:1px solid rgba(255,255,255,.08);border-radius:20px;background-color:#070b1a;background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.85),transparent 1.5px),radial-gradient(1px 1px at 34% 8%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.75),transparent 2px),radial-gradient(1px 1px at 82% 38%,rgba(255,255,255,.55),transparent 1.5px),radial-gradient(1px 1px at 48% 62%,rgba(255,255,255,.5),transparent 1.5px),radial-gradient(1.5px 1.5px at 90% 72%,rgba(255,255,255,.7),transparent 2px),radial-gradient(1px 1px at 22% 84%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1px 1px at 58% 30%,rgba(255,255,255,.45),transparent 1.5px),radial-gradient(640px 420px at 8% 108%,rgba(255,122,69,.20),transparent 70%),radial-gradient(560px 420px at 105% 12%,rgba(45,212,191,.16),transparent 70%),radial-gradient(700px 500px at 50% -20%,rgba(139,92,246,.12),transparent 70%)}
+/* Ringed planet, bottom-left corner — pure CSS disc + ring, slow float. */
+.portal.space-dash::before{content:'';position:absolute;left:40px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#ffd9b0,#ff8a5c 45%,#c94f2e 78%,#8f2f1a);box-shadow:0 0 44px rgba(255,122,69,.35);pointer-events:none}
+.portal.space-dash::after{content:'';position:absolute;left:0;bottom:41px;width:190px;height:64px;border:2px solid rgba(255,190,140,.55);border-radius:50%;transform:rotate(-18deg);box-shadow:0 0 18px rgba(255,138,92,.25);pointer-events:none;animation:space-float 7s ease-in-out infinite alternate}
+@keyframes space-float{from{transform:rotate(-18deg) translateY(0)}to{transform:rotate(-18deg) translateY(-8px)}}
+.portal.space-dash>.portal-main{position:relative;z-index:1}
+/* Sidebar — glassy, active item glows like the video's highlighted nav. */
+.portal.space-dash .side{background:rgba(13,18,38,.66);border:1px solid rgba(255,255,255,.09);border-radius:18px;backdrop-filter:blur(14px)}
+.portal.space-dash .side a{color:rgba(226,232,255,.72);transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .2s ease}
+.portal.space-dash .side a:hover{background:rgba(255,255,255,.08);color:#fff;transform:translateX(2px)}
+.portal.space-dash .side a.active{background:rgba(167,139,250,.20);color:#fff;box-shadow:inset 3px 0 0 #a78bfa,0 0 18px rgba(167,139,250,.25)}
+.portal.space-dash .side-role{color:rgba(226,232,255,.55)}
+.portal.space-dash .side-exit{border-top-color:rgba(255,255,255,.10)}
+.portal.space-dash .side .btn-soft.side-exit{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+/* Greeting — the video's "Welcome back" treatment, real first name. */
+.portal.space-dash .page-title h1{font-family:'DM Sans',sans-serif;font-size:34px;letter-spacing:-.01em}
+.portal.space-dash .page-title .eyebrow{color:#8fd6c2}
+.portal.space-dash .avatar{background:linear-gradient(135deg,#a78bfa,#34d399);color:#0b1020;border:2px solid rgba(255,255,255,.45);box-shadow:0 0 18px rgba(167,139,250,.45)}
+/* Stat cards — glassy, one accent stripe each, hover lift. */
+.portal.space-dash .stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;backdrop-filter:blur(10px);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.portal.space-dash .stat:nth-child(1){border-top:2px solid rgba(255,138,92,.8)}
+.portal.space-dash .stat:nth-child(2){border-top:2px solid rgba(167,139,250,.8)}
+.portal.space-dash .stat:nth-child(3){border-top:2px solid rgba(52,211,153,.8)}
+.portal.space-dash .stat:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.18);box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.portal.space-dash .stat b{color:#fff}
+/* Panels — glassy, like the video's rounded cards. */
+.portal.space-dash .panel{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:18px;backdrop-filter:blur(12px)}
+.portal.space-dash .panel-head h2{font-family:'DM Sans',sans-serif}
+.portal.space-dash .panel-head a{color:#8fd6c2}
+.portal.space-dash .activity-row{border-top-color:rgba(255,255,255,.08)}
+.portal.space-dash .activity-row i{color:#34d399}
+/* Existing course rows become the video's orange / violet / tan cards. */
+.portal.space-dash .progress-course{padding:16px;border:0;border-radius:16px;margin-top:12px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.portal.space-dash .progress-course.space-accent-1{background:linear-gradient(135deg,rgba(255,122,69,.30),rgba(255,122,69,.07));border:1px solid rgba(255,138,92,.35)}
+.portal.space-dash .progress-course.space-accent-2{background:linear-gradient(135deg,rgba(167,139,250,.30),rgba(167,139,250,.07));border:1px solid rgba(167,139,250,.38)}
+.portal.space-dash .progress-course.space-accent-3{background:linear-gradient(135deg,rgba(214,178,110,.30),rgba(214,178,110,.07));border:1px solid rgba(214,178,110,.38)}
+.portal.space-dash .progress-course:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.10)}
+.portal.space-dash .mini-cover{width:96px;height:96px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.portal.space-dash .progress-info b{color:#fff}
+.portal.space-dash .progress-info span{color:rgba(255,255,255,.75)}
+.portal.space-dash .progress{background:rgba(255,255,255,.20)}
+.portal.space-dash .progress i{background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399)}
+.portal.space-dash .progress-info .text-link{display:inline-flex;align-items:center;background:#fff;color:#17101d;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;margin-top:12px;transition:transform .2s ease,box-shadow .2s ease}
+.portal.space-dash .progress-info .text-link:hover{color:#17101d;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45)}
+/* Top bar on the dashboard route only — deep space glass, links unchanged. */
+.nav.space-top{background:rgba(7,11,26,.88);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,.08)}
+.nav.space-top .navlinks>a:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav.space-top .navlinks>a[aria-current="page"]{background:rgba(167,139,250,.20);color:#fff}
+
 @media(max-width:1024px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.finance-band{grid-template-columns:1fr;padding:22px}.finance-split{grid-template-columns:1fr}}
 @media(max-width:850px){.portal{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow:auto;gap:4px}.side-role,.side-exit{display:none}.side a{white-space:nowrap;padding:10px}.dashboard-columns{grid-template-columns:1fr}.learn-layout{grid-template-columns:1fr;gap:20px}.lesson-nav{order:2}.lesson-nav button{display:inline-grid;width:48%;vertical-align:top;margin-right:1%}.lesson-nav h3{margin-top:0}.learn-top span{display:none}}
 @media(max-width:780px){.navlinks a:not(.keep){display:none}.hero{grid-template-columns:1fr;padding:48px 0;min-height:0;gap:32px}.hero-art{height:320px}.hero-card{left:16px;bottom:16px}.cards{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.statgrid{grid-template-columns:1fr 1fr}.footergrid{flex-direction:column}.section-head{display:block}.section-head .text-link{display:inline-block;margin-top:12px}.welcome-strip{flex-direction:column;align-items:flex-start;gap:16px}.upcoming-row{flex-direction:column;align-items:flex-start;gap:12px}.upcoming-row .btn{align-self:flex-start}}
 @media(max-width:560px){.container{padding-left:18px;padding-right:18px}.nav{height:64px}.brand img{width:132px}.navlinks{gap:8px}.page-title h1{font-size:31px}.detail-hero h1{font-size:34px}.statgrid{grid-template-columns:1fr}.learning-card{grid-template-columns:1fr}.wide-cover{min-height:130px}.form-grid{grid-template-columns:1fr}.contest-hero{padding:20px;flex-direction:column}.contest-number{font-size:38px}.learn-top{padding:0 18px}.learn-layout{padding:30px 18px}.lesson-content h1{font-size:34px}.lesson-actions{gap:10px;flex-wrap:wrap}.finance-facts{grid-template-columns:1fr}.finance-amount{font-size:34px}.section{padding:48px 0}.section-head h2{font-size:28px}.hero h1{font-size:42px}}
-@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip{transition:none}}
+@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip{transition:none}.portal.space-dash::after,.portal.space-dash .progress-course,.portal.space-dash .stat,.portal.space-dash .side a,.portal.space-dash .progress-info .text-link{transition:none;animation:none}}
