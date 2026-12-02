@@ -212,6 +212,7 @@ img{max-width:100%}
 .portal{display:grid;grid-template-columns:220px 1fr;gap:32px;padding-top:40px;padding-bottom:80px;min-height:680px}
 .side{position:sticky;top:92px}
 .side-role{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--faint);font-weight:700;padding:12px}
+.side-group-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--faint);font-weight:700;padding:16px 12px 6px}
 .side-exit{border-top:1px solid var(--line);margin-top:16px;padding-top:20px!important;color:var(--muted)!important}
 .side .btn-soft.side-exit{color:var(--text)!important;width:100%;margin-top:16px}
 .portal-main{min-width:0}
@@ -228,6 +229,8 @@ img{max-width:100%}
 .mini-cover{width:80px;height:80px;border-radius:10px;background-size:cover;background-position:center;flex:none;object-fit:cover}
 .progress-info{flex:1}
 .progress-info b{display:block;margin:3px 0 8px}
+.progress-info .progress-title{display:block;margin:3px 0 8px;color:var(--text);font-weight:700}
+.progress-info .progress-title:hover{color:var(--accent-hover)}
 .progress-info span{color:var(--muted);font-size:12px}
 .progress{height:7px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin:13px 0}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399);background-size:200% 100%;border-radius:6px;animation:progress-flow 4s ease-in-out infinite alternate}
@@ -382,6 +385,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .portal .side a:hover{background:rgba(255,255,255,.08);color:#fff;transform:translateX(2px)}
 .portal .side a.active{background:rgba(167,139,250,.20);color:#fff;box-shadow:inset 3px 0 0 #a78bfa,0 0 18px rgba(167,139,250,.25)}
 .portal .side-role{color:rgba(226,232,255,.55)}
+.portal .side-group-label{color:rgba(226,232,255,.55)}
 .portal .side-exit{border-top-color:rgba(255,255,255,.10)}
 .portal .side .btn-soft.side-exit{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
 /* Greeting — the video's "Welcome back" treatment, real first name. */
@@ -401,13 +405,12 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .portal .progress-course:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.10)}
 .portal .mini-cover{width:96px;height:96px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .portal .progress-info b{color:#fff}
+.portal .progress-info .progress-title{color:#fff}
 .portal .progress-info span{color:rgba(255,255,255,.75)}
-.portal .progress-info .text-link{display:inline-flex;align-items:center;background:#fff;color:#17101d;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;margin-top:12px;transition:transform .2s ease,box-shadow .2s ease}
-.portal .progress-info .text-link:hover{color:#17101d;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45)}
 
 @media(max-width:1024px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.finance-band{grid-template-columns:1fr;padding:22px}.finance-split{grid-template-columns:1fr}}
-@media(max-width:850px){.portal{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow:auto;gap:4px}.side-role,.side-exit{display:none}.side a{white-space:nowrap;padding:10px}.dashboard-columns{grid-template-columns:1fr}.learn-layout{grid-template-columns:1fr;gap:20px}.lesson-nav{order:2}.lesson-nav button{display:inline-grid;width:48%;vertical-align:top;margin-right:1%}.lesson-nav h3{margin-top:0}.learn-top span{display:none}}
+@media(max-width:850px){.portal{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow:auto;gap:4px}.side-role,.side-exit,.side-group-label{display:none}.side a{white-space:nowrap;padding:10px}.dashboard-columns{grid-template-columns:1fr}.learn-layout{grid-template-columns:1fr;gap:20px}.lesson-nav{order:2}.lesson-nav button{display:inline-grid;width:48%;vertical-align:top;margin-right:1%}.lesson-nav h3{margin-top:0}.learn-top span{display:none}}
 @media(max-width:780px){.navlinks a:not(.keep){display:none}.hero{grid-template-columns:1fr;padding:48px 0;min-height:0;gap:32px}.hero-art{height:320px}.hero-card{left:16px;bottom:16px}.cards{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.statgrid{grid-template-columns:1fr 1fr}.footergrid{flex-direction:column}.section-head{display:block}.section-head .text-link{display:inline-block;margin-top:12px}.welcome-strip{flex-direction:column;align-items:flex-start;gap:16px}.upcoming-row{flex-direction:column;align-items:flex-start;gap:12px}.upcoming-row .btn{align-self:flex-start}}
 @media(max-width:560px){.container{padding-left:18px;padding-right:18px}.nav{height:64px}.brand img{width:132px}.navlinks{gap:8px}.page-title h1{font-size:31px}.detail-hero h1{font-size:34px}.statgrid{grid-template-columns:1fr}.learning-card{grid-template-columns:1fr}.wide-cover{min-height:130px}.form-grid{grid-template-columns:1fr}.contest-hero{padding:20px;flex-direction:column}.contest-number{font-size:38px}.learn-top{padding:0 18px}.learn-layout{padding:30px 18px}.lesson-content h1{font-size:34px}.lesson-actions{gap:10px;flex-wrap:wrap}.finance-facts{grid-template-columns:1fr}.finance-amount{font-size:34px}.section{padding:48px 0}.section-head h2{font-size:28px}.hero h1{font-size:42px}}
-@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip,.learning-card,.stat,.tabs button,.focus-badge,.portal .progress-course,.portal .side a,.portal .progress-info .text-link{transition:none}body::after,.portal-main::before,.portal-main::after,.portal::before,.portal::after,.progress i{animation:none}}
+@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip,.learning-card,.stat,.tabs button,.focus-badge,.portal .progress-course,.portal .side a{transition:none}body::after,.portal-main::before,.portal-main::after,.portal::before,.portal::after,.progress i{animation:none}}
