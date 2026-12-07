@@ -352,12 +352,15 @@ body:has(.hero-shell) .nav{background:linear-gradient(90deg,rgba(2,8,23,.52),rgb
 .learn-top a{color:var(--accent);font-weight:600}
 .learn-layout{max-width:1180px;margin:auto;display:grid;grid-template-columns:275px 1fr;gap:64px;padding:44px 28px}
 .learn-layout.focusing{grid-template-columns:1fr}
-.video-progress{margin-top:12px}
-.video-progress-track{height:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.video-progress-fill{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .3s ease}
-.lesson-content .video-progress-text{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--text);line-height:1.5}
-.lesson-content .video-progress-text b{color:var(--accent-hover)}
-.lesson-content .video-progress-text span{color:var(--muted);font-weight:400}
+.video-progress{margin-top:16px;padding:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:14px;backdrop-filter:blur(12px);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+.video-progress-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
+.video-progress-head span{font-size:15px;font-weight:700;color:var(--text);letter-spacing:.01em}
+.video-progress-head b{font-size:14px;font-weight:700;color:var(--accent-hover);background:var(--accent-soft);border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:5px 12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.video-progress-track{position:relative;height:10px;background:rgba(255,255,255,.18);border-radius:999px;overflow:hidden}
+.video-progress-fill{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399);background-size:200% 100%;border-radius:999px;animation:progress-flow 4s ease-in-out infinite alternate;transition:width .3s ease}
+.video-progress-goal{position:absolute;top:0;bottom:0;left:90%;width:2px;background:var(--text);opacity:.9}
+.lesson-content .video-progress-text{margin:10px 0 0;font-size:14px;font-weight:400;color:var(--muted);line-height:1.5;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+.lesson-content .video-progress-text b{color:var(--text);font-weight:700}
 .lesson-nav h3{font-family:'Playfair Display',Georgia,serif;font-size:20px;font-weight:700}
 .lesson-nav button{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 5px;text-align:left;display:grid;grid-template-columns:28px 1fr;gap:3px;font-weight:600;color:var(--text)}
 .lesson-nav button i{grid-row:span 2;width:23px;height:23px;border:1px solid var(--line-strong);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--muted)}
