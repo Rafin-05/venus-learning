@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../../components/VenusLoading';
 import Link from 'next/link';
 import {useParams} from 'next/navigation';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -137,7 +138,7 @@ export default function ProctoredExam() {
     return () => window.clearInterval(timer);
   }, [monitoring, result, remainingSeconds, submitExam]);
 
-  if (loading) return <main className="container section"><p className="muted" aria-live="polite">Loading exam…</p></main>;
+  if (loading) return <main className="container section"><VenusLoading label="Loading exam…"/></main>;
   if (!quiz) {
     return (
       <main className="container section">

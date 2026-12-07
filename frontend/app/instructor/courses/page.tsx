@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../components/VenusLoading';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -40,7 +41,7 @@ export default function Courses() {
   return <PortalShell title="My courses" role="Instructor"><div className="panel">
     <div className="panel-head"><div><h2>Course workspace</h2><p className="muted">Draft, structure and submit courses for staff approval.</p></div><Link className="btn btn-primary" href="/instructor/courses/new">+ Create course</Link></div>
     {error && <div className="form-error" role="alert">{error}</div>}
-    {loading && <p className="muted">Loading your courses…</p>}
+    {loading && <VenusLoading label="Loading your courses…"/>}
     {!loading && courses.length === 0 && <p className="muted">You have not created a course yet.</p>}
     {courses.map(course => <div className="problem-row" key={course.id}><div><h3>{course.title}</h3><small className="muted">{course.status} · {course.units?.length ?? 0} units{course.status === 'pending' && course.submitted_at ? ` · Submitted ${new Date(course.submitted_at).toLocaleDateString()}` : ''}{reviewNote(course)}</small></div><span><Link className="btn btn-soft" href={`/instructor/courses/${course.id}`}>Edit curriculum</Link>{course.status !== 'pending' && course.status !== 'approved' && <button className="btn btn-primary" disabled={busyId === course.id} onClick={() => void submit(course.id)}>{busyId === course.id ? 'Submitting…' : 'Submit for review'}</button>}</span></div>)}
   </div></PortalShell>;

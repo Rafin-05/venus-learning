@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../../components/VenusLoading';
 import Link from 'next/link';
 import {useParams} from 'next/navigation';
 import {useEffect, useState} from 'react';
@@ -47,7 +48,7 @@ export default function ProctoringDetail() {
   return (
     <PortalShell title="Exam session review" role="Instructor" eyebrow="Fair exams">
       {error && <div className="form-error" role="alert">{error}</div>}
-      {loading ? <p className="muted" aria-live="polite">Loading session…</p> : !session ? (
+      {loading ? <VenusLoading label="Loading session…"/> : !session ? (
         <p className="muted">This session could not be found.</p>
       ) : (
         <>

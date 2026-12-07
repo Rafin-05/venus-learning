@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../../components/VenusLoading';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import PortalShell from '../../../../components/PortalShell';
@@ -366,7 +367,7 @@ export default function CourseEditor() {
     </div>
   );
 
-  if (loading && !c) return <PortalShell title="Course editor" role="Instructor"><p className="muted">Loading curriculum…</p></PortalShell>;
+  if (loading && !c) return <PortalShell title="Course editor" role="Instructor"><VenusLoading label="Loading curriculum…"/></PortalShell>;
   const allLessons = c?.units.flatMap(u => u.lessons) || [];
   return <PortalShell title={c?.title || 'Course editor'} role="Instructor">
     <div className="panel">

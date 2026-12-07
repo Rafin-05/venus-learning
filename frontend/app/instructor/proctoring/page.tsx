@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../components/VenusLoading';
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import PortalShell from '../../../components/PortalShell';
@@ -36,7 +37,7 @@ export default function ProctoringList() {
           </div>
         </div>
         {error && <div className="form-error" role="alert">{error}</div>}
-        {loading ? <p className="muted" aria-live="polite">Loading sessions…</p> : sessions.length === 0 ? (
+        {loading ? <VenusLoading label="Loading sessions…"/> : sessions.length === 0 ? (
           <p className="muted">No monitored exam sessions yet.</p>
         ) : sessions.map(session => (
           <div className="problem-row" key={session.id}>

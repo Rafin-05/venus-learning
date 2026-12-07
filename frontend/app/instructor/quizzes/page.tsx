@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../components/VenusLoading';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import PortalShell from '../../../components/PortalShell';
 import {
@@ -219,7 +220,7 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
         {error && <div className="form-error" role="alert">{error}</div>}
         {notice && <p className="success" role="status">{notice}</p>}
         {loading ? (
-          <p className="muted">Loading quizzes…</p>
+          <VenusLoading label="Loading quizzes…"/>
         ) : quizzes.length === 0 ? (
           <p className="muted">No quizzes or final exams yet.</p>
         ) : (

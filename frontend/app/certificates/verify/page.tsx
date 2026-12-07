@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../components/VenusLoading';
 import {Suspense, useCallback, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
@@ -70,7 +71,7 @@ function VerifyCertificateContent() {
 }
 
 export default function VerifyCertificate() {
-  return <Suspense fallback={<main className="auth-wrap"><div className="auth"><p>Loading…</p></div></main>}>
+  return <Suspense fallback={<VenusLoading label="Loading…"/>}>
     <VerifyCertificateContent />
   </Suspense>;
 }

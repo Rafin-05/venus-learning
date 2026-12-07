@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../components/VenusLoading';
 import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
@@ -86,7 +87,7 @@ function CertificatesContent() {
 
   return <PortalShell title="Your certificates & badges">
     {error && <p className="form-error non-certificate" role="alert">{error}</p>}
-    {loading ? <p>Loading certificates…</p> : <>
+    {loading ? <VenusLoading label="Loading certificates…"/> : <>
       <div className="certificate-list non-certificate">
         {rows.map(certificate => <article className="panel certificate-row" key={certificate.id}>
           <div className="certificate-row-info">
@@ -173,7 +174,7 @@ function CertificatesContent() {
 }
 
 export default function Certificates() {
-  return <Suspense fallback={<PortalShell title="Your certificates & badges"><p>Loading certificates…</p></PortalShell>}>
+  return <Suspense fallback={<VenusLoading label="Loading certificates…"/>}>
     <CertificatesContent />
   </Suspense>;
 }

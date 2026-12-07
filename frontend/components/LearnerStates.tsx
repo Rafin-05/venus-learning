@@ -1,7 +1,9 @@
 'use client';
 
+import VenusLoading from './VenusLoading';
+
 export function LearnerLoading({label = 'Loading…'}: {label?: string}) {
-  return <div className="empty" role="status">{label}</div>;
+  return <VenusLoading label={label} />;
 }
 
 export function LearnerError({message, retry}: {message: string; retry?: () => void}) {

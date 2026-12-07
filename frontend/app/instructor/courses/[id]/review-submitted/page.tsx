@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../../../components/VenusLoading';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ export default function ReviewSubmitted() {
   return <PortalShell title="Course submitted" role="Instructor">
     <div className="panel">
       <h2>Sent for admin review</h2>
-      {loading && <p className="muted">Loading your course…</p>}
+      {loading && <VenusLoading label="Loading your course…"/>}
       {error && <div className="form-error" role="alert">{error}</div>}
       {!loading && !error && <>
         <p><b>{c?.title || 'Your course'}</b> has been sent to an administrator for review.</p>

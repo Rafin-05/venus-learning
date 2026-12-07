@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../components/VenusLoading';
 import { useEffect, useState, ReactNode } from 'react';
 import PortalShell from '../../components/PortalShell';
 import { api, list, patch, post } from '../../lib/api';
@@ -21,6 +22,6 @@ export function Action({ label, onClick, tone = 'soft' }: { label: string; onCli
 export function Users() {
   const { data, loading, error, reload } = useCollection<any>('/staff/users/');
   const change = async (id: number, body: any) => { await patch(`/staff/users/${id}/`, body); reload(); };
-  return <AdminPage title="Users & instructors"><div className="panel"><div className="panel-head"><div><h2>Account review</h2><p className="muted">Control active access.</p></div></div><Notice error={error}/>{loading ? <p>Loading accounts…</p> : <div className="table-wrap"><table className="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Actions</th></tr></thead><tbody>{data.map(u => <tr key={u.id}><td>{u.full_name}</td><td>{u.email}</td><td>{u.role}</td><td>{String(u.is_active)}</td><td><Action label={u.is_active ? 'Block' : 'Unblock'} onClick={() => change(u.id, { is_active: !u.is_active })} /></td></tr>)}</tbody></table></div>}</div></AdminPage>;
+  return <AdminPage title="Users & instructors"><div className="panel"><div className="panel-head"><div><h2>Account review</h2><p className="muted">Control active access.</p></div></div><Notice error={error}/>{loading ? <VenusLoading label="Loading accounts…"/> : <div className="table-wrap"><table className="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Actions</th></tr></thead><tbody>{data.map(u => <tr key={u.id}><td>{u.full_name}</td><td>{u.email}</td><td>{u.role}</td><td>{String(u.is_active)}</td><td><Action label={u.is_active ? 'Block' : 'Unblock'} onClick={() => change(u.id, { is_active: !u.is_active })} /></td></tr>)}</tbody></table></div>}</div></AdminPage>;
 }
 export { api, list, patch, post };
