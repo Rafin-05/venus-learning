@@ -28,3 +28,9 @@ class IsInstructor(EditorOnly):
 class IsLearner(Verified):
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request.user.role == 'learner'
+
+
+class IsJudge(Verified):
+    message = 'Judge access is required.'
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.user.role == 'judge'

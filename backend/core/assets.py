@@ -107,8 +107,8 @@ class AssetUploadView(APIView):
                     # A thumbnail edit sends a published course back for review; a draft
                     # stays a draft and a rejected course stays rejected.
                     if not staff(request.user) and course.status == 'approved':
-                        course.status = 'pending'
-                    course.save(update_fields=['thumbnail', 'status'])
+                        course.status = 'pending'; course.approved_by = None; course.approved_at = None
+                    course.save(update_fields=['thumbnail', 'status', 'approved_by', 'approved_at'])
         except Exception:
             if asset.file:
                 asset.file.delete(save=False)

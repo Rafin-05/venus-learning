@@ -16,7 +16,7 @@ class UserManager(BaseUserManager):
         return self.create_user(email,password,**extra)
 
 class User(AbstractBaseUser,PermissionsMixin):
-    ROLE_CHOICES=(('learner','Learner'),('instructor','Instructor'),('admin','Admin'))
+    ROLE_CHOICES=(('learner','Learner'),('instructor','Instructor'),('judge','Judge'),('admin','Admin'))
     email=models.EmailField(unique=True); full_name=models.CharField(max_length=150); role=models.CharField(max_length=20,choices=ROLE_CHOICES,default='learner')
     title=models.CharField(max_length=150,blank=True)
     bio=models.TextField(blank=True); expertise=models.CharField(max_length=255,blank=True); profile_pic=models.URLField(blank=True)
@@ -62,7 +62,7 @@ class Course(models.Model):
     price=models.DecimalField(max_digits=10,decimal_places=2,default=Decimal('0.00')); is_free=models.BooleanField(default=True); enrollment_open=models.BooleanField(default=True); access_duration_days=models.PositiveIntegerField(null=True,blank=True)
     # PDF §7/§17: video completion threshold (percent watched) for required lessons.
     completion_threshold=models.PositiveSmallIntegerField(default=90)
-    instructor=models.ForeignKey(User,on_delete=models.CASCADE,related_name='courses'); status=models.CharField(max_length=20,choices=STATUS,default='draft'); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
+    instructor=models.ForeignKey(User,on_delete=models.CASCADE,related_name='courses'); status=models.CharField(max_length=20,choices=STATUS,default='draft'); approved_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='approved_courses'); approved_at=models.DateTimeField(null=True,blank=True); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
 class Unit(models.Model):
     course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='units'); title=models.CharField(max_length=200); position=models.PositiveIntegerField(default=0)
     class Meta: ordering=['position','id']
@@ -123,7 +123,7 @@ class Quiz(models.Model):
             if clash.exists():
                 raise DjangoValidationError({'is_final': 'This course already has a final exam. Unmark it first to choose another.'})
 class CourseReview(models.Model):
-    """Audit trail for the admin review workflow (PDF §13)."""
+    """Audit trail for the judge course-review workflow (PDF §13)."""
     DECISIONS=(('submitted','Submitted for review'),('approved','Approved'),('rejected','Rejected'),('changes_requested','Changes requested'))
     course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='course_reviews'); reviewer=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='course_reviews'); decision=models.CharField(max_length=20,choices=DECISIONS); notes=models.TextField(blank=True); created_at=models.DateTimeField(auto_now_add=True)
     class Meta: ordering=['-created_at','-id']
@@ -148,6 +148,9 @@ class Contest(models.Model):
     EVENT_TYPES=(('contest','Contest'),('hackathon','Hackathon'))
     event_type=models.CharField(max_length=20,choices=EVENT_TYPES,default='contest')
     title=models.CharField(max_length=200); description=models.TextField(blank=True); poster_url=models.URLField(blank=True); participation_details=models.TextField(blank=True); starts_at=models.DateTimeField(); ends_at=models.DateTimeField(); prize=models.CharField(max_length=200,blank=True); prizes=models.JSONField(default=list,blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); questions=models.JSONField(default=list); result_published=models.BooleanField(default=False); result_announcement=models.TextField(blank=True); result_url=models.URLField(blank=True)
+    # Hackathon result handoff: a judge sends the judged result to admin;
+    # only admin publication makes it learner-visible.
+    judge_result_announcement=models.TextField(blank=True); judge_result_submitted_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='submitted_hackathon_results'); judge_result_submitted_at=models.DateTimeField(null=True,blank=True); result_published_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='published_event_results'); result_published_at=models.DateTimeField(null=True,blank=True)
 class ContestAttempt(models.Model):
     contest=models.ForeignKey(Contest,on_delete=models.CASCADE); learner=models.ForeignKey(User,on_delete=models.CASCADE); score=models.PositiveIntegerField(); total=models.PositiveIntegerField(default=0); percentage=models.DecimalField(max_digits=5,decimal_places=2,default=0); answers=models.JSONField(default=dict); created_at=models.DateTimeField(auto_now_add=True)
     class Meta: constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_contest_attempt')]
@@ -156,6 +159,7 @@ class HackathonSubmission(models.Model):
     contest=models.ForeignKey(Contest,on_delete=models.CASCADE,related_name='hackathon_submissions'); learner=models.ForeignKey(User,on_delete=models.CASCADE,related_name='hackathon_submissions')
     project_title=models.CharField(max_length=200); description=models.TextField(); project_url=models.URLField()
     status=models.CharField(max_length=20,choices=STATUSES,default='submitted'); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
+    judge_score=models.PositiveSmallIntegerField(null=True,blank=True); judge_feedback=models.TextField(blank=True); judge_rank=models.PositiveIntegerField(null=True,blank=True); judged_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='judged_hackathon_submissions'); judged_at=models.DateTimeField(null=True,blank=True)
     class Meta:
         ordering=['-updated_at','-id']
         constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_hackathon_submission')]

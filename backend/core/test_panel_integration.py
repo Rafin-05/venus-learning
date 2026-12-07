@@ -29,6 +29,10 @@ class PanelIntegrationTests(TestCase):
         self.admin = User.objects.create_superuser(
             "admin@panel.test", "SafePass123!", full_name="Admin"
         )
+        self.judge = User.objects.create_user(
+            "judge@panel.test", "SafePass123!", full_name="Judge",
+            role="judge", is_verified=True,
+        )
 
     def auth(self, user):
         self.client.force_authenticate(user=user)
@@ -44,12 +48,13 @@ class PanelIntegrationTests(TestCase):
         course_id = response.data["id"]
         self.assertEqual(response.data["status"], "draft")
 
-        self.auth(self.admin)
-        response = self.client.patch(
-            f"/api/staff/courses/{course_id}/", {"status": "approved"}, format="json"
+        Course.objects.filter(pk=course_id).update(status="pending")
+        self.auth(self.judge)
+        response = self.client.post(
+            f"/api/courses/{course_id}/approve/", {}, format="json"
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["status"], "approved")
+        self.assertEqual(response.data["course"]["status"], "approved")
 
         self.auth(self.instructor)
         response = self.client.post(
@@ -67,9 +72,9 @@ class PanelIntegrationTests(TestCase):
         # Content edits correctly return an approved course to moderation.
         self.assertEqual(Course.objects.get(pk=course_id).status, "pending")
 
-        self.auth(self.admin)
+        self.auth(self.judge)
         self.assertEqual(
-            self.client.patch(f"/api/staff/courses/{course_id}/", {"status": "approved"}, format="json").status_code,
+            self.client.post(f"/api/courses/{course_id}/approve/", {}, format="json").status_code,
             200,
         )
         self.auth(self.learner)
