@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../components/VenusLoading';
 import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
 import CourseCard from '../components/CourseCard';
@@ -48,7 +49,7 @@ export default function Home(){
         {categories.length>1&&<div className="chip-row" role="group" aria-label="Filter featured courses by category">
           {categories.map(c=><button key={c} type="button" className="chip" aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}
         </div>}
-        {loading?<div className="empty">Finding the right courses…</div>
+        {loading?<VenusLoading label="Loading courses…"/>
         :error?<div className="empty">Courses are temporarily unavailable. Please try again shortly.</div>
         :featured.length?<div className="cards">{featured.map((c,i)=><CourseCard key={c.id} course={c} index={i}/>)}</div>
         :<div className="empty">No courses in this category yet. Check back soon.</div>}
@@ -60,7 +61,7 @@ export default function Home(){
         <div className="section-head">
           <div><div className="eyebrow">Keep going</div><h2 id="upcoming-heading">Upcoming sessions</h2></div>
         </div>
-        {loading?<div className="empty">Finding the right courses…</div>
+        {loading?<VenusLoading label="Loading courses…"/>
         :error?<div className="empty">Courses are temporarily unavailable. Please try again shortly.</div>
         :upcoming.length?<div className="panel upcoming-list">
           {upcoming.map(c=><div className="upcoming-row" key={c.id}>
