@@ -45,17 +45,12 @@ export default function Home(){
           <span key={`flash-${heroScene}`} className="hero-motion-flash" />
           <span className="hero-motion-label hero-motion-label-left">Venus Learning</span>
           <span className="hero-motion-label hero-motion-label-right">Learn · Grow · Achieve</span>
-          <span key={`spark-${heroScene}`} className="hero-motion-spark">✦</span>
           <span key={heroScene} className="hero-motion-phrase">
             {heroPhrases[heroScene].map((word,index)=>index===0
               ? <span key={word} className="hero-motion-word" style={{animationDelay:`${index*0.18}s`}}>{word}</span>
               : <em key={word} className="hero-motion-word" style={{animationDelay:`${index*0.18}s`}}>{word}</em>)}
             <i className="hero-motion-cursor" />
           </span>
-          <span className="hero-motion-progress">
-            {heroPhrases.map((phrase,index)=><i key={phrase.join('-')} className={index===heroScene?'active':undefined} />)}
-          </span>
-          <span className="hero-motion-foot">Courses · Mentors · Certificates</span>
         </div>
       </div>
     </section>
