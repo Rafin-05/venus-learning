@@ -73,11 +73,11 @@ img{max-width:100%}
 .btn-soft{background:var(--surface-2);color:var(--text);border-color:var(--line)}
 .btn-soft:hover{border-color:var(--line-strong);background:#332538}
 
-/* Hero — full-width animated text background, with the homepage copy kept
-   in its own column so the moving phrases never overlap it. */
-.hero-shell{position:relative;overflow:hidden;border-bottom:1px solid rgba(255,255,255,.08);background:radial-gradient(720px 460px at 82% 112%,rgba(124,58,237,.46),transparent 68%),radial-gradient(560px 380px at 58% -18%,rgba(167,139,250,.20),transparent 70%),linear-gradient(105deg,#050308 0%,#090512 48%,#12071f 100%)}
-.hero-shell::before{content:'';position:absolute;inset:auto -12% -46% 34%;height:72%;background:radial-gradient(ellipse at center,rgba(139,92,246,.42),rgba(76,29,149,.16) 48%,transparent 72%);filter:blur(24px);animation:hero-glow 5.5s ease-in-out infinite alternate;pointer-events:none}
-.hero-shell::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.58),rgba(0,0,0,.20) 46%,transparent 72%),linear-gradient(180deg,transparent 72%,rgba(0,0,0,.42));pointer-events:none}
+/* Hero — Milky Way background image, with the homepage copy kept in its
+   own column so the moving phrases never overlap it. */
+.hero-shell{position:relative;overflow:hidden;border-bottom:1px solid rgba(255,255,255,.08);background-color:#04122e;background-image:url('/venus-milky-way-hero.jpg');background-position:center;background-size:cover;background-repeat:no-repeat}
+.hero-shell::before{content:'';position:absolute;inset:auto -12% -46% 34%;height:72%;background:radial-gradient(ellipse at center,rgba(59,130,246,.20),rgba(76,29,149,.08) 48%,transparent 72%);filter:blur(24px);animation:hero-glow 5.5s ease-in-out infinite alternate;pointer-events:none}
+.hero-shell::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,8,23,.62),rgba(2,8,23,.28) 46%,rgba(2,8,23,.08) 72%),linear-gradient(180deg,rgba(2,8,23,.10),transparent 42%,rgba(2,8,23,.34));pointer-events:none}
 @keyframes hero-glow{from{opacity:.55;transform:translateX(-2%) scale(.96)}to{opacity:1;transform:translateX(3%) scale(1.05)}}
 .hero{position:relative;z-index:1;min-height:560px;display:grid;grid-template-columns:1.02fr .98fr;align-items:center;gap:48px;padding:64px 28px}
 .hero-copy{position:relative;z-index:2;text-shadow:0 2px 24px rgba(0,0,0,.72)}
