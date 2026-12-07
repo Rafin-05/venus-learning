@@ -557,10 +557,13 @@ class ContestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contest
-        fields = ('id', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'status')
+        fields = ('id', 'event_type', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'result_published', 'result_announcement', 'result_url', 'status')
         read_only_fields = ('id', 'owner', 'status')
 
     def validate_poster_url(self, value):
+        return safe_url(value)
+
+    def validate_result_url(self, value):
         return safe_url(value)
 
     def get_status(self, contest):
@@ -580,8 +583,8 @@ class ContestSerializer(serializers.ModelSerializer):
         return sorted(value, key=lambda prize: prize['position'])
 
     def validate_questions(self, questions):
-        if not isinstance(questions, list) or not 1 <= len(questions) <= 100:
-            raise serializers.ValidationError('Provide 1–100 contest questions.')
+        if not isinstance(questions, list) or len(questions) > 100:
+            raise serializers.ValidationError('Provide at most 100 contest questions.')
         seen = set()
         for question in questions:
             if not isinstance(question, dict):
@@ -613,6 +616,14 @@ class ContestSerializer(serializers.ModelSerializer):
         end = data.get('ends_at', getattr(self.instance, 'ends_at', None))
         if start and end and end <= start:
             raise serializers.ValidationError({'ends_at': 'End must be later than start.'})
+        event_type = data.get('event_type', getattr(self.instance, 'event_type', 'contest'))
+        questions = data.get('questions', getattr(self.instance, 'questions', []))
+        if event_type == 'hackathon':
+            # Hackathons use project submissions, never the MCQ auto-result flow.
+            if 'questions' in data or data.get('event_type') == 'hackathon':
+                data['questions'] = []
+        elif not questions:
+            raise serializers.ValidationError({'questions': 'Provide 1–100 contest questions.'})
         return data
 
     def to_representation(self, instance):
@@ -641,6 +652,33 @@ class ContestAttemptSerializer(serializers.ModelSerializer):
     class Meta:
         model = ContestAttempt
         fields = ('id', 'contest', 'contest_title', 'score', 'total', 'percentage', 'created_at')
+
+
+class HackathonSubmissionSerializer(serializers.ModelSerializer):
+    contest_title = serializers.CharField(source='contest.title', read_only=True)
+    learner_name = serializers.CharField(source='learner.full_name', read_only=True, default='')
+
+    class Meta:
+        model = HackathonSubmission
+        fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'project_title', 'description', 'project_url', 'status', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'status', 'created_at', 'updated_at')
+
+    def validate_project_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Project title is required.')
+        return value
+
+    def validate_description(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Project description is required.')
+        if len(value) > 10000:
+            raise serializers.ValidationError('Project description is too long.')
+        return value
+
+    def validate_project_url(self, value):
+        return safe_url(value.strip())
 
 
 class SubmissionSerializer(serializers.ModelSerializer):

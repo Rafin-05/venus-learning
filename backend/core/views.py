@@ -1470,8 +1470,10 @@ class ContestViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if not staff(self.request.user):
             raise PermissionDenied()
-        if ContestAttempt.objects.filter(contest=serializer.instance).exists():
-            raise ValidationError('A contest with submissions cannot be changed. Create a new contest instead.')
+        result_fields = {'result_published', 'result_announcement', 'result_url'}
+        changed_fields = {field for field, value in serializer.validated_data.items() if getattr(serializer.instance, field) != value}
+        if changed_fields - result_fields and (ContestAttempt.objects.filter(contest=serializer.instance).exists() or HackathonSubmission.objects.filter(contest=serializer.instance).exists()):
+            raise ValidationError('A contest or hackathon with submissions cannot be changed except for result publication. Create a new one instead.')
         serializer.save()
 
     def perform_destroy(self, contest):
@@ -1482,6 +1484,8 @@ class ContestViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def submit(self, request, pk=None):
         contest = self.get_object()
+        if contest.event_type != 'contest':
+            raise ValidationError('Hackathons use project submissions, not contest answers.')
         if request.user.role != 'learner':
             raise PermissionDenied('Learner participation only.')
         require_object_body(request)
@@ -1502,9 +1506,37 @@ class ContestViewSet(viewsets.ModelViewSet):
         record_learning_activity(request.user)
         return Response(ContestAttemptSerializer(attempt).data)
 
+    @action(detail=True, methods=['get', 'post'], url_path='hackathon-submissions')
+    def hackathon_submissions(self, request, pk=None):
+        contest = self.get_object()
+        if contest.event_type != 'hackathon':
+            raise ValidationError('Project submissions are only available for hackathons.')
+        if request.method == 'GET':
+            if staff(request.user):
+                rows = HackathonSubmission.objects.filter(contest=contest).select_related('contest', 'learner')
+            elif request.user.role == 'learner':
+                rows = HackathonSubmission.objects.filter(contest=contest, learner=request.user).select_related('contest', 'learner')
+            else:
+                raise PermissionDenied('Only administrators and the submitting learner can view hackathon submissions.')
+            return Response(HackathonSubmissionSerializer(rows, many=True).data)
+        if request.user.role != 'learner':
+            raise PermissionDenied('Learner participation only.')
+        require_object_body(request)
+        now = timezone.now()
+        if not contest.starts_at <= now < contest.ends_at:
+            raise ValidationError('The hackathon is not active.')
+        existing = HackathonSubmission.objects.filter(contest=contest, learner=request.user).first()
+        serializer = HackathonSubmissionSerializer(existing, data=request.data, partial=bool(existing))
+        serializer.is_valid(raise_exception=True)
+        submission = serializer.save(contest=contest, learner=request.user, status='submitted')
+        record_learning_activity(request.user)
+        return Response(HackathonSubmissionSerializer(submission).data, status=200 if existing else 201)
+
     @action(detail=True, methods=['get'])
     def leaderboard(self, request, pk=None):
         contest = self.get_object()
+        if contest.event_type != 'contest':
+            raise ValidationError('Hackathons do not use the automatic contest leaderboard.')
         rows = ContestAttempt.objects.filter(contest=contest, learner__is_active=True).select_related('learner').order_by('-score', 'created_at', 'id')
         prizes = {prize['position']: prize['prize_label'] for prize in contest.prizes}
         return Response([{'rank': rank, 'learner': attempt.learner.full_name, 'score': attempt.score, 'percentage': attempt.percentage, 'prize_label': prizes.get(rank, '') if timezone.now() >= contest.ends_at else ''} for rank, attempt in enumerate(rows, 1)])
