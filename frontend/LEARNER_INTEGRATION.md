@@ -11,3 +11,5 @@ Coding problems, submissions, contests/hackathons and leaderboards are connected
 Authentication includes registration, mailbox verification, login, logout and password reset/change. Real verification and reset mail require configured SMTP. User-authored text renders as React text, not executable HTML.
 
 See `../docs/PANEL_INTEGRATION.md` for final verification evidence and prerequisites.
+
+Judge flow: instructor course submissions enter the Judge review queue; Judge approval publishes the course directly, while the `Approved by [Judge name]` tag is visible only in Admin course views. Hackathon submissions are scored/ranked by a Judge after the event, sent to Admin, and only become visible to learners after Admin publishes the result.
