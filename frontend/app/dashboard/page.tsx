@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import {Flame} from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import PortalShell from '../../components/PortalShell';
 import {api, list, type Course, type User} from '../../lib/api';
@@ -60,7 +61,7 @@ export default function Dashboard() {
       <div className="statgrid">
         <div className="stat"><span>Courses in progress</span><b>{inProgress.length}</b><small>{enrollments.length} enrolled in total</small></div>
         <div className="stat"><span>Completed courses</span><b>{completed.length}</b><small><Link href="/certificates" className="text-link">{certificateCount} certificate{certificateCount === 1 ? '' : 's'} issued →</Link></small></div>
-        <div className="stat"><span>Current streak</span><b>{user?.current_streak ?? 0} day{user?.current_streak === 1 ? '' : 's'}</b><small>Consecutive days you&apos;ve been active</small></div>
+        <div className="stat streak-stat"><span>Current streak</span><b><Flame aria-hidden="true" size={30} strokeWidth={2.4} />{user?.current_streak ?? 0} day{user?.current_streak === 1 ? '' : 's'}</b><small>Complete a lesson, assignment, quiz, or other learning activity to keep it going.</small></div>
       </div>
       <div className="dashboard-columns"><div className="panel"><div className="panel-head"><h2>Continue learning</h2><Link href="/my-learning">View all</Link></div>
         {inProgress.length > 0 && <input className="resume-search" type="search" placeholder="Filter your courses by title" aria-label="Filter your courses by title" value={query} onChange={e => setQuery(e.target.value)} />}
