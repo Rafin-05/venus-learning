@@ -22,7 +22,7 @@ import { api, list, post } from '../../../../lib/api';
 //   quizzes, assignments and the final exam are course-level items in the
 //   API (Quiz/Assignment have no unit field), so they are created from
 //   inside the unit panel but listed course-wide below.
-// Final step — Submit for admin review: only after Step 2, POST
+// Final step — Submit for judge review: only after Step 2, POST
 //   /courses/{id}/submit-review/ and land on the review-submitted
 //   confirmation page. That call is the moment the course goes to an
 //   admin as Pending — not before. (The status field itself reads
@@ -218,7 +218,7 @@ export default function NewCourse() {
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  // ---- Final step: submit for admin review ----
+  // ---- Final step: submit for judge review ----
   const submitReview = async () => {
     if (!created) return;
     if (!canSubmit) { setError('Add at least one unit and one lesson before submitting for review.'); return; }
@@ -382,8 +382,8 @@ export default function NewCourse() {
         )}
 
         <div className="panel">
-          <h3>Step 3 — Submit for admin review</h3>
-          <p className="muted">This is the only step that sends the course to an admin. Until you press it, the course is just your draft — learners cannot see it, and no admin review is opened.</p>
+          <h3>Step 3 — Submit for judge review</h3>
+          <p className="muted">This is the only step that sends the course to a judge. Until you press it, the course is just your draft — learners cannot see it, and no judge review is opened.</p>
           <ul>
             <li>{units.length > 0 ? '✓' : '○'} At least one unit — {units.length} added</li>
             <li>{lessonCount > 0 ? '✓' : '○'} At least one lesson — {lessonCount} added</li>
@@ -391,7 +391,7 @@ export default function NewCourse() {
           </ul>
           <p className="muted">Note: the course status has read “draft” since Step 1 — learners cannot see it, and it does not put it in front of an admin. Pressing Submit moves it to “pending” and creates the review record the admin queue works from; you will land on the confirmation page.</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" disabled={busy || !canSubmit} onClick={submitReview}>Submit for admin review</button>
+            <button className="btn btn-primary" disabled={busy || !canSubmit} onClick={submitReview}>Submit for judge review</button>
             <a className="btn btn-soft" href="/instructor/courses">Finish later — My courses</a>
             <a className="btn btn-soft" href={`/instructor/courses/${created.id}`}>Open full course editor</a>
           </div>

@@ -28,6 +28,7 @@ class AcceptanceBase(TestCase):
         self.instructor = self.user("instructor@example.test", role="instructor", is_verified=True, instructor_approved=True)
         self.pending_instructor = self.user("pending-inst@example.test", role="instructor", is_verified=True)
         self.admin = self.user("admin@example.test", role="admin", is_verified=True, is_staff=True, is_superuser=True, instructor_approved=True)
+        self.judge = self.user("judge@example.test", role="judge", is_verified=True)
         self.course = self.course_for(self.instructor, "Approved", "approved")
         self.pending = self.course_for(self.instructor, "Pending", "pending")
         self.unit = Unit.objects.create(course=self.course, title="Unit", position=1)
@@ -546,14 +547,15 @@ class HardeningTests(AcceptanceBase):
         self.learner.refresh_from_db()
         self.assertEqual(self.learner.points, 10)
 
-    def test_staff_can_actually_approve_instructor_block_user_and_publish_course(self):
+    def test_staff_can_approve_instructor_block_user_but_only_judge_publishes_course(self):
         self.assertEqual(self.patch(f'/api/staff/users/{self.pending_instructor.id}/', {'instructor_approved': True}, user=self.admin).status_code, 200)
         self.pending_instructor.refresh_from_db()
         self.assertTrue(self.pending_instructor.instructor_approved)
         self.assertEqual(self.patch(f'/api/staff/users/{self.learner.id}/', {'is_active': False}, user=self.admin).status_code, 200)
         self.learner.refresh_from_db()
         self.assertFalse(self.learner.is_active)
-        self.assertEqual(self.patch(f'/api/staff/courses/{self.pending.id}/', {'status': 'approved'}, user=self.admin).status_code, 200)
+        self.assertEqual(self.patch(f'/api/staff/courses/{self.pending.id}/', {'status': 'approved'}, user=self.admin).status_code, 403)
+        self.assertEqual(self.post(f'/api/courses/{self.pending.id}/approve/', {}, user=self.judge).status_code, 200)
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, 'approved')
 

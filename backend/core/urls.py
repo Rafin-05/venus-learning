@@ -26,6 +26,7 @@ router.register('contest-attempts',ContestAttemptViewSet,basename='contest-attem
 router.register('issues',IssueViewSet,basename='issue')
 router.register('staff/users',StaffUserViewSet,basename='staff-user')
 router.register('staff/courses',StaffCourseViewSet,basename='staff-course')
+router.register('judge/courses',JudgeCourseViewSet,basename='judge-course')
 router.register('staff/issues',StaffIssueViewSet,basename='staff-issue')
 router.register('mentor-hiring/mentors',MentorProfileViewSet,basename='mentor-profile')
 router.register('finance',FinanceViewSet,basename='finance')

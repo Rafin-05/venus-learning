@@ -23,7 +23,7 @@ export default function ReviewSubmitted() {
 
   return <PortalShell title="Course submitted" role="Instructor">
     <div className="panel">
-      <h2>Sent for admin review</h2>
+      <h2>Sent for judge review</h2>
       {loading && <VenusLoading label="Loading your course…"/>}
       {error && <div className="form-error" role="alert">{error}</div>}
       {!loading && !error && <>
@@ -32,7 +32,7 @@ export default function ReviewSubmitted() {
           ? ' — this course has already been approved and is visible to learners.'
           : ' — learners cannot see it yet.'}</p>
         <ul>
-          <li>An administrator can approve it, reject it, or ask for changes.</li>
+          <li>A judge can approve it, reject it, or ask for changes. Approved courses go live directly.</li>
           <li>If changes are requested, the notes will appear in the review history on the course editor.</li>
           <li>Editing an approved course sends it back for review again.</li>
         </ul>

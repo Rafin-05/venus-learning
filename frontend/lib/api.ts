@@ -17,7 +17,7 @@ export type ProfileSummary = {
   courses?: Course[]; students?: number; average_rating?: number | null; reviews?: number;
   mentor_profile?: MentorProfileItem | null; sessions_completed?: number;
   upcoming_sessions?: MentorSessionItem[];
-  users?: number; pending_courses?: number; issues?: number;
+  users?: number; pending_courses?: number; issues?: number; courses_reviewed?: number; hackathons_awaiting_judging?: number; hackathon_results_submitted?: number;
 };
 export type InstructorProfile = {
   user: {id: number; full_name: string; title?: string; bio?: string; expertise?: string; profile_pic?: string};
@@ -32,7 +32,7 @@ export type Course = {
   price?: number | string; is_free?: boolean; enrollment_open?: boolean; access_duration_days?: number | null;
   completion_threshold?: number; instructor_name?: string; status?: string;
   average_rating?: number; student_count?: number; lesson_count?: number;
-  submitted_at?: string | null; latest_review?: CourseReviewItem | null;
+  submitted_at?: string | null; latest_review?: CourseReviewItem | null; approved_by?: number | null; approved_by_name?: string; approved_by_tag?: string; approved_at?: string | null;
 };
 
 function errorText(value: unknown, prefix = ''): string {

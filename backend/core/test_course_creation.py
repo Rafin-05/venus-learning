@@ -1,5 +1,5 @@
 """Course-creation workflow tests (PDF: course wizard, curriculum,
-YouTube validation, resources, video progress, assignments, admin review).
+YouTube validation, resources, video progress, assignments, judge review).
 
 Live classes are intentionally not built here: there is no live-class
 model, endpoint, or UI in this feature.
@@ -68,14 +68,15 @@ class CourseWizardTests(AcceptanceBase):
         self.assertEqual(r.data['decision'], 'submitted')
         self.assertEqual(CourseReview.objects.filter(course=self.course, decision='submitted').count(), 1)
 
-    def test_admin_approve_and_request_changes_are_audited(self):
-        r = self.post(f'/api/courses/{self.pending.id}/approve/', {'notes': 'Looks good'}, user=self.admin)
+    def test_judge_approve_and_request_changes_are_audited(self):
+        r = self.post(f'/api/courses/{self.pending.id}/approve/', {'notes': 'Looks good'}, user=self.judge)
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['course']['status'], 'approved')
         self.assertEqual(CourseReview.objects.filter(course=self.pending, decision='approved').count(), 1)
-        r = self.post(f'/api/courses/{self.pending.id}/request-changes/', {}, user=self.admin)
+        self.pending.status = 'pending'; self.pending.save(update_fields=['status'])
+        r = self.post(f'/api/courses/{self.pending.id}/request-changes/', {}, user=self.judge)
         self.assertEqual(r.status_code, 400)
-        r = self.post(f'/api/courses/{self.pending.id}/request-changes/', {'notes': 'Fix the first lesson title.'}, user=self.admin)
+        r = self.post(f'/api/courses/{self.pending.id}/request-changes/', {'notes': 'Fix the first lesson title.'}, user=self.judge)
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['course']['status'], 'draft')
         self.assertEqual(CourseReview.objects.filter(course=self.pending, decision='changes_requested').count(), 1)

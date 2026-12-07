@@ -11,6 +11,7 @@ from core.models import User, Course, Unit, Lesson, Quiz, Question, Problem, Con
 DEMO_ACCOUNTS = {
     'learner': {'email': 'demo.learner@example.com', 'password': 'VenusDemo-Learner-2026!', 'full_name': 'Demo Learner'},
     'instructor': {'email': 'demo.instructor@example.com', 'password': 'VenusDemo-Instructor-2026!', 'full_name': 'Demo Instructor'},
+    'judge': {'email': 'demo.judge@example.com', 'password': 'VenusDemo-Judge-2026!', 'full_name': 'Demo Judge'},
     'admin': {'email': 'demo.admin@example.com', 'password': 'VenusDemo-Admin-2026!', 'full_name': 'Demo Administrator'},
 }
 

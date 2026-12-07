@@ -372,7 +372,7 @@ export default function CourseEditor() {
   return <PortalShell title={c?.title || 'Course editor'} role="Instructor">
     <div className="panel">
       <h2>Course details</h2>
-      <p className="muted">Status: <b>{c?.status}</b>{c?.status === 'draft' ? ' — not submitted yet. Learners cannot see it, and no admin review is open.' : c?.status === 'pending' ? ' — submitted and awaiting admin review. Learners cannot see it yet.' : c?.status === 'approved' ? ' — visible to learners.' : c?.status === 'rejected' ? ' — sent back by an admin. Read the review notes below, fix the course, and resubmit.' : ''}</p>
+      <p className="muted">Status: <b>{c?.status}</b>{c?.status === 'draft' ? ' — not submitted yet. Learners cannot see it, and no judge review is open.' : c?.status === 'pending' ? ' — submitted and awaiting judge review. Learners cannot see it yet.' : c?.status === 'approved' ? ' — visible to learners.' : c?.status === 'rejected' ? ' — sent back by a judge. Read the review notes below, fix the course, and resubmit.' : ''}</p>
       {error && <div className="form-error" role="alert">{error}</div>}
       {notice && <SuccessMessage>{notice}</SuccessMessage>}
       <AssetUpload purpose="thumbnail" course={courseId} onUploaded={url => setF(x => ({ ...x, thumbnail: url }))} />
@@ -395,9 +395,9 @@ export default function CourseEditor() {
         <div className="field"><label htmlFor="access">Access duration (days, blank = no expiry)</label><input id="access" type="number" min="1" value={f.access_duration_days} onChange={e => setF({ ...f, access_duration_days: e.target.value })} /></div>
         <div className="field"><label htmlFor="threshold">Video completion threshold (%)</label><input id="threshold" type="number" min="1" max="100" value={f.completion_threshold} onChange={e => setF({ ...f, completion_threshold: Number(e.target.value) })} /></div>
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save course details'}</button>{' '}
-        <button type="button" className="btn btn-soft" disabled={busy} onClick={submitReview}>Submit for admin review</button>
+        <button type="button" className="btn btn-soft" disabled={busy} onClick={submitReview}>Submit for judge review</button>
       </form>
-      {history.length > 0 && <div style={{ marginTop: 16 }}><h3>Review history</h3>{history.map((h: any) => <p key={h.id} className="muted">{h.decision.replaceAll('_', ' ')} · {h.reviewer_name || 'Instructor'}{h.notes ? ` — ${h.notes}` : ''} · {h.created_at ? new Date(h.created_at).toLocaleString() : ''}</p>)}</div>}
+      {history.length > 0 && <div style={{ marginTop: 16 }}><h3>Review history</h3>{history.map((h: any) => <p key={h.id} className="muted">{h.decision.replaceAll('_', ' ')} · {h.reviewer_name || (h.decision === 'submitted' ? 'Instructor' : 'Judge')}{h.notes ? ` — ${h.notes}` : ''} · {h.created_at ? new Date(h.created_at).toLocaleString() : ''}</p>)}</div>}
     </div>
 
     <div className="panel">

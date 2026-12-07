@@ -10,6 +10,7 @@ from .models import User
 DEMO_PASSWORDS = {
     'learner': 'VenusDemo-Learner-2026!',
     'instructor': 'VenusDemo-Instructor-2026!',
+    'judge': 'VenusDemo-Judge-2026!',
     'admin': 'VenusDemo-Admin-2026!',
 }
 DEMO_EMAILS = {role: f'demo.{role}@example.com' for role in DEMO_PASSWORDS}

@@ -36,6 +36,9 @@ class ProctoringTests(TestCase):
         self.admin = User.objects.create_user(
             'proc-admin@test.local', 'SafePass123!', full_name='Admin',
             role='admin', is_staff=True, is_verified=True)
+        self.judge = User.objects.create_user(
+            'proc-judge@test.local', 'SafePass123!', full_name='Judge',
+            role='judge', is_verified=True)
         self.course = Course.objects.create(
             title='Intro to Python', description='Basics', instructor=self.instructor,
             status='approved')
@@ -183,9 +186,9 @@ class ProctoringTests(TestCase):
         self.assertEqual(r.data['show_answers'], 'immediate')
 
         # Adding a final exam to an approved course sends it to pending review;
-        # once approved by admin, learners see and take the monitored exam.
+        # once approved by a judge, learners see and take the monitored exam.
         self.assertEqual(
-            self.login('proc-admin@test.local').post(f'/api/courses/{self.course.id}/approve/', {}, format='json').status_code,
+            self.login('proc-judge@test.local').post(f'/api/courses/{self.course.id}/approve/', {}, format='json').status_code,
             200,
         )
 

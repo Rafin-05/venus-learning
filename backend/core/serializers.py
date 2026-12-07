@@ -11,6 +11,10 @@ def is_staff_user(user):
     return bool(user and user.is_authenticated and user.is_active and (user.is_staff or user.role == 'admin'))
 
 
+def is_judge_user(user):
+    return bool(user and user.is_authenticated and user.is_active and user.role == 'judge')
+
+
 def owns_course(user, course):
     return bool(user and user.is_authenticated and (is_staff_user(user) or (user.role == 'instructor' and course.instructor_id == user.id)))
 
@@ -59,6 +63,33 @@ class RegisterSerializer(serializers.Serializer):
         return User.objects.create_user(**data, is_verified=True, instructor_approved=True)
 
 
+class JudgeAccountSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(write_only=True, max_length=128)
+    full_name = serializers.CharField(max_length=150)
+    title = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    expertise = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError('An account already exists for this email address.')
+        return value
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages)
+        return value
+
+    def create(self, data):
+        return User.objects.create_user(**data, role='judge', is_verified=True, instructor_approved=False, is_staff=False, is_superuser=False)
+
+    def to_representation(self, instance):
+        return UserSerializer(instance).data
+
+
 class PublicInstructorSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -91,11 +122,13 @@ class CourseSerializer(serializers.ModelSerializer):
     lesson_count = serializers.SerializerMethodField()
     submitted_at = serializers.SerializerMethodField()
     latest_review = serializers.SerializerMethodField()
+    approved_by_name = serializers.CharField(source='approved_by.full_name', read_only=True, default='')
+    approved_by_tag = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
-        fields = ('id', 'title', 'subtitle', 'description', 'category', 'subcategory', 'level', 'language', 'thumbnail', 'promo_video_url', 'promo_provider_video_id', 'outcomes', 'target_audience', 'prerequisites', 'price', 'is_free', 'enrollment_open', 'access_duration_days', 'completion_threshold', 'instructor', 'instructor_name', 'status', 'submitted_at', 'latest_review', 'created_at', 'average_rating', 'student_count', 'lesson_count')
-        read_only_fields = ('id', 'instructor', 'instructor_name', 'status', 'submitted_at', 'latest_review', 'created_at', 'promo_provider_video_id')
+        fields = ('id', 'title', 'subtitle', 'description', 'category', 'subcategory', 'level', 'language', 'thumbnail', 'promo_video_url', 'promo_provider_video_id', 'outcomes', 'target_audience', 'prerequisites', 'price', 'is_free', 'enrollment_open', 'access_duration_days', 'completion_threshold', 'instructor', 'instructor_name', 'status', 'submitted_at', 'latest_review', 'approved_by', 'approved_by_name', 'approved_by_tag', 'approved_at', 'created_at', 'average_rating', 'student_count', 'lesson_count')
+        read_only_fields = ('id', 'instructor', 'instructor_name', 'status', 'submitted_at', 'latest_review', 'approved_by', 'approved_by_name', 'approved_by_tag', 'approved_at', 'created_at', 'promo_provider_video_id')
 
     def get_average_rating(self, course):
         from django.db.models import Avg
@@ -116,7 +149,21 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def get_latest_review(self, course):
         review = course.course_reviews.order_by('-created_at', '-id').first()
-        return CourseReviewSerializer(review).data if review else None
+        return CourseReviewSerializer(review, context=self.context).data if review else None
+
+    def get_approved_by_tag(self, course):
+        return f'Approved by {course.approved_by.full_name}' if course.approved_by_id else ''
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if not request or not is_staff_user(request.user):
+            # The approving judge tag is admin-only oversight metadata.
+            data['approved_by'] = None
+            data['approved_by_name'] = ''
+            data['approved_by_tag'] = ''
+            data['approved_at'] = None
+        return data
 
     def validate_thumbnail(self, value):
         return safe_url(value)
@@ -167,7 +214,7 @@ class CourseSerializer(serializers.ModelSerializer):
 
 class StaffCourseSerializer(CourseSerializer):
     class Meta(CourseSerializer.Meta):
-        read_only_fields = ('id', 'instructor', 'instructor_name', 'created_at')
+        read_only_fields = ('id', 'instructor', 'instructor_name', 'status', 'submitted_at', 'latest_review', 'approved_by', 'approved_by_name', 'approved_by_tag', 'approved_at', 'created_at', 'promo_provider_video_id')
 
 
 class CurriculumLessonSerializer(serializers.ModelSerializer):
@@ -467,6 +514,14 @@ class CourseReviewSerializer(serializers.ModelSerializer):
         fields = ('id', 'course', 'reviewer', 'reviewer_name', 'decision', 'notes', 'created_at')
         read_only_fields = ('id', 'reviewer', 'reviewer_name', 'created_at')
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if not request or not is_staff_user(request.user):
+            data['reviewer'] = None
+            data['reviewer_name'] = ''
+        return data
+
 
 class CourseResourceSerializer(serializers.ModelSerializer):
     download_url = serializers.SerializerMethodField()
@@ -557,8 +612,8 @@ class ContestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contest
-        fields = ('id', 'event_type', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'result_published', 'result_announcement', 'result_url', 'status')
-        read_only_fields = ('id', 'owner', 'status')
+        fields = ('id', 'event_type', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'result_published', 'result_announcement', 'result_url', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status')
+        read_only_fields = ('id', 'owner', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status')
 
     def validate_poster_url(self, value):
         return safe_url(value)
@@ -629,8 +684,19 @@ class ContestSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get('request')
-        if not request or not is_staff_user(request.user):
+        privileged = bool(request and (is_staff_user(request.user) or is_judge_user(request.user)))
+        if not privileged:
             data['questions'] = [] if timezone.now() < instance.starts_at else [{key: value for key, value in question.items() if key != 'correct_answer'} for question in instance.questions]
+            # A judge-submitted hackathon result is an admin handoff, not a
+            # learner-visible result, until admin publishes it.
+            data['judge_result_announcement'] = ''
+            data['judge_result_submitted_by'] = None
+            data['judge_result_submitted_at'] = None
+            data['result_published_by'] = None
+            data['result_published_at'] = None
+            if not instance.result_published:
+                data['result_announcement'] = ''
+                data['result_url'] = ''
         return data
 
 
@@ -660,8 +726,8 @@ class HackathonSubmissionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = HackathonSubmission
-        fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'project_title', 'description', 'project_url', 'status', 'created_at', 'updated_at')
-        read_only_fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'status', 'created_at', 'updated_at')
+        fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'project_title', 'description', 'project_url', 'status', 'judge_score', 'judge_feedback', 'judge_rank', 'judged_by', 'judged_at', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'contest', 'contest_title', 'learner', 'learner_name', 'status', 'judge_score', 'judge_feedback', 'judge_rank', 'judged_by', 'judged_at', 'created_at', 'updated_at')
 
     def validate_project_title(self, value):
         value = value.strip()
@@ -679,6 +745,15 @@ class HackathonSubmissionSerializer(serializers.ModelSerializer):
 
     def validate_project_url(self, value):
         return safe_url(value.strip())
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        privileged = bool(request and (is_staff_user(request.user) or is_judge_user(request.user)))
+        if not privileged and not instance.contest.result_published:
+            for field in ('judge_score', 'judge_feedback', 'judge_rank', 'judged_by', 'judged_at'):
+                data[field] = None if field != 'judge_feedback' else ''
+        return data
 
 
 class SubmissionSerializer(serializers.ModelSerializer):

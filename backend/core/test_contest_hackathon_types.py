@@ -175,7 +175,7 @@ class ContestHackathonTypeTests(APITestCase):
         self.assertEqual(response.data['score'], 1)
 
 
-    def test_admin_can_publish_and_unpublish_result_after_submissions(self):
+    def test_admin_publishes_contest_but_hackathon_needs_judge_result_first(self):
         self.client.force_authenticate(self.learner)
         response = self.client.post(f'/api/contests/{self.contest.id}/submit/', {'answers': {'q1': 'b'}}, format='json')
         self.assertEqual(response.status_code, 200)
@@ -195,9 +195,9 @@ class ContestHackathonTypeTests(APITestCase):
             {'result_published': True, 'result_announcement': 'Winners will be contacted by email.'},
             format='json',
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.data['result_published'])
-        self.assertEqual(response.data['result_announcement'], 'Winners will be contacted by email.')
+        self.assertEqual(response.status_code, 400)
+        self.hackathon.refresh_from_db()
+        self.assertFalse(self.hackathon.result_published)
 
         response = self.client.patch(f'/api/contests/{self.hackathon.id}/', {'title': 'Changed after submissions'}, format='json')
         self.assertEqual(response.status_code, 400)

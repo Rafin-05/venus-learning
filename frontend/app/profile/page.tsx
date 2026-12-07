@@ -58,6 +58,7 @@ export default function Profile() {
   const isInstructor = user?.role === 'instructor';
   const isLearner = user?.role === 'learner';
   const isAdmin = user?.role === 'admin';
+  const isJudge = user?.role === 'judge';
   const enrollments = summary?.enrollments || [];
   const certificates = summary?.certificates || [];
   const focusBadges = summary?.focus_badges || [];
@@ -94,10 +95,16 @@ export default function Profile() {
           <div className="stat"><span>Average rating</span><b>{summary?.average_rating ? Number(summary.average_rating).toFixed(1) : '—'}</b><small>{summary?.reviews ?? 0} review{(summary?.reviews ?? 0) === 1 ? '' : 's'}</small></div>
           <div className="stat"><span>Mentor sessions done</span><b>{summary?.sessions_completed ?? 0}</b><small>Completed sessions</small></div>
         </>}
+        {isJudge && <>
+          <div className="stat"><span>Pending courses</span><b>{summary?.pending_courses ?? 0}</b><small>Awaiting judge decision</small></div>
+          <div className="stat"><span>Courses reviewed</span><b>{summary?.courses_reviewed ?? 0}</b><small>Your decisions</small></div>
+          <div className="stat"><span>Hackathons to judge</span><b>{summary?.hackathons_awaiting_judging ?? 0}</b><small>Ended, result not sent</small></div>
+          <div className="stat"><span>Results sent to Admin</span><b>{summary?.hackathon_results_submitted ?? 0}</b><small>Admin publishes final results</small></div>
+        </>}
         {isAdmin && <>
           <div className="stat"><span>Users</span><b>{summary?.users ?? 0}</b><small>Registered accounts</small></div>
           <div className="stat"><span>Courses</span><b>{summary?.courses?.length ?? 0}</b><small>All statuses</small></div>
-          <div className="stat"><span>Pending review</span><b>{summary?.pending_courses ?? 0}</b><small>Courses awaiting approval</small></div>
+          <div className="stat"><span>Pending review</span><b>{summary?.pending_courses ?? 0}</b><small>Courses awaiting judge approval</small></div>
           <div className="stat"><span>Open issues</span><b>{summary?.issues ?? 0}</b><small>Support tickets</small></div>
         </>}
       </div>

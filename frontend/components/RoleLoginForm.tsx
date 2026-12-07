@@ -4,9 +4,9 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {api, post, User} from '../lib/api';
 
-type Role = 'learner' | 'instructor' | 'admin';
+type Role = 'learner' | 'instructor' | 'judge' | 'admin';
 
-const LABEL: Record<Role, string> = {learner: 'Learner', instructor: 'Instructor', admin: 'Admin'};
+const LABEL: Record<Role, string> = {learner: 'Learner', instructor: 'Instructor', judge: 'Judge', admin: 'Admin'};
 
 // A return target is only honoured when it is a same-site path, so a
 // crafted ?next= link can never send a signed-in user to another site.

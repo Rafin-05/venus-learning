@@ -34,7 +34,7 @@ from .mentor_serializers import MentorProfileSerializer, MentorSessionSerializer
 from .models import *
 from .proctor_models import ProctoredExamSession
 from .publishing import published_courses, course_is_published
-from .permissions import Verified, EditorOnly, StaffOnly
+from .permissions import Verified, EditorOnly, StaffOnly, IsJudge
 from .serializers import *
 from .video import youtube_embed_url
 
@@ -50,6 +50,10 @@ def approved(user):
     return bool(user and user.is_authenticated and user.is_active and user.role == 'instructor')
 
 
+def judge(user):
+    return is_judge_user(user)
+
+
 def require_editor(user, course):
     if not owns_course(user, course):
         raise PermissionDenied('Only the course instructor or an administrator can change this content.')
@@ -60,7 +64,7 @@ def review_after_edit(user, course):
     # drafts and rejected courses stay rejected until the instructor
     # explicitly submits them with POST submit-review.
     if not staff(user) and course.status == 'approved':
-        Course.objects.filter(pk=course.pk).update(status='pending')
+        Course.objects.filter(pk=course.pk).update(status='pending', approved_by=None, approved_at=None)
 
 
 def attach_thumbnail_asset(course, user):
@@ -263,6 +267,14 @@ class ProfileSummaryView(APIView):
         if staff(user):
             data.update({'users': User.objects.count(), 'courses': Course.objects.count(), 'pending_courses': Course.objects.filter(status='pending').count(), 'issues': SupportTicket.objects.filter(status='open').count()})
             return Response(data)
+        if judge(user):
+            data.update({
+                'pending_courses': Course.objects.filter(status='pending').count(),
+                'courses_reviewed': CourseReview.objects.filter(reviewer=user, decision__in=('approved', 'rejected', 'changes_requested')).count(),
+                'hackathons_awaiting_judging': Contest.objects.filter(event_type='hackathon', ends_at__lte=now, result_published=False, judge_result_submitted_at__isnull=True).count(),
+                'hackathon_results_submitted': Contest.objects.filter(judge_result_submitted_by=user).count(),
+            })
+            return Response(data)
         if approved(user):
             courses = Course.objects.filter(instructor=user)
             mentor = MentorProfile.objects.filter(user=user).first()
@@ -416,7 +428,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = Course.objects.select_related('instructor').order_by('-created_at', '-id')
-        if staff(user):
+        if staff(user) or judge(user):
             pass
         elif approved(user) and (self.request.query_params.get('mine') == '1' or self.action not in ('list',)):
             queryset = queryset.filter(published_courses() | Q(instructor=user))
@@ -446,7 +458,10 @@ class CourseViewSet(viewsets.ModelViewSet):
         # Editing an approved course sends it back for review; a draft stays a
         # draft and a rejected course stays rejected until resubmitted.
         current = serializer.instance.status
-        serializer.save(status='pending' if (not staff(self.request.user) and current == 'approved') else serializer.instance.status)
+        if not staff(self.request.user) and current == 'approved':
+            serializer.save(status='pending', approved_by=None, approved_at=None)
+        else:
+            serializer.save(status=serializer.instance.status)
         attach_thumbnail_asset(serializer.instance, self.request.user)
 
     def perform_destroy(self, course):
@@ -489,7 +504,7 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='submit-review')
     def submit_review(self, request, pk=None):
-        """Wizard step H (PDF §4/§13): instructor submits a draft for admin review."""
+        """Wizard step H (PDF §4/§13): instructor submits a draft for judge review."""
         course = self.get_object()
         require_editor(request.user, course)
         require_object_body(request)
@@ -497,45 +512,55 @@ class CourseViewSet(viewsets.ModelViewSet):
             raise ValidationError('Add at least one section before submitting for review.')
         if not Lesson.objects.filter(unit__course=course).exists():
             raise ValidationError('Add at least one lesson before submitting for review.')
-        # Submitting is what moves a draft into the admin queue.
-        course.status = 'pending'
-        course.save(update_fields=['status', 'updated_at'])
+        # Submitting is what moves a draft into the judge queue.
+        course.status = 'pending'; course.approved_by = None; course.approved_at = None
+        course.save(update_fields=['status', 'approved_by', 'approved_at', 'updated_at'])
         review = CourseReview.objects.create(course=course, reviewer=None, decision='submitted', notes=str(request.data.get('notes', ''))[:5000])
-        return Response(CourseReviewSerializer(review).data, status=201)
+        return Response(CourseReviewSerializer(review, context={'request': request}).data, status=201)
 
     @action(detail=True, methods=['get'], url_path='review-history')
     def review_history(self, request, pk=None):
         course = self.get_object()
-        require_editor(request.user, course)
-        return Response(CourseReviewSerializer(course.course_reviews.all(), many=True).data)
+        if not (judge(request.user) or staff(request.user) or (approved(request.user) and course.instructor_id == request.user.id)):
+            raise PermissionDenied('Only the course instructor, a judge, or an administrator can view the review history.')
+        return Response(CourseReviewSerializer(course.course_reviews.all(), many=True, context={'request': request}).data)
+
+    def _judge_decision(self, request, decision):
+        if not judge(request.user):
+            raise PermissionDenied('Only a judge can approve, reject, or request changes to a course.')
+        course = self.get_object()
+        require_object_body(request)
+        if course.status != 'pending':
+            raise ValidationError('Only a pending course can be judged.')
+        notes = str(request.data.get('notes', '')).strip()
+        if decision in ('rejected', 'changes_requested') and not notes:
+            raise ValidationError({'notes': 'Give the instructor feedback for this decision.'})
+        course.status = {'approved': 'approved', 'rejected': 'rejected', 'changes_requested': 'draft'}[decision]
+        if decision == 'approved':
+            # Judge approval publishes the course directly; no admin step.
+            course.approved_by = request.user
+            course.approved_at = timezone.now()
+        else:
+            course.approved_by = None
+            course.approved_at = None
+        course.save(update_fields=['status', 'approved_by', 'approved_at', 'updated_at'])
+        review = CourseReview.objects.create(course=course, reviewer=request.user, decision=decision, notes=notes[:5000])
+        return Response({'course': CourseSerializer(course, context=self.get_serializer_context()).data, 'review': CourseReviewSerializer(review, context={'request': request}).data})
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
-        """Admin review (PDF §13): approve and publish, with an audit record."""
-        if not staff(request.user):
-            raise PermissionDenied('Only an administrator can approve a course.')
-        course = self.get_object()
-        require_object_body(request)
-        course.status = 'approved'
-        course.save(update_fields=['status', 'updated_at'])
-        review = CourseReview.objects.create(course=course, reviewer=request.user, decision='approved', notes=str(request.data.get('notes', ''))[:5000])
-        return Response({'course': CourseSerializer(course, context=self.get_serializer_context()).data, 'review': CourseReviewSerializer(review).data})
+        """Judge review: approve and publish, with an audit record."""
+        return self._judge_decision(request, 'approved')
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        """Judge review: reject the course, with instructor feedback."""
+        return self._judge_decision(request, 'rejected')
 
     @action(detail=True, methods=['post'], url_path='request-changes')
     def request_changes(self, request, pk=None):
-        """Admin review (PDF §13): send the course back for revision, with fixes listed."""
-        if not staff(request.user):
-            raise PermissionDenied('Only an administrator can request changes to a course.')
-        course = self.get_object()
-        require_object_body(request)
-        notes = str(request.data.get('notes', '')).strip()
-        if not notes:
-            raise ValidationError({'notes': 'List the required fixes for the instructor.'})
-        # Back with the instructor: out of the admin queue until resubmitted.
-        course.status = 'draft'
-        course.save(update_fields=['status', 'updated_at'])
-        review = CourseReview.objects.create(course=course, reviewer=request.user, decision='changes_requested', notes=notes[:5000])
-        return Response({'course': CourseSerializer(course, context=self.get_serializer_context()).data, 'review': CourseReviewSerializer(review).data})
+        """Judge review: send the course back for revision, with fixes listed."""
+        return self._judge_decision(request, 'changes_requested')
 
     def _certificate_checklist(self, course, learner, enrollment):
         """Shared gate logic for certificate() and certificate-status."""
@@ -1474,7 +1499,19 @@ class ContestViewSet(viewsets.ModelViewSet):
         changed_fields = {field for field, value in serializer.validated_data.items() if getattr(serializer.instance, field) != value}
         if changed_fields - result_fields and (ContestAttempt.objects.filter(contest=serializer.instance).exists() or HackathonSubmission.objects.filter(contest=serializer.instance).exists()):
             raise ValidationError('A contest or hackathon with submissions cannot be changed except for result publication. Create a new one instead.')
-        serializer.save()
+        instance = serializer.instance
+        publishing = serializer.validated_data.get('result_published', instance.result_published)
+        if instance.event_type == 'hackathon' and publishing and not instance.judge_result_submitted_at:
+            raise ValidationError('A judge must submit the judged hackathon result to admin before admin can publish it.')
+        save_kwargs = {}
+        if publishing and not instance.result_published:
+            save_kwargs = {'result_published_by': self.request.user, 'result_published_at': timezone.now()}
+            announcement = serializer.validated_data.get('result_announcement', instance.result_announcement)
+            if instance.event_type == 'hackathon' and not announcement:
+                save_kwargs['result_announcement'] = instance.judge_result_announcement
+        elif not publishing and instance.result_published:
+            save_kwargs = {'result_published_by': None, 'result_published_at': None}
+        serializer.save(**save_kwargs)
 
     def perform_destroy(self, contest):
         if not staff(self.request.user):
@@ -1512,12 +1549,12 @@ class ContestViewSet(viewsets.ModelViewSet):
         if contest.event_type != 'hackathon':
             raise ValidationError('Project submissions are only available for hackathons.')
         if request.method == 'GET':
-            if staff(request.user):
+            if staff(request.user) or judge(request.user):
                 rows = HackathonSubmission.objects.filter(contest=contest).select_related('contest', 'learner')
             elif request.user.role == 'learner':
                 rows = HackathonSubmission.objects.filter(contest=contest, learner=request.user).select_related('contest', 'learner')
             else:
-                raise PermissionDenied('Only administrators and the submitting learner can view hackathon submissions.')
+                raise PermissionDenied('Only administrators, judges, and the submitting learner can view hackathon submissions.')
             return Response(HackathonSubmissionSerializer(rows, many=True).data)
         if request.user.role != 'learner':
             raise PermissionDenied('Learner participation only.')
@@ -1531,6 +1568,96 @@ class ContestViewSet(viewsets.ModelViewSet):
         submission = serializer.save(contest=contest, learner=request.user, status='submitted')
         record_learning_activity(request.user)
         return Response(HackathonSubmissionSerializer(submission).data, status=200 if existing else 201)
+
+    @action(detail=True, methods=['post'], url_path='judge-submission')
+    def judge_submission(self, request, pk=None):
+        contest = self.get_object()
+        if contest.event_type != 'hackathon':
+            raise ValidationError('Only hackathon submissions can be judged here.')
+        if not judge(request.user):
+            raise PermissionDenied('Only a judge can judge hackathon submissions.')
+        require_object_body(request)
+        if contest.result_published:
+            raise ValidationError('The result is already published and judging is locked.')
+        if timezone.now() < contest.ends_at:
+            raise ValidationError('Hackathon judging opens after submissions close.')
+        submission_id = request.data.get('submission')
+        if type(submission_id) is not int:
+            raise ValidationError({'submission': 'Choose a hackathon submission to judge.'})
+        submission = get_object_or_404(HackathonSubmission, id=submission_id, contest=contest)
+        score = request.data.get('score')
+        rank = request.data.get('rank')
+        feedback = str(request.data.get('feedback', '')).strip()
+        if type(score) is not int or not 0 <= score <= 100:
+            raise ValidationError({'score': 'Score must be a whole number from 0 to 100.'})
+        if type(rank) is not int or rank < 1:
+            raise ValidationError({'rank': 'Rank must be a positive whole number.'})
+        if len(feedback) > 5000:
+            raise ValidationError({'feedback': 'Feedback is too long.'})
+        if HackathonSubmission.objects.filter(contest=contest, judge_rank=rank).exclude(id=submission.id).exists():
+            raise ValidationError({'rank': 'Another submission already has this rank.'})
+        submission.judge_score = score
+        submission.judge_feedback = feedback
+        submission.judge_rank = rank
+        submission.judged_by = request.user
+        submission.judged_at = timezone.now()
+        submission.save(update_fields=['judge_score', 'judge_feedback', 'judge_rank', 'judged_by', 'judged_at', 'updated_at'])
+        if contest.judge_result_submitted_at:
+            # Any later judging change must be sent to admin again.
+            contest.judge_result_submitted_by = None
+            contest.judge_result_submitted_at = None
+            contest.save(update_fields=['judge_result_submitted_by', 'judge_result_submitted_at'])
+        return Response(HackathonSubmissionSerializer(submission, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=['post'], url_path='submit-judged-result')
+    def submit_judged_result(self, request, pk=None):
+        contest = self.get_object()
+        if contest.event_type != 'hackathon':
+            raise ValidationError('Only hackathons use judge-submitted results.')
+        if not judge(request.user):
+            raise PermissionDenied('Only a judge can submit the judged hackathon result to admin.')
+        require_object_body(request)
+        if contest.result_published:
+            raise ValidationError('The result is already published.')
+        if timezone.now() < contest.ends_at:
+            raise ValidationError('Hackathon judging opens after submissions close.')
+        rows = list(HackathonSubmission.objects.filter(contest=contest).select_related('learner').order_by('judge_rank', '-judge_score', 'id'))
+        if not rows:
+            raise ValidationError('There are no hackathon submissions to judge.')
+        if any(row.judge_score is None or row.judge_rank is None for row in rows):
+            raise ValidationError('Score and rank every hackathon submission before sending the result to admin.')
+        ranks = [row.judge_rank for row in rows]
+        if len(set(ranks)) != len(ranks):
+            raise ValidationError('Every hackathon submission needs a unique rank.')
+        announcement = str(request.data.get('announcement', '')).strip()
+        if len(announcement) > 10000:
+            raise ValidationError({'announcement': 'Result announcement is too long.'})
+        if not announcement:
+            announcement = '\n'.join(
+                f"{row.judge_rank}. {row.learner.full_name} — {row.project_title} ({row.judge_score}/100)"
+                for row in rows
+            )
+        contest.judge_result_announcement = announcement
+        contest.judge_result_submitted_by = request.user
+        contest.judge_result_submitted_at = timezone.now()
+        contest.result_published = False
+        contest.save(update_fields=['judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published'])
+        return Response(ContestSerializer(contest, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=['get'], url_path='judged-result')
+    def judged_result(self, request, pk=None):
+        contest = self.get_object()
+        if contest.event_type != 'hackathon':
+            raise ValidationError('Only hackathons use judge-submitted results.')
+        if not (staff(request.user) or judge(request.user)):
+            raise PermissionDenied('Only administrators and judges can view the judged result before publication.')
+        rows = HackathonSubmission.objects.filter(contest=contest).select_related('contest', 'learner').order_by('judge_rank', '-judge_score', 'id')
+        return Response({
+            'contest': ContestSerializer(contest, context=self.get_serializer_context()).data,
+            'submissions': HackathonSubmissionSerializer(rows, many=True, context=self.get_serializer_context()).data,
+            'submitted_to_admin': bool(contest.judge_result_submitted_at),
+            'published': contest.result_published,
+        })
 
     @action(detail=True, methods=['get'])
     def leaderboard(self, request, pk=None):
@@ -1573,10 +1700,18 @@ class IssueViewSet(viewsets.ModelViewSet):
 class StaffUserViewSet(viewsets.ModelViewSet):
     serializer_class = StaffUserSerializer
     permission_classes = [StaffOnly]
-    http_method_names = ['get', 'patch', 'head', 'options']
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+
+    def get_serializer_class(self):
+        return JudgeAccountSerializer if self.action == 'create' else StaffUserSerializer
 
     def get_queryset(self):
         return User.objects.all().order_by('-created_at', '-id') if staff(self.request.user) else User.objects.none()
+
+    def perform_create(self, serializer):
+        if not staff(self.request.user):
+            raise PermissionDenied('Only an administrator can create a judge account.')
+        serializer.save()
 
     def perform_update(self, serializer):
         if not staff(self.request.user):
@@ -1590,6 +1725,7 @@ class StaffUserViewSet(viewsets.ModelViewSet):
 
 
 class StaffCourseViewSet(CourseViewSet):
+    """Admin oversight only: judges approve/reject/request changes."""
     def get_permissions(self):
         return [StaffOnly()]
 
@@ -1602,16 +1738,22 @@ class StaffCourseViewSet(CourseViewSet):
     def perform_update(self, serializer):
         if not staff(self.request.user):
             raise PermissionDenied()
-        old_status = serializer.instance.status
+        if 'status' in self.request.data and self.request.data.get('status') != serializer.instance.status:
+            raise PermissionDenied('Only a judge can change a course review status.')
+        if any(field in self.request.data for field in ('approved_by', 'approved_by_name', 'approved_by_tag', 'approved_at')):
+            raise PermissionDenied('The approved-by judge tag is recorded by judge approval only.')
         serializer.save()
-        new_status = serializer.instance.status
-        if new_status != old_status:
-            decision = {'approved': 'approved', 'rejected': 'rejected'}.get(new_status)
-            if decision:
-                notes = ''
-                if isinstance(self.request.data, Mapping):
-                    notes = str(self.request.data.get('review_notes', ''))[:5000]
-                CourseReview.objects.create(course=serializer.instance, reviewer=self.request.user, decision=decision, notes=notes)
+
+
+class JudgeCourseViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = CourseSerializer
+    permission_classes = [IsJudge]
+
+    def get_queryset(self):
+        return Course.objects.select_related('instructor').order_by('-created_at', '-id')
+
+    def get_serializer_class(self):
+        return CourseDetailSerializer if self.action == 'retrieve' else CourseSerializer
 
 
 class StaffIssueViewSet(IssueViewSet):
@@ -1628,6 +1770,8 @@ class DashboardView(APIView):
         user = request.user
         if staff(user):
             return Response({'users': User.objects.count(), 'courses': Course.objects.count(), 'pending_courses': Course.objects.filter(status='pending').count(), 'issues': SupportTicket.objects.filter(status='open').count()})
+        if judge(user):
+            return Response({'pending_courses': Course.objects.filter(status='pending').count(), 'courses_reviewed': CourseReview.objects.filter(reviewer=user, decision__in=('approved', 'rejected', 'changes_requested')).count(), 'hackathons_awaiting_judging': Contest.objects.filter(event_type='hackathon', ends_at__lte=timezone.now(), result_published=False, judge_result_submitted_at__isnull=True).count(), 'hackathon_results_submitted': Contest.objects.filter(judge_result_submitted_by=user).count()})
         if approved(user):
             return Response({'courses': Course.objects.filter(instructor=user).count(), 'students': Enrollment.objects.filter(course__instructor=user).values('learner').distinct().count(), 'lessons': Lesson.objects.filter(unit__course__instructor=user).count(), 'reviews': Rating.objects.filter(course__instructor=user).count()})
         return Response({'enrollments': Enrollment.objects.filter(learner=user).count(), 'certificates': Certificate.objects.filter(learner=user).count(), 'points': user.points, 'streak': user.current_streak})
