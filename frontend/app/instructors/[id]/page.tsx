@@ -31,7 +31,7 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
             <h2>{instructor.full_name}</h2>
             {instructor.title && <p><b>{instructor.title}</b></p>}
             {instructor.bio && <p>{instructor.bio}</p>}
-            {instructor.expertise && <p className="muted">Expertise: {instructor.expertise}</p>}
+            {!mentor && instructor.expertise && <><h3>Expertise</h3><p>{instructor.expertise}</p></>}
           </div>
         </div>
       </section>
@@ -53,8 +53,10 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
           <div className="panel-head"><h2>Mentor sessions</h2><Link href="/mentor-hiring">Mentor hiring</Link></div>
           {mentor ? <>
             <p><b>{mentor.hourly_rate} Tk</b> per hour · {mentor.is_available ? 'Available' : 'Not available'}</p>
-            <p className="muted">{mentor.topics}</p>
-            <p><b>Qualifications</b></p>
+            <h3>Expertise</h3>
+            <p>{mentor.topics || mentor.mentor_expertise || instructor.expertise || 'Not listed yet.'}</p>
+            {mentor.topics && (mentor.mentor_expertise || instructor.expertise) && (mentor.mentor_expertise || instructor.expertise) !== mentor.topics && <p className="muted">{mentor.mentor_expertise || instructor.expertise}</p>}
+            <h3>Education &amp; qualifications</h3>
             <p>{mentor.qualifications || 'Not listed yet.'}</p>
             <Link href="/mentor-hiring" className="btn btn-primary">Book a mentor session</Link>
           </> : <p className="muted">This instructor does not offer mentor sessions yet.</p>}

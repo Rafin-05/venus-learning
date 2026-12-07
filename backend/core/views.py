@@ -83,7 +83,7 @@ def attach_thumbnail_asset(course, user):
     ).filter(Q(course__isnull=True) | Q(course=course)).update(course=course)
 
 
-def activity(user):
+def record_learning_activity(user):
     today = timezone.localdate()
     DailyActivity.objects.get_or_create(user=user, day=today)
     days = set(DailyActivity.objects.filter(user=user, day__gte=today-timedelta(days=3650)).values_list('day', flat=True))
@@ -93,6 +93,15 @@ def activity(user):
         day -= timedelta(days=1)
     User.objects.filter(pk=user.pk).update(current_streak=streak)
     user.current_streak = streak
+
+
+def refresh_stale_streak_display(user):
+    # A streak from before yesterday is no longer current, even before the
+    # next learning activity. This only adjusts the displayed value.
+    last = DailyActivity.objects.filter(user=user).order_by('-day').values_list('day', flat=True).first()
+    if last and last < timezone.localdate() - timedelta(days=1):
+        user.current_streak = 0
+    return user
 
 
 def client_ip(request):
@@ -210,8 +219,7 @@ class AuthView(APIView):
             account.locked_until = None
             account.save(update_fields=['failures', 'locked_until', 'updated_at'])
         login(request, user)
-        activity(user)
-        return Response(UserSerializer(user).data)
+        return Response(UserSerializer(refresh_stale_streak_display(user)).data)
 
 
 class LogoutView(APIView):
@@ -226,12 +234,7 @@ class MeView(APIView):
     permission_classes = [Verified]
 
     def get(self, request):
-        user = request.user
-        # A streak from before yesterday is no longer current, even before the next activity.
-        last = DailyActivity.objects.filter(user=user).order_by('-day').values_list('day', flat=True).first()
-        if last and last < timezone.localdate()-timedelta(days=1):
-            user.current_streak = 0
-        return Response(UserSerializer(user).data)
+        return Response(UserSerializer(refresh_stale_streak_display(request.user)).data)
 
     def patch(self, request):
         require_object_body(request)
@@ -723,6 +726,7 @@ class LessonViewSet(viewsets.ModelViewSet):
             raise ValidationError('Coding progress is awarded only after a successful execution.')
         with transaction.atomic():
             progress, _ = LessonProgress.objects.select_for_update().get_or_create(enrollment=enrollment, lesson=lesson)
+            was_completed = progress.progress >= 100 or progress.completed_at is not None
             if watched is not None or duration is not None or resume is not None:
                 # PDF §7: watched time is accumulated while playing, capped at
                 # the video duration, and never double-counted by replaying.
@@ -746,14 +750,16 @@ class LessonViewSet(viewsets.ModelViewSet):
                     progress.progress = 100
                 progress.completed_at = timezone.now() if progress.progress == 100 else None
                 progress.save(update_fields=['progress', 'completed_at', 'watched_seconds', 'duration_seconds', 'watch_percentage', 'resume_position_seconds', 'updated_at'])
-                activity(request.user)
+                if progress.progress == 100 and not was_completed:
+                    record_learning_activity(request.user)
                 return Response({'progress': progress.progress, 'watch_percentage': progress.watch_percentage, 'watched_seconds': progress.watched_seconds, 'resume_position_seconds': progress.resume_position_seconds})
             field = serializers.IntegerField(min_value=0, max_value=100)
             value = field.run_validation(request.data.get('progress'))
             progress.progress = max(progress.progress, value)
             progress.completed_at = timezone.now() if progress.progress == 100 else None
             progress.save(update_fields=['progress', 'completed_at'])
-        activity(request.user)
+            if progress.progress == 100 and not was_completed:
+                record_learning_activity(request.user)
         return Response({'progress': progress.progress})
 
     @action(detail=True, methods=['post'])
@@ -777,8 +783,14 @@ class LessonViewSet(viewsets.ModelViewSet):
         except RunnerUnavailable:
             return Response({'detail': 'The isolated code runner is unavailable or did not complete.'}, status=503)
         if result['passed']:
-            LessonProgress.objects.update_or_create(enrollment=enrollment, lesson=lesson, defaults={'progress': 100, 'completed_at': timezone.now()})
-            activity(request.user)
+            with transaction.atomic():
+                progress, _ = LessonProgress.objects.select_for_update().get_or_create(enrollment=enrollment, lesson=lesson)
+                was_completed = progress.progress >= 100 or progress.completed_at is not None
+                progress.progress = 100
+                progress.completed_at = timezone.now()
+                progress.save(update_fields=['progress', 'completed_at', 'updated_at'])
+                if not was_completed:
+                    record_learning_activity(request.user)
         return Response(result)
 
 
@@ -1086,7 +1098,7 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
         attempt_no = AssignmentSubmission.objects.filter(assignment=assignment, learner=self.request.user).count() + 1
         status = 'late' if assignment.due_at and timezone.now() > assignment.due_at else 'submitted'
         serializer.save(learner=self.request.user, attempt_no=attempt_no, status=status)
-        activity(self.request.user)
+        record_learning_activity(self.request.user)
 
     @action(detail=True, methods=['post'])
     def grade(self, request, pk=None):
@@ -1217,7 +1229,7 @@ class QuizViewSet(viewsets.ModelViewSet):
         if active_proctor is not None and active_proctor.quiz_attempt_id is None:
             active_proctor.quiz_attempt = attempt
             active_proctor.save(update_fields=['quiz_attempt'])
-        activity(request.user)
+        record_learning_activity(request.user)
         payload = AttemptSerializer(attempt).data
         if quiz.show_answers == 'immediate':
             payload['answer_review'] = [
@@ -1427,7 +1439,7 @@ class ProblemViewSet(viewsets.ModelViewSet):
                 _, first_completion = ProblemCompletion.objects.get_or_create(learner=user, problem=problem)
                 if first_completion:
                     User.objects.filter(pk=user.pk).update(points=F('points') + 10)
-            activity(request.user)
+            record_learning_activity(request.user)
         return Response(SubmissionSerializer(submission).data)
 
 
@@ -1487,7 +1499,7 @@ class ContestViewSet(viewsets.ModelViewSet):
                 User.objects.filter(pk=request.user.pk).update(points=F('points') + score)
         except IntegrityError:
             return Response({'detail': 'This contest has already been submitted.'}, status=409)
-        activity(request.user)
+        record_learning_activity(request.user)
         return Response(ContestAttemptSerializer(attempt).data)
 
     @action(detail=True, methods=['get'])

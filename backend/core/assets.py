@@ -54,7 +54,7 @@ class AssetUploadView(APIView):
 
     def post(self, request):
         upload, purpose = request.FILES.get('file'), request.data.get('purpose')
-        if not upload or purpose not in ('avatar', 'thumbnail', 'document'):
+        if not upload or purpose not in ('avatar', 'thumbnail', 'contest_poster', 'document'):
             raise ValidationError('A file and a valid purpose are required.')
         if upload.size > MAX_BYTES:
             raise ValidationError('Files must be no larger than 5 MiB.')
@@ -62,6 +62,11 @@ class AssetUploadView(APIView):
         if purpose == 'avatar':
             if request.data.get('course'):
                 raise ValidationError('Avatars cannot be attached to a course.')
+        elif purpose == 'contest_poster':
+            if not staff(request.user):
+                raise PermissionDenied('Only an administrator can upload a contest poster.')
+            if request.data.get('course'):
+                raise ValidationError('Contest posters cannot be attached to a course.')
         elif purpose == 'thumbnail' and not request.data.get('course'):
             # Pre-creation thumbnail upload (Create course page): the course
             # does not exist yet, so the asset is created unattached
@@ -80,7 +85,7 @@ class AssetUploadView(APIView):
                 raise ValidationError('Course not found.')
             if not (staff(request.user) or (request.user.role == 'instructor' and course.instructor_id == request.user.id)):
                 raise PermissionDenied('Only the course instructor or staff can upload course assets.')
-        if purpose in ('avatar', 'thumbnail'):
+        if purpose in ('avatar', 'thumbnail', 'contest_poster'):
             file = canonical_image(upload)
             content_type, original_name = 'image/png', 'image.png'
         else:
@@ -122,7 +127,7 @@ class AssetContentView(APIView):
         verified = account_is_verified(user)
         privileged = verified and (staff(user) or user.id == asset.owner_id or (asset.course_id and user.id == asset.course.instructor_id))
         published = bool(asset.course_id and course_is_published(asset.course))
-        public = (asset.purpose == 'avatar' and account_is_verified(asset.owner)) or (asset.purpose == 'thumbnail' and published)
+        public = (asset.purpose == 'avatar' and account_is_verified(asset.owner)) or (asset.purpose == 'thumbnail' and published) or (asset.purpose == 'contest_poster' and asset.approved and staff(asset.owner))
         enrolled = bool(verified and published and user.role == 'learner' and Enrollment.objects.filter(course=asset.course, learner=user).exists())
         if not (privileged or (enrolled if asset.purpose == 'document' else public)):
             raise PermissionDenied('This file is not available to your account.')

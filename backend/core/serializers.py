@@ -557,8 +557,11 @@ class ContestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contest
-        fields = ('id', 'title', 'description', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'status')
+        fields = ('id', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'status')
         read_only_fields = ('id', 'owner', 'status')
+
+    def validate_poster_url(self, value):
+        return safe_url(value)
 
     def get_status(self, contest):
         now = timezone.now()

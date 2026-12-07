@@ -6,11 +6,15 @@ from .mentor_models import MentorOffer, MentorProfile, MentorSession, SessionRat
 class MentorProfileSerializer(serializers.ModelSerializer):
     mentor_name = serializers.CharField(source='user.full_name', read_only=True)
     mentor_email = serializers.CharField(source='user.email', read_only=True)
+    mentor_picture = serializers.CharField(source='user.profile_pic', read_only=True)
+    mentor_title = serializers.CharField(source='user.title', read_only=True)
+    mentor_bio = serializers.CharField(source='user.bio', read_only=True)
+    mentor_expertise = serializers.CharField(source='user.expertise', read_only=True)
 
     class Meta:
         model = MentorProfile
-        fields = ('id', 'user', 'mentor_name', 'mentor_email', 'qualifications', 'topics', 'hourly_rate', 'is_available', 'created_at', 'updated_at')
-        read_only_fields = ('id', 'user', 'mentor_name', 'mentor_email', 'created_at', 'updated_at')
+        fields = ('id', 'user', 'mentor_name', 'mentor_email', 'mentor_picture', 'mentor_title', 'mentor_bio', 'mentor_expertise', 'qualifications', 'topics', 'hourly_rate', 'is_available', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'user', 'mentor_name', 'mentor_email', 'mentor_picture', 'mentor_title', 'mentor_bio', 'mentor_expertise', 'created_at', 'updated_at')
 
 
 class WalletSerializer(serializers.ModelSerializer):

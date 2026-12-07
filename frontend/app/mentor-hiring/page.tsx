@@ -3,11 +3,12 @@
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import PortalShell from '../../components/PortalShell';
+import AssetUpload from '../../components/AssetUpload';
 import SuccessMessage from '../../components/SuccessMessage';
 import {all, api, patch, post, type User} from '../../lib/api';
 import {LearnerEmpty, LearnerLoading} from '../../components/LearnerStates';
 
-type MentorProfile = {id: number; user: number; mentor_name: string; mentor_email: string; qualifications: string; topics: string; hourly_rate: string; is_available: boolean};
+type MentorProfile = {id: number; user: number; mentor_name: string; mentor_email: string; mentor_picture?: string; mentor_title?: string; mentor_bio?: string; mentor_expertise?: string; qualifications: string; topics: string; hourly_rate: string; is_available: boolean};
 type Offer = {id: number; session_request: number; mentor: number; mentor_name: string; hourly_rate: string; pricing_type: string; agreed_amount: string | null; proposed_time: string; message: string; status: string};
 type SessionRequest = {id: number; student: number; student_name: string; topic: string; problem: string; tried: string; preferred_duration_hours: number; preferred_times: string[]; status: string; offers: Offer[]; created_at: string};
 type Booking = {id: number; student: number; student_name: string; mentor: number; mentor_name: string; topic: string; duration_hours: number; hourly_rate: string; pricing_type: string; agreed_amount: string | null; total_fee: string; scheduled_at: string; started_at: string | null; ended_at: string | null; elapsed_minutes: number | null; meet_link: string; status: string; payment_status: string; rating: {rating: number; comment: string} | null};
@@ -17,6 +18,14 @@ const localTime = (value: string) => new Date(value).toLocaleString(undefined, {
 const toIso = (value: string) => new Date(value).toISOString();
 // Today's date in the learner's local time (YYYY-MM-DD) — the earliest bookable date.
 const todayDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function MentorAvatar({mentor, large = false}: {mentor: MentorProfile; large?: boolean}) {
+  return <div className={`avatar${large ? ' large' : ''} mentor-avatar`}>
+    {mentor.mentor_picture
+      ? <img src={mentor.mentor_picture} alt={`${mentor.mentor_name} profile picture`}/>
+      : mentor.mentor_name.slice(0, 2).toUpperCase()}
+  </div>;
+}
 
 export default function MentorHiring() {
   const [user, setUser] = useState<User | null>(null);
@@ -34,7 +43,7 @@ export default function MentorHiring() {
   const [bookingForms, setBookingForms] = useState<Record<number, {topic: string; duration: string; whenDate: string; whenTime: string}>>({});
   const [requestForm, setRequestForm] = useState({topic: '', problem: '', tried: '', duration: '1', times: ''});
   const [offerForms, setOfferForms] = useState<Record<number, {whenDate: string; whenTime: string; rate: string; message: string; pricing: 'hourly' | 'fixed'; amount: string}>>({});
-  const [profileForm, setProfileForm] = useState({qualifications: '', topics: '', rate: ''});
+  const [profileForm, setProfileForm] = useState({qualifications: '', topics: '', rate: '', isAvailable: true});
   const [meetLinks, setMeetLinks] = useState<Record<number, string>>({});
   const [ratingForms, setRatingForms] = useState<Record<number, {rating: string; comment: string}>>({});
   const [joined, setJoined] = useState<Record<number, boolean>>({});
@@ -68,6 +77,14 @@ export default function MentorHiring() {
   const isMentor = user?.role === 'instructor';
   // Instructors open on their incoming student requests, not the browse list.
   useEffect(() => { if (isMentor && tab === 'browse') setTab('incoming'); }, [isMentor, tab]);
+  useEffect(() => {
+    if (myProfile) setProfileForm({
+      qualifications: myProfile.qualifications || '',
+      topics: myProfile.topics || '',
+      rate: String(myProfile.hourly_rate),
+      isAvailable: myProfile.is_available,
+    });
+  }, [myProfile?.id]);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true); setError(''); setNotice('');
@@ -127,9 +144,21 @@ export default function MentorHiring() {
     await run(() => post('/mentor-hiring/offers/', body), 'Offer sent to the learner.');
   }
 
-  async function createProfile(event: FormEvent) {
+  async function saveProfile(event: FormEvent) {
     event.preventDefault();
-    await run(() => post('/mentor-hiring/mentors/', {qualifications: profileForm.qualifications, topics: profileForm.topics, hourly_rate: profileForm.rate, is_available: true}), 'Your mentor profile is live in Browse Mentors.');
+    const body = {qualifications: profileForm.qualifications, topics: profileForm.topics, hourly_rate: profileForm.rate, is_available: profileForm.isAvailable};
+    if (myProfile) {
+      await run(() => patch(`/mentor-hiring/mentors/${myProfile.id}/`, body), 'Your mentor profile has been updated.');
+    } else {
+      await run(() => post('/mentor-hiring/mentors/', body), 'Your mentor profile is live in Browse Mentors.');
+    }
+  }
+
+  function pictureUploaded(url: string) {
+    setUser(current => current ? {...current, profile_pic: url} : current);
+    setMyProfile(current => current ? {...current, mentor_picture: url} : current);
+    setMentors(current => current.map(mentor => mentor.user === user?.id ? {...mentor, mentor_picture: url} : mentor));
+    setNotice('Your profile picture has been updated.');
   }
 
   const bookingTotal = (mentor: MentorProfile) => Number(mentor.hourly_rate) * Number((bookingForms[mentor.id]?.duration) || '1');
@@ -148,9 +177,9 @@ export default function MentorHiring() {
       </div>
 
       {tab === 'browse' && <>
-        {selectedMentor && (() => { const mentor = selectedMentor; const form = bookingForms[mentor.id] || {topic: '', duration: '1', whenDate: '', whenTime: ''}; return <section className="panel form-panel"><div className="panel-head"><h2>Request {mentor.mentor_name}</h2><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
-          <p><b>Expertise:</b> {mentor.topics}</p>
-          <p className="muted">{mentor.qualifications}</p>
+        {selectedMentor && (() => { const mentor = selectedMentor; const form = bookingForms[mentor.id] || {topic: '', duration: '1', whenDate: '', whenTime: ''}; return <section className="panel form-panel"><div className="panel-head"><div className="mentor-heading"><MentorAvatar mentor={mentor} large/><h2>Request {mentor.mentor_name}</h2></div><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
+          <p><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
+          <p><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
           <p className="muted">{mentor.is_available ? 'Available for sessions' : 'Not available right now'}</p>
           <form onSubmit={event => book(event, mentor)}>
             <div className="field"><label>Topic you need help with</label><input required value={form.topic} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, topic: e.target.value}})}/></div>
@@ -164,27 +193,39 @@ export default function MentorHiring() {
           </form></section>; })()}
         <div className="cards">
           {mentors.filter(mentor => mentor.user !== user?.id).map(mentor => <article className="course-card" key={mentor.id}><div className="course-body">
-            <span className="tag">{money(mentor.hourly_rate)} / hour</span>
+            <div className="mentor-card-head"><MentorAvatar mentor={mentor} large/><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
             <h3>{mentor.mentor_name}</h3>
             <p><Link href={`/instructors/${mentor.user}`} className="text-link">View full profile →</Link></p>
-            <p className="muted">{mentor.qualifications}</p>
-            <p><b>Expertise:</b> {mentor.topics}</p>
+            <p><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
+            <p><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
             {user?.role === 'learner' && <button className="btn btn-primary" onClick={() => setSelectedMentor(mentor)}>Request</button>}
           </div></article>)}
         </div>
         {!mentors.length && <LearnerEmpty>No mentors are available yet.</LearnerEmpty>}
       </>}
 
-      {tab === 'profile' && isMentor && <>
-        {!myProfile && <section className="panel form-panel"><div className="panel-head"><h2>Create your mentor profile</h2></div>
-          <form onSubmit={createProfile}>
-            <div className="field"><label htmlFor="qualifications">Qualifications</label><textarea id="qualifications" rows={3} required value={profileForm.qualifications} onChange={e => setProfileForm({...profileForm, qualifications: e.target.value})}/></div>
-            <div className="field"><label htmlFor="topics">Expertise / topics</label><input id="topics" required maxLength={500} value={profileForm.topics} onChange={e => setProfileForm({...profileForm, topics: e.target.value})}/></div>
-            <div className="field"><label htmlFor="rate">Hourly rate (Tk)</label><input id="rate" type="number" min="1" step="0.01" required value={profileForm.rate} onChange={e => setProfileForm({...profileForm, rate: e.target.value})}/></div>
-            <button className="btn btn-primary" disabled={busy}>Publish profile</button>
-          </form></section>}
-        {myProfile && <section className="panel"><div className="panel-head"><h2>Your mentor profile</h2></div><p><b>{money(myProfile.hourly_rate)}</b> per hour · {myProfile.topics}</p><p className="muted">{myProfile.qualifications}</p><p className="muted">{myProfile.is_available ? 'Available for sessions' : 'Not available right now'}</p></section>}
-      </>}
+      {tab === 'profile' && isMentor && <section className="panel form-panel">
+        <div className="panel-head"><h2>{myProfile ? 'Your mentor profile' : 'Create your mentor profile'}</h2></div>
+        <div className="mentor-profile-picture">
+          <div className="avatar large mentor-avatar">
+            {(myProfile?.mentor_picture || user?.profile_pic)
+              ? <img src={myProfile?.mentor_picture || user?.profile_pic} alt="Your profile picture"/>
+              : (user?.full_name || 'Mentor').slice(0, 2).toUpperCase()}
+          </div>
+          <div>
+            <h3>Profile picture</h3>
+            <p className="muted">Learners will see this picture in Mentor Hiring and on your full profile.</p>
+            <AssetUpload purpose="avatar" label={(myProfile?.mentor_picture || user?.profile_pic) ? 'Change profile picture' : 'Upload profile picture'} onUploaded={pictureUploaded}/>
+          </div>
+        </div>
+        <form onSubmit={saveProfile}>
+          <div className="field"><label htmlFor="topics">Expertise / topics</label><input id="topics" required maxLength={500} value={profileForm.topics} onChange={e => setProfileForm({...profileForm, topics: e.target.value})}/></div>
+          <div className="field"><label htmlFor="qualifications">Education &amp; qualifications</label><textarea id="qualifications" rows={3} required value={profileForm.qualifications} onChange={e => setProfileForm({...profileForm, qualifications: e.target.value})}/></div>
+          <div className="field"><label htmlFor="rate">Hourly rate (Tk)</label><input id="rate" type="number" min="1" step="0.01" required value={profileForm.rate} onChange={e => setProfileForm({...profileForm, rate: e.target.value})}/></div>
+          <div className="field"><label><input type="checkbox" checked={profileForm.isAvailable} onChange={e => setProfileForm({...profileForm, isAvailable: e.target.checked})}/> Available for sessions</label></div>
+          <button className="btn btn-primary" disabled={busy}>{myProfile ? 'Save profile' : 'Publish profile'}</button>
+        </form>
+      </section>}
 
       {tab === 'incoming' && isMentor && <div className="learning-list">
         <p className="muted">Student requests waiting for you. Accept one and it moves to My sessions, where you add the Google Meet link.</p>
