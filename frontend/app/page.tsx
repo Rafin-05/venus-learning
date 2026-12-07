@@ -17,21 +17,32 @@ export default function Home(){
   const upcoming=visible.slice(6,9);
 
   return <main>
-    <div className="container hero">
-      <div>
-        <div className="eyebrow">Venus Learning</div>
-        <h1>Grow into the <em>next version</em> of you.</h1>
-        <p>Thoughtful courses, practical projects, and a community that makes progress feel possible. Find your next skill and make it yours.</p>
-        <div className="actions">
-          <Link className="btn btn-primary" href="/courses">Explore courses</Link>
-          <Link className="btn btn-ghost" href="/register">Start learning free</Link>
+    <section className="hero-shell">
+      <div className="container hero">
+        <div className="hero-copy">
+          <div className="eyebrow">Venus Learning</div>
+          <h1>Grow into the <em>next version</em> of you.</h1>
+          <p>Thoughtful courses, practical projects, and a community that makes progress feel possible. Find your next skill and make it yours.</p>
+          <div className="actions">
+            <Link className="btn btn-primary" href="/courses">Explore courses</Link>
+            <Link className="btn btn-ghost" href="/register">Start learning free</Link>
+          </div>
+          <p className="hero-meta"><span>Free courses</span><span>Live classes</span><span>Mentor hiring</span></p>
         </div>
-        <p className="hero-meta"><span>Free courses</span><span>Live classes</span><span>Mentor hiring</span></p>
+        <div className="hero-motion" aria-hidden="true">
+          <span className="hero-motion-label hero-motion-label-left">Venus Learning</span>
+          <span className="hero-motion-label hero-motion-label-right">Learn · Grow · Achieve</span>
+          <span className="hero-motion-spark">✦</span>
+          <span className="hero-motion-phrase">Learn <em>boldly</em></span>
+          <span className="hero-motion-phrase">Build <em>skills</em></span>
+          <span className="hero-motion-phrase">Find <em>mentors</em></span>
+          <span className="hero-motion-phrase">Join <em>live classes</em></span>
+          <span className="hero-motion-phrase">Earn <em>certificates</em></span>
+          <span className="hero-motion-phrase">Venus <em>Learning</em><i className="hero-motion-cursor" /></span>
+          <span className="hero-motion-foot">Courses · Mentors · Certificates</span>
+        </div>
       </div>
-      <div className="hero-art">
-        <div className="hero-card"><strong>Learn boldly.</strong><span className="muted">One meaningful step at a time.</span></div>
-      </div>
-    </div>
+    </section>
 
     <div className="container">
       <div className="welcome-strip">
