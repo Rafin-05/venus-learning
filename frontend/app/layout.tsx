@@ -3,7 +3,7 @@ import Link from 'next/link';
 import AppNav from '../components/AppNav';
 import {connection} from 'next/server';
 export const metadata = {title:'Venus Learning | Learn with purpose',description:'Practical courses, coding practice, and learning challenges for your next chapter.'};
-export const viewport = {themeColor:'#17101d'};
+export const viewport = {themeColor:'#070b1a'};
 export default async function Layout({children}:{children:React.ReactNode}) {
   await connection();
   return <html lang="en"><head>
