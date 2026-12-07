@@ -1,4 +1,5 @@
 'use client';
+import VenusLoading from '../../../components/VenusLoading';
 import { FormEvent, useState } from 'react';
 import { AdminPage, useCollection, Notice, Action, post, remove } from '../_components';
 
@@ -41,7 +42,7 @@ export default function Categories() {
         </div>
         <button className="btn btn-primary" type="submit">Add category</button>
       </form>
-      {loading ? <p>Loading categories…</p> : data.length === 0 ? <p className="muted">No categories yet.</p> : <div style={{ marginTop: 16 }}>
+      {loading ? <VenusLoading label="Loading categories…"/> : data.length === 0 ? <p className="muted">No categories yet.</p> : <div style={{ marginTop: 16 }}>
         {data.map((c: any) => <div className="problem-row" key={c.id}>
           <div><b>{c.name}</b></div>
           <span><Action label="Delete" onClick={() => void del(c.id, c.name)} /></span>
