@@ -145,10 +145,20 @@ class Question(models.Model):
 class QuizAttempt(models.Model):
     learner=models.ForeignKey(User,on_delete=models.CASCADE); quiz=models.ForeignKey(Quiz,on_delete=models.CASCADE); score=models.PositiveIntegerField(); total=models.PositiveIntegerField(default=0); percentage=models.DecimalField(max_digits=5,decimal_places=2,default=0); passed=models.BooleanField(default=False); answers=models.JSONField(default=dict); created_at=models.DateTimeField(auto_now_add=True)
 class Contest(models.Model):
-    title=models.CharField(max_length=200); description=models.TextField(blank=True); poster_url=models.URLField(blank=True); participation_details=models.TextField(blank=True); starts_at=models.DateTimeField(); ends_at=models.DateTimeField(); prize=models.CharField(max_length=200,blank=True); prizes=models.JSONField(default=list,blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); questions=models.JSONField(default=list)
+    EVENT_TYPES=(('contest','Contest'),('hackathon','Hackathon'))
+    event_type=models.CharField(max_length=20,choices=EVENT_TYPES,default='contest')
+    title=models.CharField(max_length=200); description=models.TextField(blank=True); poster_url=models.URLField(blank=True); participation_details=models.TextField(blank=True); starts_at=models.DateTimeField(); ends_at=models.DateTimeField(); prize=models.CharField(max_length=200,blank=True); prizes=models.JSONField(default=list,blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); questions=models.JSONField(default=list); result_published=models.BooleanField(default=False); result_announcement=models.TextField(blank=True); result_url=models.URLField(blank=True)
 class ContestAttempt(models.Model):
     contest=models.ForeignKey(Contest,on_delete=models.CASCADE); learner=models.ForeignKey(User,on_delete=models.CASCADE); score=models.PositiveIntegerField(); total=models.PositiveIntegerField(default=0); percentage=models.DecimalField(max_digits=5,decimal_places=2,default=0); answers=models.JSONField(default=dict); created_at=models.DateTimeField(auto_now_add=True)
     class Meta: constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_contest_attempt')]
+class HackathonSubmission(models.Model):
+    STATUSES=(('submitted','Submitted'),)
+    contest=models.ForeignKey(Contest,on_delete=models.CASCADE,related_name='hackathon_submissions'); learner=models.ForeignKey(User,on_delete=models.CASCADE,related_name='hackathon_submissions')
+    project_title=models.CharField(max_length=200); description=models.TextField(); project_url=models.URLField()
+    status=models.CharField(max_length=20,choices=STATUSES,default='submitted'); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering=['-updated_at','-id']
+        constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_hackathon_submission')]
 class Problem(models.Model):
     title=models.CharField(max_length=200); statement=models.TextField(); input_format=models.TextField(blank=True); output_format=models.TextField(blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); test_cases=models.JSONField(default=list)
 class Submission(models.Model):

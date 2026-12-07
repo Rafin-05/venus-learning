@@ -313,6 +313,12 @@ body:has(.hero-shell) .nav{background:linear-gradient(90deg,rgba(2,8,23,.52),rgb
 .contest-card-body{padding:18px}
 .contest-card-body h3{margin:10px 0 6px}
 .contest-card-body .btn{margin-top:10px}
+.contest-card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.contest-card-actions .btn{margin-top:0}
+.event-type-label{display:inline-flex;align-items:center;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;letter-spacing:.02em;border:1px solid transparent}
+.event-type-contest{color:#a5f3fc;background:rgba(8,145,178,.22);border-color:rgba(103,232,249,.45)}
+.event-type-hackathon{color:#fed7aa;background:rgba(234,88,12,.24);border-color:rgba(251,146,60,.55)}
+.contest-detail-tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .contest-detail{padding:0}
 .contest-detail-banner{display:block;width:100%;max-height:420px;object-fit:cover}
 .contest-detail-body{padding:24px}
