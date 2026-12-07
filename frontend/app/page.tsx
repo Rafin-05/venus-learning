@@ -5,12 +5,23 @@ import Link from 'next/link';
 import CourseCard from '../components/CourseCard';
 import {api,list,Course} from '../lib/api';
 
+const heroPhrases = [
+  ['Learn', 'boldly'],
+  ['Build', 'skills'],
+  ['Find', 'mentors'],
+  ['Join', 'live classes'],
+  ['Earn', 'certificates'],
+  ['Venus', 'Learning'],
+];
+
 export default function Home(){
   const [courses,setCourses]=useState<Course[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [category,setCategory]=useState('All');
+  const [heroScene,setHeroScene]=useState(0);
   useEffect(()=>{api('/courses/').then(d=>setCourses(list(d))).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
+  useEffect(()=>{const timer=setInterval(()=>setHeroScene(scene=>(scene+1)%heroPhrases.length),1800);return()=>clearInterval(timer)},[]);
   const categories=useMemo(()=>['All',...Array.from(new Set(courses.map(c=>c.category).filter(Boolean)))],[courses]);
   const visible=category==='All'?courses:courses.filter(c=>c.category===category);
   const featured=visible.slice(0,6);
@@ -30,15 +41,20 @@ export default function Home(){
           <p className="hero-meta"><span>Free courses</span><span>Live classes</span><span>Mentor hiring</span></p>
         </div>
         <div className="hero-motion" aria-hidden="true">
+          <span className="hero-motion-backdrop">VENUS</span>
+          <span key={`flash-${heroScene}`} className="hero-motion-flash" />
           <span className="hero-motion-label hero-motion-label-left">Venus Learning</span>
           <span className="hero-motion-label hero-motion-label-right">Learn · Grow · Achieve</span>
-          <span className="hero-motion-spark">✦</span>
-          <span className="hero-motion-phrase">Learn <em>boldly</em></span>
-          <span className="hero-motion-phrase">Build <em>skills</em></span>
-          <span className="hero-motion-phrase">Find <em>mentors</em></span>
-          <span className="hero-motion-phrase">Join <em>live classes</em></span>
-          <span className="hero-motion-phrase">Earn <em>certificates</em></span>
-          <span className="hero-motion-phrase">Venus <em>Learning</em><i className="hero-motion-cursor" /></span>
+          <span key={`spark-${heroScene}`} className="hero-motion-spark">✦</span>
+          <span key={heroScene} className="hero-motion-phrase">
+            {heroPhrases[heroScene].map((word,index)=>index===0
+              ? <span key={word} className="hero-motion-word" style={{animationDelay:`${index*0.18}s`}}>{word}</span>
+              : <em key={word} className="hero-motion-word" style={{animationDelay:`${index*0.18}s`}}>{word}</em>)}
+            <i className="hero-motion-cursor" />
+          </span>
+          <span className="hero-motion-progress">
+            {heroPhrases.map((phrase,index)=><i key={phrase.join('-')} className={index===heroScene?'active':undefined} />)}
+          </span>
           <span className="hero-motion-foot">Courses · Mentors · Certificates</span>
         </div>
       </div>
