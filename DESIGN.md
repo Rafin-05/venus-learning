@@ -21,7 +21,7 @@ colors:
   space-orange: "#ff8a5c"
   space-gold: "#f5c86b"
   space-mint: "#34d399"
-  portal-teal: "#8fd6c2"
+  portal-teal: "#8fd6c2" # retired as a portal voice in the theme unification (feature/unify-theme); kept here only as a record
   ok: "#9fd6ae"
   ok-bg: "#1e2e22"
   ok-line: "#33523d"
@@ -137,7 +137,7 @@ components:
 
 **Creative North Star: "The Starfield Study Hall"**
 
-Venus Learning is a night sky you study under: a deep space-navy ground (#070b1a) with a fixed two-layer starfield, a ringed orange planet floating in the bottom-left corner of every workspace, and glass panels that let the sky show through. Four accent hues share the sky — violet for action, orange for warmth, gold for progress, mint for success — and they cycle by position across cards, stats, and course rows. Playfair Display still speaks for marketing, detail, and auth headings, but every heading inside a workspace portal is DM Sans. Depth comes from glass blur and hover lift, not from solid surfaces.
+Venus Learning is a night sky you study under: a deep space-navy ground (#070b1a) with a fixed two-layer starfield shared by every page, and glass panels that let the sky show through. Four accent hues share the sky — violet for action, orange for warmth, gold for progress, mint for success — and they cycle by position across cards, stats, and course rows. Playfair Display still speaks for marketing, detail, and auth headings, but every heading inside a workspace portal is DM Sans. Depth comes from glass blur and hover lift, not from solid surfaces.
 
 The North Star name and the descriptive colour names below were derived from the implemented code, not chosen by the team — rename them freely; the hex values are the authority. This file rewrites the earlier plum draft (PR #47): the plum ground, the single accent, and the flat surfaces it described are no longer what the code does, after the space theme went site-wide (PR #48). The plum tokens survive only where the code still uses them — the sidebar surface and field backgrounds.
 
@@ -146,7 +146,7 @@ The North Star name and the descriptive colour names below were derived from the
 - Glass over sky: panels and cards are translucent white (4.5%) with a 12px blur, never solid.
 - Four accents that cycle: violet, orange, gold, mint — by list position, not by meaning.
 - Serif outside, sans inside: Playfair Display for marketing/detail/auth headings, DM Sans for every portal heading.
-- Ambient motion everywhere: twinkling stars, a bobbing planet, a flowing progress gradient — all disabled under `prefers-reduced-motion`.
+- Ambient motion everywhere: twinkling stars and a flowing progress gradient — all disabled under `prefers-reduced-motion`.
 - 8px spacing rhythm, 10–20px radii, one button height (44px).
 
 ## Colors
@@ -163,11 +163,11 @@ A night sky with four accent hues on a space-navy ground; status colours are mut
 - **Space Orange** (#ff8a5c): The warmth accent. The ringed planet, the first stripe in every index cycle, the start of the progress gradient.
 - **Space Gold** (#f5c86b): The progress accent. The middle of the progress gradient, the third stripe in every index cycle.
 - **Space Mint** (#34d399): The success accent. The end of the progress gradient, the third stat stripe, activity checkmarks.
-- **Portal Teal** (#8fd6c2): The portal voice. Workspace eyebrows and "View all" links only — it never appears outside portals.
+- **Portal Teal** (#8fd6c2, retired as a portal voice in the theme unification, feature/unify-theme): it was the portal voice for workspace eyebrows and "View all" links. Those now use Venus Violet, like the rest of the site. Teal survives only as a tint in the shared starfield glows.
 
 ### Neutral
 - **Space Navy** (#070b1a): Page background — the html ground the whole sky sits on.
-- **Plum Ink** (#17101d): The old ground, kept only as a token; the body no longer shows it.
+- **Plum Ink** (#17101d): The old ground. The ground token `--bg` is now Space Navy (#070b1a); plum survives only as a secondary surface tint (sidebar/field backgrounds, button hovers).
 - **Plum Surface** (#211726): The sidebar surface — the one solid plum surface left in the system.
 - **Plum Surface Raised** (#2a1e31): Hover backgrounds and secondary surfaces.
 - **Plum Inset** (#1b1322): Input and field backgrounds — darker than the surface, so fields read as cut in.
@@ -210,7 +210,7 @@ A night sky with four accent hues on a space-navy ground; status colours are mut
 
 ## Layout
 
-A single centred container (1180px max, 28px gutters, 18px on mobile) on an 8px spacing rhythm. Sections breathe at 64px top and bottom (48px on mobile); cards sit 20px apart in a 3-column grid, 2 columns at 1024px and below, 1 column at 780px and below. The workspace is a 220px sidebar beside the content (32px gap) inside a 20px-radius panel that carries its own starfield and planet; at 850px and below the sidebar becomes a horizontal scroll strip and the workspace stacks to one column. The learning page is a 275px lesson nav beside the lesson content (64px gap); in Deep Focus the nav is removed and the layout becomes a single full-width column.
+A single centred container (1180px max, 28px gutters, 18px on mobile) on an 8px spacing rhythm. Sections breathe at 64px top and bottom (48px on mobile); cards sit 20px apart in a 3-column grid, 2 columns at 1024px and below, 1 column at 780px and below. The workspace is a 220px sidebar beside the content (32px gap) on the same shared sky as the rest of the site; at 850px and below the sidebar becomes a horizontal scroll strip and the workspace stacks to one column. The learning page is a 275px lesson nav beside the lesson content (64px gap); in Deep Focus the nav is removed and the layout becomes a single full-width column.
 
 ## Elevation & Depth
 
@@ -220,7 +220,7 @@ Depth is conveyed by glass blur over the sky and by hover lift — a card rises 
 - **Card hover lift** (`box-shadow: 0 18px 36px rgba(0,0,0,0.5), 0 0 0 1px rgba(167,139,250,0.22)` with `translateY(-4px)`): Course cards on hover.
 - **Stat hover lift** (`box-shadow: 0 14px 30px rgba(0,0,0,0.45)` with `translateY(-3px)`): Stat cards on hover.
 - **Primary button glow** (`box-shadow: 0 8px 22px rgba(167,139,250,0.35)`): Primary buttons on hover.
-- **Planet glow** (`box-shadow: 0 0 44px rgba(255,122,69,0.35)`): The ringed planet, always on.
+- **Planet glow** (`box-shadow: 0 0 44px rgba(255,122,69,0.35)`): retired with the ringed planet in the theme unification (feature/unify-theme).
 
 ### Named Rules
 **The Glass-By-Default Rule.** Surfaces are glass at rest. Shadows appear only as a response to state (hover), never as decoration.
@@ -256,7 +256,7 @@ Corners are gently rounded, never sharp and never fully round except for pills a
 
 ### Navigation
 - **Style:** 68px tall (64px on mobile), sticky, Space Navy at 88% opacity with a 12px blur, 1px Glass Line bottom border. The brand mark sits on a white pill. Links are 14px semibold Muted Plum in 8px 12px pills; hover and current page use a violet wash with Paper Text.
-- **Workspace sidebar:** Plum Surface, 14px radius, sticky. Group labels are 11px uppercase Faint Plum (teal-white in portals); links are 14px semibold, active link gets a violet inset bar and glow. At 850px and below the sidebar becomes a horizontal scroll strip and the labels hide.
+- **Workspace sidebar:** Plum Surface, 14px radius, sticky. Group labels are 11px uppercase Faint Plum; links are 14px semibold, active link gets a violet inset bar and glow. At 850px and below the sidebar becomes a horizontal scroll strip and the labels hide.
 
 ### Tags
 - **Style:** Pill (999px), Tag background (#2e2138), Tag text (#d8cbf7), 12px semibold, 5px 10px padding. Inside course cards the tag uses Violet Light text on Violet Wash.
@@ -266,7 +266,7 @@ Corners are gently rounded, never sharp and never fully round except for pills a
 - **Motion:** The gradient drifts (`progress-flow`, 4s, infinite alternate). Disabled under `prefers-reduced-motion`.
 
 ### The Sky
-- **Style:** Two fixed starfield layers behind every page — a static sky (eight star clusters plus orange, teal, and violet planet glows) and a twinkling layer (3.6s, opacity 0.15–0.85). The workspace adds its own starfield, two more twinkling layers (4.2s and 5.8s reverse), and a ringed orange planet (110px disc, 190px ring tilted −18°, bobbing 8s) in the bottom-left corner.
+- **Style:** Two fixed starfield layers behind every page — a static sky (eight star clusters plus orange, teal, and violet planet glows) and a twinkling layer (3.6s, opacity 0.15–0.85). Portal pages share the same sky as home; the workspace is no longer a separate boxed card with its own starfield and ringed orange planet (retired in the theme unification, feature/unify-theme).
 - **Motion:** All sky animation stops under `prefers-reduced-motion`.
 
 ## Do's and Don'ts
