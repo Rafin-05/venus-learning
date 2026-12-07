@@ -104,21 +104,24 @@ export default function Contests() {
           <td><span className={`event-type-label ${contest.event_type === 'hackathon' ? 'event-type-hackathon' : 'event-type-contest'}`}>{contest.event_type === 'hackathon' ? 'Hackathon' : 'Contest'}</span></td>
           <td>{new Date(contest.starts_at).toISOString()}<br/>{new Date(contest.ends_at).toISOString()}</td>
           <td>{contest.status}</td>
-          <td>{contest.result_published ? 'Published' : 'Not published'}</td>
-          <td>{contest.event_type === 'hackathon' ? <Action label="Submissions" onClick={() => viewSubmissions(contest)}/> : <Link className="text-link" href={`/leaderboard?contest=${contest.id}`}>Results</Link>}{' '}<Action label={contest.result_published ? 'Unpublish result' : 'Publish result'} onClick={() => toggleResult(contest)}/>{' '}<Action label="Edit" onClick={() => begin(contest)}/>{' '}<Action label="Delete" onClick={() => erase(contest.id)}/></td>
+          <td>{contest.result_published ? 'Published' : contest.event_type === 'hackathon' && contest.judge_result_submitted_at ? 'Judged result received — ready to publish' : contest.event_type === 'hackathon' ? 'Awaiting judge result' : 'Not published'}</td>
+          <td>{contest.event_type === 'hackathon' ? <Action label="Submissions & judged result" onClick={() => viewSubmissions(contest)}/> : <Link className="text-link" href={`/leaderboard?contest=${contest.id}`}>Results</Link>}{' '}{contest.event_type === 'hackathon' && !contest.result_published && !contest.judge_result_submitted_at ? <span className="tag">Awaiting judge</span> : <Action label={contest.result_published ? 'Unpublish result' : 'Publish result'} onClick={() => toggleResult(contest)}/>}{' '}<Action label="Edit" onClick={() => begin(contest)}/>{' '}<Action label="Delete" onClick={() => erase(contest.id)}/></td>
         </tr>)}</tbody>
       </table></div>}
     </div>
     <Notice error={submissionsError}/>
     {submissionsFor && <section className="panel">
-      <div className="panel-head"><h2>Hackathon submissions: {submissionsFor.title}</h2><button type="button" className="btn btn-ghost" onClick={() => setSubmissionsFor(null)}>Close</button></div>
-      {submissions.length ? <div className="table-wrap"><table className="table">
-        <thead><tr><th>Learner</th><th>Project</th><th>Description</th><th>Link</th><th>Status</th><th>Updated</th></tr></thead>
-        <tbody>{submissions.map(submission => <tr key={submission.id}>
+      <div className="panel-head"><h2>Hackathon submissions & judged result: {submissionsFor.title}</h2><button type="button" className="btn btn-ghost" onClick={() => setSubmissionsFor(null)}>Close</button></div>
+      {submissionsFor.judge_result_submitted_at ? <div className="empty"><h3>Judged result received from Judge</h3><p>{submissionsFor.judge_result_announcement || 'No announcement supplied.'}</p><p className="muted">Admin publishes the final result; learners cannot see it before publication.</p></div> : <p className="muted">Awaiting the Judge to score, rank, and send the judged result to Admin.</p>}{submissions.length ? <div className="table-wrap"><table className="table">
+        <thead><tr><th>Rank</th><th>Learner</th><th>Project</th><th>Description</th><th>Link</th><th>Judge score</th><th>Judge feedback</th><th>Status</th><th>Updated</th></tr></thead>
+        <tbody>{[...submissions].sort((a, b) => (a.judge_rank ?? 9999) - (b.judge_rank ?? 9999)).map(submission => <tr key={submission.id}>
+          <td>{submission.judge_rank ?? '—'}</td>
           <td>{submission.learner_name || submission.learner}</td>
           <td>{submission.project_title}</td>
           <td>{submission.description}</td>
           <td><a className="text-link" href={submission.project_url} target="_blank" rel="noreferrer">{submission.project_url}</a></td>
+          <td>{submission.judge_score ?? '—'}{submission.judge_score != null ? '/100' : ''}</td>
+          <td>{submission.judge_feedback || '—'}</td>
           <td>{submission.status}</td>
           <td>{new Date(submission.updated_at).toLocaleString()}</td>
         </tr>)}</tbody>
@@ -142,7 +145,7 @@ export default function Contests() {
       {[['starts_at', 'Starts (local time)'], ['ends_at', 'Ends (local time)']].map(([key, label]) => <div className="field" key={key}><label htmlFor={key}>{label}</label><input id={key} type="datetime-local" required value={edit[key]} onChange={event => setEdit({...edit, [key]: event.target.value})}/></div>)}
       {edit.event_type !== 'hackathon' && <div className="field"><label htmlFor="contest-questions">Questions JSON</label><textarea id="contest-questions" rows={12} value={edit.questionsText} onChange={event => setEdit({...edit, questionsText: event.target.value})}/><small>Each question needs a unique id, question, option_a/b (and optionally c/d), and correct_answer a–d.</small></div>}
       <div className="field"><label htmlFor="contest-prizes">Ranked prizes JSON</label><textarea id="contest-prizes" rows={5} value={edit.prizesText} onChange={event => setEdit({...edit, prizesText: event.target.value})}/><small>Use {`[{"position":1,"prize_label":"First prize"}]`} or [] for no ranked prizes. Prizes are labels only, not payment promises.</small></div>
-      <div className="field"><label><input type="checkbox" checked={Boolean(edit.result_published)} onChange={event => setEdit({...edit, result_published: event.target.checked})}/> Result published</label><small>Ended contests redirect learners to the automatic leaderboard only when published. Hackathons also need a result announcement or link below.</small></div>
+      <div className="field"><label><input type="checkbox" checked={Boolean(edit.result_published)} disabled={edit.event_type === 'hackathon' && !edit.result_published && !edit.judge_result_submitted_at} onChange={event => setEdit({...edit, result_published: event.target.checked})}/> Result published</label><small>Ended contests redirect learners to the automatic leaderboard only when published. Hackathon results can be published only after a Judge sends the judged result to Admin.</small></div>
       <div className="field"><label htmlFor="contest-result-announcement">Result announcement (optional)</label><textarea id="contest-result-announcement" value={edit.result_announcement || ''} rows={3} maxLength={10000} onChange={event => setEdit({...edit, result_announcement: event.target.value})}/></div>
       <div className="field"><label htmlFor="contest-result-url">Result link (optional)</label><input id="contest-result-url" type="url" value={edit.result_url || ''} placeholder="https://…" onChange={event => setEdit({...edit, result_url: event.target.value})}/></div>
       <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : `Save ${edit.event_type === 'hackathon' ? 'hackathon' : 'contest'}`}</button>{' '}
