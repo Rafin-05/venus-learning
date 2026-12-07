@@ -391,14 +391,19 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .certificate-row-info b{display:block}
 .certificate-row-tools{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
 
-/* Deep Focus badges — diamond-circle art, shown circularly so the dark
-   square corners of the crop never show. The collected message sits under
-   each badge image. */
+/* Deep Focus badges — approved postcard-style planet cards. The duration is
+   the card title and the white pill shows the learner's real earned count. */
 .focus-badge-list{display:flex;flex-wrap:wrap;gap:24px}
-.focus-badge-item{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;max-width:170px}
-.focus-badge{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;flex:none;transition:transform .25s ease,box-shadow .25s ease}
-.focus-badge-item:hover .focus-badge{transform:scale(1.07);box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.15)}
-.focus-badge img{width:100%;height:100%;object-fit:cover;display:block}
+.focus-badge-item{width:min(240px,100%)}
+.profile-focus-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:15px 0;border-top:1px solid rgba(255,255,255,.08)}
+.focus-badge-card{position:relative;width:100%;aspect-ratio:7/9;border-radius:28px;overflow:hidden;container-type:inline-size;box-shadow:0 16px 36px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.22);transition:transform .25s ease,box-shadow .25s ease}
+.focus-badge-card-30{background:linear-gradient(180deg,#7b7ee6 0%,#6668d8 58%,#4f4fc0 100%)}
+.focus-badge-card-60{background:linear-gradient(180deg,#1d4b96 0%,#143a7d 58%,#0a2862 100%)}
+.focus-badge-card:hover{transform:translateY(-4px);box-shadow:0 22px 44px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.28)}
+.focus-badge-card img{position:absolute;inset:0 0 auto;width:100%;height:79%;object-fit:cover;object-position:center top;display:block;-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 82%,transparent 100%)}
+.focus-badge-card-copy{position:absolute;left:8%;right:8%;bottom:7%;z-index:1}
+.focus-badge-card-copy h3{margin:0 0 6%;color:#fff;font-size:20px;font-size:8.4cqw;line-height:1.15;font-weight:650;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.22)}
+.focus-badge-card-copy p{margin:0;padding:5.5% 6%;border-radius:999px;background:rgba(255,255,255,.96);color:#075264;font-size:17px;font-size:7.2cqw;line-height:1.15;font-weight:650;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.16)}
 @media print{@page{size:A4 landscape;margin:0}.nav,.footer,.side,.page-title,.certificate-tools,.non-certificate{display:none!important}.portal{display:block!important;min-height:0!important;padding:0!important}.certificate{display:none!important}.certificate.selected{display:block!important;margin:0;min-height:210mm;padding:14mm 20mm 12mm;break-inside:avoid}.certificate-list{display:block}body{background:#fff!important;color:#000!important}.portal-main{width:100%}body::before,body::after,.portal::before,.portal::after,.portal-main::before,.portal-main::after{display:none!important}}
 
 /* Finance — mobile-money account (bKash, Nagad, Rocket) */
@@ -480,7 +485,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 @media(max-width:850px){.portal{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow:auto;gap:4px}.side-role,.side-exit,.side-group-label{display:none}.side a{white-space:nowrap;padding:10px}.dashboard-columns{grid-template-columns:1fr}.learn-layout{grid-template-columns:1fr;gap:20px}.lesson-nav{order:2}.lesson-nav button{display:inline-grid;width:48%;vertical-align:top;margin-right:1%}.lesson-nav h3{margin-top:0}.learn-top span{display:none}}
 @media(max-width:780px){.resume-hero{flex-direction:column;align-items:flex-start}.navlinks a:not(.keep){display:none}.hero{grid-template-columns:1fr;padding:48px 18px 36px;min-height:0;gap:12px}.hero-motion{height:240px}.hero-motion-phrase{font-size:clamp(34px,10vw,48px)}.cards{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.statgrid{grid-template-columns:1fr 1fr}.footergrid{flex-direction:column}.section-head{display:block}.section-head .text-link{display:inline-block;margin-top:12px}.welcome-strip{flex-direction:column;align-items:flex-start;gap:16px}.upcoming-row{flex-direction:column;align-items:flex-start;gap:12px}.upcoming-row .btn{align-self:flex-start}}
 @media(max-width:560px){.container{padding-left:18px;padding-right:18px}.nav{height:64px}.brand img{width:132px}.navlinks{gap:8px}.page-title h1{font-size:31px}.detail-hero h1{font-size:34px}.statgrid{grid-template-columns:1fr}.learning-card{grid-template-columns:1fr}.wide-cover{min-height:130px}.form-grid{grid-template-columns:1fr}.contest-hero{padding:20px;flex-direction:column}.contest-number{font-size:38px}.learn-top{padding:0 18px}.learn-layout{padding:30px 18px}.lesson-content h1{font-size:34px}.lesson-actions{gap:10px;flex-wrap:wrap}.finance-facts{grid-template-columns:1fr}.finance-amount{font-size:34px}.section{padding:48px 0}.section-head h2{font-size:28px}.hero h1{font-size:42px}}
-@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip,.learning-card,.stat,.tabs button,.focus-badge,.portal .progress-course,.portal .side a{transition:none}body::after,.portal-main::before,.portal-main::after,.portal::before,.portal::after,.progress i{animation:none}}
+@media(prefers-reduced-motion:reduce){.method-chip,.course-card,.btn,.chip,.learning-card,.stat,.tabs button,.focus-badge-card,.portal .progress-course,.portal .side a{transition:none}body::after,.portal-main::before,.portal-main::after,.portal::before,.portal::after,.progress i{animation:none}}
 
 /* Venus loading screen — full-screen blurred overlay from the reference
    video: gradient V wordmark, glowing cyan-to-violet ring, Loading... */

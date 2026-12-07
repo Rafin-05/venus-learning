@@ -145,7 +145,6 @@ function CertificatesContent() {
         <div className="focus-badge-list">
           {badges.map(badge => <div className="focus-badge-item" key={badge.target_minutes}>
             <FocusBadge badge={badge} />
-            <span>{badge.count} {badge.target_minutes}-minute Deep Focus {badge.count === 1 ? 'badge' : 'badges'} collected</span>
           </div>)}
         </div>
       </section>}
