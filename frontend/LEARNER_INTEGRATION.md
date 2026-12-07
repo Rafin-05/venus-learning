@@ -6,7 +6,7 @@ The dashboard and My Learning use `/auth/me/`, `/enrollments/` and `/certificate
 
 Profiles use `/profile/`; uploads use `/uploads/`; issue reports and administrator responses use `/issues/`. Learners cannot edit their role, verification or privileges. Answer keys are removed by `QuizSerializer.to_representation`; coding problem test cases remain private.
 
-Coding problems, submissions, contests, contest history and leaderboards are connected to `/problems/`, `/submissions/`, `/contests/`, `/contest-attempts/` and `/leaderboard/`, including their documented detail actions. Real coding execution requires an isolated Judge0-compatible runner configured by `JUDGE0_URL` or `CODING_RUNNER_URL`; without it the API returns 503 rather than fabricated grading. Contests enforce their server-side time window and one-attempt rule.
+Coding problems, submissions, contests/hackathons and leaderboards are connected to `/problems/`, `/submissions/`, `/contests/`, `/contest-attempts/` and `/leaderboard/`, including their documented detail actions. Real coding execution requires an isolated Judge0-compatible runner configured by `JUDGE0_URL` or `CODING_RUNNER_URL`; without it the API returns 503 rather than fabricated grading. Contests enforce their server-side time window and one-attempt rule.
 
 Authentication includes registration, mailbox verification, login, logout and password reset/change. Real verification and reset mail require configured SMTP. User-authored text renders as React text, not executable HTML.
 
