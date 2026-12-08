@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, post } from '../lib/api';
 import VenusModal from './VenusModal';
+import ResultPopup, { type ResultPopupResult } from './ResultPopup';
 
 export type ExamQuestion = {
   id?: number;
@@ -338,6 +339,9 @@ export default function CourseExamPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Result of the last quiz / final exam save, shown in a small popup
+  // that disappears on its own — no scrolling to check whether it saved.
+  const [result, setResult] = useState<ResultPopupResult | null>(null);
 
   const finalExam = quizzes.find(q => q.is_final);
   const conflictFinal = quizzes.find(q => q.is_final && q.id !== editingId);
@@ -414,28 +418,41 @@ export default function CourseExamPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openRequest?.seq]);
 
+  // Failure popup for a quiz / final exam save: title names the
+  // item and the action, message is the real reason — never invented.
+  function failSave(message: string) {
+    const wasEdit = mode === 'edit';
+    setResult({
+      kind: 'error',
+      title: form.is_final
+        ? wasEdit ? 'Failed to update final exam' : 'Failed to add final exam'
+        : wasEdit ? 'Failed to update quiz' : 'Failed to add quiz',
+      message,
+    });
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     setError('');
     setNotice('');
     if (!form.title.trim()) {
-      setError(form.is_final ? 'Final exam title is required.' : 'Quiz title is required.');
+      failSave(form.is_final ? 'Final exam title is required.' : 'Quiz title is required.');
       return;
     }
     if (form.pass_percentage < 1 || form.pass_percentage > 100) {
-      setError('Pass mark must be between 1 and 100.');
+      failSave('Pass mark must be between 1 and 100.');
       return;
     }
     if (form.time_limit_minutes !== '' && (Number(form.time_limit_minutes) < 1 || Number(form.time_limit_minutes) > 600)) {
-      setError('Time limit must be between 1 and 600 minutes.');
+      failSave('Time limit must be between 1 and 600 minutes.');
       return;
     }
     if (form.attempts_allowed !== '' && (Number(form.attempts_allowed) < 1 || Number(form.attempts_allowed) > 100)) {
-      setError('Maximum attempts must be between 1 and 100.');
+      failSave('Maximum attempts must be between 1 and 100.');
       return;
     }
     if (form.is_final && conflictFinal) {
-      setError(`This course already has a final exam (“${conflictFinal.title}”).`);
+      failSave(`This course already has a final exam (“${conflictFinal.title}”).`);
       return;
     }
     const invalidQuestion = questions.some(q => {
@@ -448,7 +465,7 @@ export default function CourseExamPanel({
       return !q.question.trim() || !q.option_a.trim() || !q.option_b.trim() || !opts[q.correct_answer]?.trim();
     });
     if (invalidQuestion) {
-      setError('Every question requires question text, options A and B, and a correct answer pointing to a non-empty option.');
+      failSave('Every question requires question text, options A and B, and a correct answer pointing to a non-empty option.');
       return;
     }
 
@@ -477,22 +494,34 @@ export default function CourseExamPanel({
           correct_answer: q.correct_answer,
         })),
       };
-      if (mode === 'edit' && editingId) {
+      const wasEdit = mode === 'edit';
+      const wasFinal = form.is_final;
+      const monitored = form.monitor_exam;
+      if (wasEdit && editingId) {
         await api(`/quizzes/${editingId}/`, { method: 'PATCH', body: JSON.stringify(payload) });
-        setNotice(form.is_final ? 'Final exam & monitoring settings saved.' : 'Quiz saved.');
       } else {
         await post('/quizzes/', payload);
-        setNotice(
-          form.is_final
-            ? `Final exam saved${form.monitor_exam ? ' with camera & AI exam monitoring enabled' : ''}.`
-            : 'Quiz added to this course.',
-        );
       }
+      // The add-form popup closes first and the success popup replaces
+      // it, then disappears on its own after 3 seconds.
       setMode('closed');
       setEditingId(null);
       await onReload();
+      setResult({
+        kind: 'success',
+        title: wasFinal
+          ? wasEdit ? 'Final exam updated successfully' : 'Final exam added successfully'
+          : wasEdit ? 'Quiz updated successfully' : 'Quiz added successfully',
+        message: wasFinal && monitored
+          ? 'Camera & AI exam monitoring is enabled.'
+          : wasFinal
+            ? 'It is now listed as the course final exam.'
+            : 'It is now listed in the course builder.',
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save exam.');
+      // The form stays open underneath the failure popup, with the real
+      // server error, so the instructor can fix it once it disappears.
+      failSave(err instanceof Error ? err.message : 'Unable to save exam.');
     } finally {
       setBusy(false);
     }
@@ -697,6 +726,9 @@ export default function CourseExamPanel({
           </form>
         </VenusModal>
       )}
+
+      {/* Quiz / final exam save result: a small popup that disappears on its own. */}
+      <ResultPopup result={result} onClose={() => setResult(null)} />
     </div>
   );
 }

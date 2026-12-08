@@ -8,6 +8,7 @@ import { api, list, patch, post } from '../../../../lib/api';
 import AssetUpload from '../../../../components/AssetUpload';
 import CourseExamPanel, { type ExamQuizItem } from '../../../../components/CourseExamPanel';
 import VenusModal from '../../../../components/VenusModal';
+import ResultPopup, { type ResultPopupResult } from '../../../../components/ResultPopup';
 
 type Lesson = { id: number; title: string; description?: string; lesson_type: string; content: string; video_url: string; provider?: string; provider_video_id?: string; document_url: string; coding_language: string; coding_boilerplate: string; coding_expected_output: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; unit: number };
 type Unit = { id: number; title: string; position: number; lessons: Lesson[] };
@@ -75,7 +76,9 @@ export default function CourseEditor() {
   // opens in a centred popup, so the unit is already set — no dropdown
   // to re-pick, no scrolling down to a separate panel.
   const [lessonFormUnit, setLessonFormUnit] = useState<number | null>(null);
-  const [lessonNotice, setLessonNotice] = useState('');
+  // Result of the last lesson save, shown in a small popup that
+  // disappears on its own — no scrolling to check whether it uploaded.
+  const [result, setResult] = useState<ResultPopupResult | null>(null);
   const [durationStatus, setDurationStatus] = useState('');
   const ytPlayerRef = useRef<any>(null);
   const ytProbeVideoRef = useRef('');
@@ -235,7 +238,6 @@ export default function CourseEditor() {
     setSelected(unit.id);
     setLessonFormUnit(unit.id);
     setEditLesson(lesson ? lesson.id : null);
-    setLessonNotice('');
     setDurationStatus('');
     ytProbeVideoRef.current = '';
     setL(lesson ? { ...blankLesson(), ...lesson, duration_seconds: lesson.duration_seconds ?? '' } : blankLesson());
@@ -247,7 +249,6 @@ export default function CourseEditor() {
   function closeLessonForm() {
     setLessonFormUnit(null);
     setEditLesson(null);
-    setLessonNotice('');
     setDurationStatus('');
     setL(blankLesson());
   }
@@ -271,26 +272,27 @@ export default function CourseEditor() {
 
   async function saveLesson(e: FormEvent) {
     e.preventDefault();
-    if (selected === null || !l.title.trim()) { setError('Select a unit and provide a lesson title.'); return; }
+    if (selected === null || !l.title.trim()) { setResult({ kind: 'error', title: editLesson ? 'Failed to update lesson' : 'Failed to add lesson', message: 'Select a unit and provide a lesson title.' }); return; }
     setBusy(true);
     try {
       const body = { ...l, unit: selected, duration_seconds: l.duration_seconds === '' ? null : Number(l.duration_seconds), ...(editLesson ? {} : { position: c?.units.find(u => u.id === selected)?.lessons.length || 0 }) };
       if (editLesson) await patch(`/lessons/${editLesson}/`, body);
       else await post('/lessons/', body);
       await load();
-      if (editLesson) {
-        closeLessonForm();
-        setNotice('Lesson saved.');
-      } else {
-        // Stay in the same unit, ready for the next lesson — same type,
-        // blank fields, no scrolling or re-picking the unit. The popup
-        // stays open with the saved notice and a Done button to close.
-        const nextType = l.lesson_type;
-        setL({ ...blankLesson(), lesson_type: nextType });
-        setDurationStatus('');
-        setLessonNotice('Lesson saved — add another one below, or press Done.');
-      }
-    } catch (e) { fail(e, 'Unable to save lesson.'); } finally { setBusy(false); }
+      // The add-form popup closes first and the success popup replaces
+      // it, then disappears on its own after 3 seconds.
+      const wasEdit = Boolean(editLesson);
+      closeLessonForm();
+      setResult({
+        kind: 'success',
+        title: wasEdit ? 'Lesson updated successfully' : 'Lesson added successfully',
+        message: wasEdit ? 'Your changes are now in the course builder.' : 'It is now listed inside its unit.',
+      });
+    } catch (e) {
+      // The form stays open underneath the failure popup, so the
+      // instructor can fix the lesson once the popup disappears.
+      setResult({ kind: 'error', title: editLesson ? 'Failed to update lesson' : 'Failed to add lesson', message: e instanceof Error ? e.message : 'Unable to save lesson.' });
+    } finally { setBusy(false); }
   }
 
   async function saveResource(e: FormEvent) {
@@ -333,8 +335,6 @@ export default function CourseEditor() {
   const renderLessonForm = (unit: Unit) => (
     <div id={`lesson-form-${unit.id}`}>
       <h3 style={{ paddingRight: 40 }}>{editLesson ? 'Edit lesson' : 'New lesson'} — {unit.title}</h3>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      {lessonNotice && <SuccessMessage>{lessonNotice}</SuccessMessage>}
       <form onSubmit={saveLesson}>
         <div className="field"><label>Unit</label><p className="muted" style={{ margin: 0 }}>{unit.title}</p></div>
         <div className="field"><label htmlFor="lesson-title">Title *</label><input id="lesson-title" required value={l.title} onChange={e => setL({ ...l, title: e.target.value })} /></div>
@@ -490,6 +490,9 @@ export default function CourseEditor() {
       onReload={load}
       openRequest={examOpenRequest}
     />
+
+    {/* Lesson save result: a small popup that disappears on its own. */}
+    <ResultPopup result={result} onClose={() => setResult(null)} />
 
     <div className="panel"><h2>Learning resources</h2><p className="muted">PDF and other files for the course, or attached to one lesson. Only enrolled learners can download them.</p>
       {resources.length === 0 ? <p className="muted">No resources yet.</p> : resources.map((r: any) => <div className="problem-row" key={r.id}><div><b>{r.title}</b><small className="muted">{r.lesson ? `Lesson ${r.lesson}` : 'Course level'} · {r.original_name || r.external_url || ''}</small></div><span><a className="btn btn-soft" href={r.download_url} target="_blank" rel="noopener noreferrer">Open</a> <button className="btn btn-soft" onClick={() => void remove(`/resources/${r.id}/`)}>Delete</button></span></div>)}
