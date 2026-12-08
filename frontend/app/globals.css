@@ -201,6 +201,8 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 .searchbar input,.field input,.field select,.field textarea{border:1px solid var(--line-strong);background:var(--inset);color:var(--text);padding:12px 14px;border-radius:10px;width:100%;outline:none}
 .searchbar input:focus,.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
 .searchbar input{flex:1}
+.courses-section{padding-top:28px}
+.courses-section .searchbar{margin-top:0}
 .searchbar input::placeholder,.field input::placeholder,.field textarea::placeholder{color:var(--faint)}
 .field input[type=date],.field input[type=time]{color-scheme:dark}
 .field select option{background:var(--surface);color:var(--text)}
