@@ -151,20 +151,24 @@ export default function Instructor() {
 
           <div className="instructor-kpis">
             <article className="instructor-kpi is-learners">
-              <span className="instructor-kpi-icon"><Users size={24} aria-hidden="true" /></span>
-              <div><small>Total learners</small><b>{stats.students.toLocaleString()}</b><p>{stats.enrollments.toLocaleString()} course enrollments</p>{stats.course_performance.length > 0 && <span className="portal-kpi-spark" aria-hidden="true">{stats.course_performance.slice(0, 6).map(course => <i key={course.id} style={{height: `${Math.max(14, course.enrollments * 100 / Math.max(1, ...stats.course_performance.map(c => c.enrollments)))}%`}} />)}</span>}</div>
+              <small>Total learners</small>
+              <div className="instructor-kpi-row"><span className="instructor-kpi-icon"><Users size={24} aria-hidden="true" /></span>
+              <div className="instructor-kpi-value"><b>{stats.students.toLocaleString()}</b><p>{stats.enrollments.toLocaleString()} course enrollments</p>{stats.course_performance.length > 0 && <span className="portal-kpi-spark" aria-hidden="true">{stats.course_performance.slice(0, 6).map(course => <i key={course.id} style={{height: `${Math.max(14, course.enrollments * 100 / Math.max(1, ...stats.course_performance.map(c => c.enrollments)))}%`}} />)}</span>}</div></div>
             </article>
             <article className="instructor-kpi is-wallet">
-              <span className="instructor-kpi-icon"><Wallet size={24} aria-hidden="true" /></span>
-              <div className="instructor-kpi-copy"><small>Wallet balance</small><b className="instructor-wallet-balance">Tk {wallet.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b><p>Available balance · <Link href="/finance">Open finance</Link></p></div>
+              <small>Wallet balance</small>
+              <div className="instructor-kpi-row"><span className="instructor-kpi-icon"><Wallet size={24} aria-hidden="true" /></span>
+              <div className="instructor-kpi-value"><b className="instructor-wallet-balance">Tk {wallet.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b><p>Available balance · <Link href="/finance">Open finance</Link></p></div></div>
             </article>
             <article className="instructor-kpi is-completion">
-              <span className="instructor-kpi-icon"><CheckCircle2 size={24} aria-hidden="true" /></span>
-              <div><small>Completion rate</small><b>{stats.completion_rate}%</b><p>{stats.completed_enrollments.toLocaleString()} of {stats.enrollments.toLocaleString()} enrollments completed</p></div>
+              <small>Completion rate</small>
+              <div className="instructor-kpi-row"><span className="instructor-kpi-icon"><CheckCircle2 size={24} aria-hidden="true" /></span>
+              <div className="instructor-kpi-value"><b>{stats.completion_rate}%</b><p>{stats.completed_enrollments.toLocaleString()} of {stats.enrollments.toLocaleString()} enrollments completed</p></div></div>
             </article>
             <article className="instructor-kpi is-rating">
-              <span className="instructor-kpi-icon"><Star size={24} aria-hidden="true" /></span>
-              <div><small>Average course rating</small><b>{stats.average_rating === null ? '—' : `${stats.average_rating.toFixed(1)} ★`}</b><p>{stats.reviews ? `From ${stats.reviews.toLocaleString()} learner reviews` : 'No learner reviews yet'}</p></div>
+              <small>Average course rating</small>
+              <div className="instructor-kpi-row"><span className="instructor-kpi-icon"><Star size={24} aria-hidden="true" /></span>
+              <div className="instructor-kpi-value"><b>{stats.average_rating === null ? '—' : `${stats.average_rating.toFixed(1)} ★`}</b><p>{stats.reviews ? `From ${stats.reviews.toLocaleString()} learner reviews` : 'No learner reviews yet'}</p></div></div>
             </article>
           </div>
 
