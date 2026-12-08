@@ -62,7 +62,7 @@ export default function Dashboard() {
   /* Learning report bars: one bar per enrolled course, height = its real
      progress %. No monthly series exists for learners, so courses — not
      invented months — are the chart's axis. */
-  const reportBars = [...enrollments].slice(0, 6).map((item, i) => ({label: `C${i + 1}`, value: item.completed_at ? 100 : item.progress_percent, tone: item.completed_at ? 'is-emerald' : 'is-violet'}));
+  const reportBars = [...enrollments].slice(0, 6).map((item, i) => ({label: `C${i + 1}`, value: item.completed_at ? 100 : item.progress_percent, tone: ['is-violet','is-cyan','is-amber','is-rose','is-emerald'][i % 5]}));
   const reportLegend = [...enrollments].slice(0, 6).map(item => ({label: item.course.title, detail: `${item.completed_at ? 100 : item.progress_percent}% complete`}));
   /* Donut colours: when a legend stage is selected, the other two
      segments dim to 25% opacity and the selected one stays full. */
