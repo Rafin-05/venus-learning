@@ -270,6 +270,15 @@ Corners are gently rounded, never sharp and never fully round except for pills a
 - **Finance balance:** The existing total balance is the Finance page's focal point — violet-tinted glass, a violet border and glow, and the amount in Violet Light. No new balance display was added; the highlight is on the balance that was already there.
 - **Payments:** Learner top-ups accept bKash, Nagad, Rocket and Card, all by manual admin verification (pending until approved). For Card, only the last 4 digits and a payment reference are sent and stored — never a full card number, expiry or CVV, and there is no card gateway. Withdrawals are mobile-wallet only. A paid course is bought from the Finance balance: the full price is deducted from the learner and credited to the instructor, with the 10% platform deduction taken only at instructor withdrawal, as for mentor sessions. Learners cannot withdraw directly; they submit a Learner withdrawal ticket instead.
 
+### eCommerce dashboard language (2026-12-08, feature/ecommerce-dashboard-style)
+- **Reference:** a dark eCommerce admin dashboard Rafin sent — grouped icon sidebar, violet active pill, Congratulations card with a gold medal, stat tiles with small charts, an earnings ring, a vertical-bar Revenue Report.
+- **Side menu:** 248px sidebar, icon chip (34px, translucent white) + label per row. Hover/focus: violet-soft fill, violet icon chip, row slides 3px right. Active: one filled violet pill, white label, translucent icon chip — no side bar.
+- **Congratulations hero (`.dash-hero`):** violet gradient panel, gold medal medallion, one big real headline value (average progress, wallet balance, pending reviews — never the reference's shop figures), one action.
+- **Stat tiles:** the existing multicolour KPI cards, plus a small spark bar strip under the value where a real per-item series exists (learner progress per course, instructor enrollments per course).
+- **Report bars (`.report-bars`):** vertical bars, one per real value — learner progress per enrolled course, instructor enrollments per month (last 6 months), admin issues per category, judge items per queue. A numbered legend names each bar; all-zero data shows an honest empty state, never fake height.
+- **Profile:** the same hero above the profile card, and the profile stat tiles restyle as dashboard KPI tiles with icon chips.
+- **Data rule:** every number comes from the existing dashboard / profile / finance APIs. No shop numbers, no invented revenue, orders or winners.
+
 ### The Sky
 - **Style:** Two fixed starfield layers behind every page — a static sky (eight star clusters plus orange, teal, and violet planet glows) and a twinkling layer (3.6s, opacity 0.15–0.85). Portal pages share the same sky as home; the workspace is no longer a separate boxed card with its own starfield and ringed orange planet (retired in the theme unification, feature/unify-theme).
 - **Motion:** All sky animation stops under `prefers-reduced-motion`.

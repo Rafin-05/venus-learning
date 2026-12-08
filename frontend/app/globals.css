@@ -767,3 +767,79 @@ body::after{opacity:.32}
 @media(max-width:1180px){.portal-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-dashboard-grid.is-wide-left,.portal-dashboard-grid.is-even,.portal-dashboard-grid.is-three{grid-template-columns:1fr}}
 @media(max-width:680px){.portal-kpis{grid-template-columns:1fr}.portal-donut-layout{align-items:flex-start;flex-direction:column}.portal-bar-row{grid-template-columns:1fr auto}.portal-bar-track{grid-column:1/-1;grid-row:2}.portal-queue-note{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.portal-kpi{transition:none}}
+
+/* eCommerce dashboard style (2026-12-08) — the reference Rafin sent:
+   a dark admin dashboard with a grouped icon sidebar, a violet active
+   pill, a Congratulations card with a gold medal, stat tiles with small
+   charts, an earnings ring and a vertical-bar Revenue Report. Mapped
+   onto Venus with real data only: the reference's shop figures ($48.9k,
+   2.76k orders, $25,852 revenue, …) are NOT used anywhere. Starfield
+   tokens only, no new colour or font, no route or role change. */
+.portal{grid-template-columns:248px minmax(0,1fr)}
+/* Side menu — icon + label rows, like the reference. Hover: the row
+   fills violet-soft, the icon chip turns violet and the row slides
+   3px right. Active: one filled violet pill (no side bar — the
+   reference active item is a plain filled pill), white label, icon
+   chip translucent white. Keyboard focus gets the same fill. */
+.side{padding:14px}
+.side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;transition:background-color .2s ease,color .2s ease,transform .2s ease}
+.side a:hover,.side a:focus-visible{background:rgba(167,139,250,.16);color:#fff;transform:translateX(3px);outline:none}
+.side-ic{flex:0 0 34px;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.06);color:#c9bdd6;transition:background-color .2s ease,color .2s ease}
+.side a:hover .side-ic,.side a:focus-visible .side-ic{background:rgba(167,139,250,.35);color:#fff}
+.side a.active,.portal .side a.active{color:#fff;font-weight:800;background:linear-gradient(90deg,#7c3aed,#8b5cf6);box-shadow:0 10px 26px rgba(124,58,237,.42)}
+.side a.active .side-ic{background:rgba(255,255,255,.20);color:#fff}
+.side-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-exit{margin-top:16px}
+@media(max-width:850px){.side a{padding:10px}.side a.active,.portal .side a.active{box-shadow:0 10px 26px rgba(124,58,237,.42)}}
+/* Congratulations hero — dark violet panel, gold medal medallion,
+   one big real headline value, one action. */
+.dash-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;overflow:hidden;padding:28px;border:1px solid rgba(167,139,250,.24);border-radius:20px;background:linear-gradient(115deg,rgba(124,58,237,.38),rgba(20,24,54,.98) 58%,rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.36)}
+.dash-hero-copy{min-width:0}
+.dash-hero h2{margin:0;font-family:'DM Sans',sans-serif;font-size:clamp(22px,2.4vw,28px);letter-spacing:-.01em}
+.dash-hero-value{display:flex;align-items:baseline;gap:12px;margin:14px 0 6px}
+.dash-hero-value b{font-size:clamp(34px,3.4vw,44px);line-height:1;font-variant-numeric:tabular-nums;color:#f5c86b}
+.dash-hero-value span{color:#dbeafe;font-size:14px;font-weight:700}
+.dash-hero-note{margin:0 0 18px}
+.dash-hero-cta{white-space:nowrap}
+.dash-hero-medal{flex:0 0 auto;display:grid;place-items:center;width:96px;height:96px;border-radius:50%;color:#451a03;background:radial-gradient(circle at 35% 30%,#fde68a,#f5c86b 55%,#d97706);box-shadow:0 14px 30px rgba(245,200,107,.35),inset 0 0 0 5px rgba(255,255,255,.35)}
+/* Stat-tile spark bars — tiny real-data bars under a KPI value. */
+.portal-kpi-spark{display:flex;align-items:flex-end;gap:4px;height:28px;margin-top:12px}
+.portal-kpi-spark i{flex:0 0 8px;height:50%;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.35))}
+/* Vertical bar report — the Revenue Report panel, one bar per value. */
+.report-bars-panel{min-width:0}
+.report-bars-total{text-align:right}
+.report-bars-total b{display:block;font-size:clamp(24px,2.2vw,30px);line-height:1;font-variant-numeric:tabular-nums}
+.report-bars-total small{color:var(--muted);font-size:12px;font-weight:700}
+.report-bars{display:flex;align-items:flex-end;gap:10px;min-height:190px;padding:18px 4px 0}
+.report-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.report-bar>b{font-size:13px;font-variant-numeric:tabular-nums}
+.report-bar-track{flex:1;display:flex;align-items:flex-end;width:100%;max-width:34px;height:130px}
+.report-bar-track i{display:block;width:100%;border-radius:6px 6px 3px 3px;transition:height .3s ease}
+.report-bar-track i.is-violet{background:linear-gradient(180deg,#a78bfa,#7c3aed)}
+.report-bar-track i.is-emerald{background:linear-gradient(180deg,#34d399,#059669)}
+.report-bar-track i.is-amber{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
+.report-bar-track i.is-cyan{background:linear-gradient(180deg,#38bdf8,#0891b2)}
+.report-bar-track i.is-rose{background:linear-gradient(180deg,#fb7185,#e11d48)}
+.report-bar small{color:var(--muted);font-size:11px;font-weight:700;text-align:center;overflow-wrap:anywhere}
+.report-bars-legend{display:grid;gap:8px;margin:16px 0 0;padding:14px 0 0;border-top:1px solid rgba(255,255,255,.08);list-style:none}
+.report-bars-legend li{display:flex;align-items:baseline;gap:10px;font-size:13px}
+.report-bars-legend b{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent-hover);font-size:11px}
+.report-bars-legend span{min-width:0;overflow-wrap:anywhere}
+.report-bars-legend small{margin-left:auto;color:var(--muted);white-space:nowrap}
+.report-bars-footer{margin:14px 0 0}
+/* Course-status ring legend needs the violet dot the learner legend lacks. */
+.portal-legend .is-violet{background:#8b5cf6}
+/* Profile stat tiles — same stat-tile language as the dashboards. */
+.profile-stats .stat{position:relative;overflow:hidden;padding:22px;border:1px solid rgba(167,139,250,.28);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.36)}
+.profile-stats .stat-ic{display:grid;place-items:center;width:44px;height:44px;margin-bottom:12px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#d946ef);box-shadow:0 12px 28px rgba(0,0,0,.34)}
+.profile-stats .stat-ic.is-cyan{background:linear-gradient(135deg,#06b6d4,#38bdf8)}
+.profile-stats .stat-ic.is-emerald{background:linear-gradient(135deg,#10b981,#34d399)}
+.profile-stats .stat-ic.is-amber{background:linear-gradient(135deg,#f59e0b,#f97316)}
+.profile-stats .stat-ic.is-rose{background:linear-gradient(135deg,#f43f5e,#fb7185)}
+.profile-stats .stat span{display:block}
+.profile-stats .stat b{font-size:clamp(26px,2.4vw,34px)}
+/* Completed rows now show their course thumbnail, like the in-progress rows. */
+.completed-thumb{width:64px;height:64px;border-radius:12px;background-size:cover;background-position:center;flex:0 0 auto}
+.completed-row{display:flex;align-items:center;gap:16px}
+@media(max-width:680px){.dash-hero{flex-direction:column;align-items:flex-start}.dash-hero-medal{width:72px;height:72px}.report-bars{gap:6px}.report-bar-track{max-width:24px}.completed-row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.side a,.report-bar-track i{transition:none}}

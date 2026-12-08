@@ -3,6 +3,8 @@ import {FormEvent, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
+import DashboardHero from '../../components/DashboardHero';
+import {Award, BookCheck, BookOpen, ClipboardList, Clock3, Flame, LifeBuoy, Send, Star, Trophy, Users} from 'lucide-react';
 import SuccessMessage from '../../components/SuccessMessage';
 import FocusBadge from '../../components/FocusBadge';
 import AssetUpload from '../../components/AssetUpload';
@@ -65,8 +67,13 @@ export default function Profile() {
   const courses = summary?.courses || [];
   const upcoming = summary?.upcoming_sessions || [];
 
+  const heroValue = isLearner ? `${certificates.length}` : isInstructor ? `${summary?.students ?? 0}` : isJudge ? `${summary?.pending_courses ?? 0}` : `${summary?.users ?? 0}`;
+  const heroLabel = isLearner ? 'certificates issued' : isInstructor ? 'students across your courses' : isJudge ? 'courses awaiting your decision' : 'registered users';
+  const heroNote = isLearner ? `${enrollments.length} enrolled course${enrollments.length === 1 ? '' : 's'} · ${user?.points ?? 0} points · ${user?.current_streak ?? 0}-day streak.` : isInstructor ? `${courses.length} course${courses.length === 1 ? '' : 's'} taught · ${summary?.average_rating ? `${Number(summary.average_rating).toFixed(1)} / 5 average rating` : 'no ratings yet'} · ${summary?.sessions_completed ?? 0} mentor sessions done.` : isJudge ? `${summary?.courses_reviewed ?? 0} courses reviewed · ${summary?.hackathons_awaiting_judging ?? 0} hackathons to judge.` : `${summary?.pending_courses ?? 0} courses pending review · ${summary?.issues ?? 0} open issues.`;
+  const heroCta = isLearner ? {label: 'Continue learning', href: '/my-learning'} : isInstructor ? {label: 'Manage courses', href: '/instructor/courses'} : isJudge ? {label: 'Open queue', href: '/judge/courses'} : {label: 'Admin overview', href: '/admin'};
   return <PortalShell title="Your profile" eyebrow={user ? user.role : undefined}>
     {loading ? <LearnerLoading label="Loading your profile…" /> : error && !user ? <LearnerError message={error} retry={() => window.location.reload()} /> : user && <>
+      <DashboardHero title={`Congratulations, ${user.full_name.split(/\s+/)[0]}!`} value={heroValue} valueLabel={heroLabel} note={heroNote} ctaLabel={heroCta.label} ctaHref={heroCta.href} />
       <section className="panel form-panel">
         <div className="profile-head">
           <div className="avatar large">{user.profile_pic ? <img src={user.profile_pic} alt="Your profile" style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : form.full_name.slice(0, 2).toUpperCase()}</div>
@@ -82,30 +89,30 @@ export default function Profile() {
         <p className="muted">Upload a square photo. It is shown on your profile, your courses and, for instructors, your public instructor page.</p>
       </section>
 
-      <div className="statgrid">
+      <div className="statgrid profile-stats">
         {isLearner && <>
-          <div className="stat"><span>Enrolled courses</span><b>{enrollments.length}</b><small>Across your learning</small></div>
-          <div className="stat"><span>Certificates</span><b>{certificates.length}</b><small>Issued on completion</small></div>
-          <div className="stat"><span>Points</span><b>{user.points ?? 0}</b><small>From quizzes and contests</small></div>
-          <div className="stat"><span>Current streak</span><b>{user.current_streak} day{user.current_streak === 1 ? '' : 's'}</b><small>Keep learning to build it</small></div>
+          <div className="stat"><span className="stat-ic is-cyan" aria-hidden="true"><BookOpen size={20} /></span><span>Enrolled courses</span><b>{enrollments.length}</b><small>Across your learning</small></div>
+          <div className="stat"><span className="stat-ic is-emerald" aria-hidden="true"><Award size={20} /></span><span>Certificates</span><b>{certificates.length}</b><small>Issued on completion</small></div>
+          <div className="stat"><span className="stat-ic is-amber" aria-hidden="true"><Star size={20} /></span><span>Points</span><b>{user.points ?? 0}</b><small>From quizzes and contests</small></div>
+          <div className="stat"><span className="stat-ic is-rose" aria-hidden="true"><Flame size={20} /></span><span>Current streak</span><b>{user.current_streak} day{user.current_streak === 1 ? '' : 's'}</b><small>Keep learning to build it</small></div>
         </>}
         {isInstructor && <>
-          <div className="stat"><span>Courses taught</span><b>{courses.length}</b><small>All statuses</small></div>
-          <div className="stat"><span>Students</span><b>{summary?.students ?? 0}</b><small>Across your courses</small></div>
-          <div className="stat"><span>Average rating</span><b>{summary?.average_rating ? Number(summary.average_rating).toFixed(1) : '—'}</b><small>{summary?.reviews ?? 0} review{(summary?.reviews ?? 0) === 1 ? '' : 's'}</small></div>
-          <div className="stat"><span>Mentor sessions done</span><b>{summary?.sessions_completed ?? 0}</b><small>Completed sessions</small></div>
+          <div className="stat"><span className="stat-ic is-cyan" aria-hidden="true"><BookOpen size={20} /></span><span>Courses taught</span><b>{courses.length}</b><small>All statuses</small></div>
+          <div className="stat"><span className="stat-ic is-emerald" aria-hidden="true"><Users size={20} /></span><span>Students</span><b>{summary?.students ?? 0}</b><small>Across your courses</small></div>
+          <div className="stat"><span className="stat-ic is-amber" aria-hidden="true"><Star size={20} /></span><span>Average rating</span><b>{summary?.average_rating ? Number(summary.average_rating).toFixed(1) : '—'}</b><small>{summary?.reviews ?? 0} review{(summary?.reviews ?? 0) === 1 ? '' : 's'}</small></div>
+          <div className="stat"><span className="stat-ic is-rose" aria-hidden="true"><Users size={20} /></span><span>Mentor sessions done</span><b>{summary?.sessions_completed ?? 0}</b><small>Completed sessions</small></div>
         </>}
         {isJudge && <>
-          <div className="stat"><span>Pending courses</span><b>{summary?.pending_courses ?? 0}</b><small>Awaiting judge decision</small></div>
-          <div className="stat"><span>Courses reviewed</span><b>{summary?.courses_reviewed ?? 0}</b><small>Your decisions</small></div>
-          <div className="stat"><span>Hackathons to judge</span><b>{summary?.hackathons_awaiting_judging ?? 0}</b><small>Ended, result not sent</small></div>
-          <div className="stat"><span>Results sent to Admin</span><b>{summary?.hackathon_results_submitted ?? 0}</b><small>Admin publishes final results</small></div>
+          <div className="stat"><span className="stat-ic is-cyan" aria-hidden="true"><ClipboardList size={20} /></span><span>Pending courses</span><b>{summary?.pending_courses ?? 0}</b><small>Awaiting judge decision</small></div>
+          <div className="stat"><span className="stat-ic is-emerald" aria-hidden="true"><BookCheck size={20} /></span><span>Courses reviewed</span><b>{summary?.courses_reviewed ?? 0}</b><small>Your decisions</small></div>
+          <div className="stat"><span className="stat-ic is-amber" aria-hidden="true"><Trophy size={20} /></span><span>Hackathons to judge</span><b>{summary?.hackathons_awaiting_judging ?? 0}</b><small>Ended, result not sent</small></div>
+          <div className="stat"><span className="stat-ic is-rose" aria-hidden="true"><Send size={20} /></span><span>Results sent to Admin</span><b>{summary?.hackathon_results_submitted ?? 0}</b><small>Admin publishes final results</small></div>
         </>}
         {isAdmin && <>
-          <div className="stat"><span>Users</span><b>{summary?.users ?? 0}</b><small>Registered accounts</small></div>
-          <div className="stat"><span>Courses</span><b>{summary?.courses?.length ?? 0}</b><small>All statuses</small></div>
-          <div className="stat"><span>Pending review</span><b>{summary?.pending_courses ?? 0}</b><small>Courses awaiting judge approval</small></div>
-          <div className="stat"><span>Open issues</span><b>{summary?.issues ?? 0}</b><small>Support tickets</small></div>
+          <div className="stat"><span className="stat-ic is-cyan" aria-hidden="true"><Users size={20} /></span><span>Users</span><b>{summary?.users ?? 0}</b><small>Registered accounts</small></div>
+          <div className="stat"><span className="stat-ic is-emerald" aria-hidden="true"><BookOpen size={20} /></span><span>Courses</span><b>{summary?.courses?.length ?? 0}</b><small>All statuses</small></div>
+          <div className="stat"><span className="stat-ic is-amber" aria-hidden="true"><Clock3 size={20} /></span><span>Pending review</span><b>{summary?.pending_courses ?? 0}</b><small>Courses awaiting judge approval</small></div>
+          <div className="stat"><span className="stat-ic is-rose" aria-hidden="true"><LifeBuoy size={20} /></span><span>Open issues</span><b>{summary?.issues ?? 0}</b><small>Support tickets</small></div>
         </>}
       </div>
 
