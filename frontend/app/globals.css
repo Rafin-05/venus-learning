@@ -924,6 +924,166 @@ body::after{opacity:.32}
 @media(max-width:680px){.dash-hero{flex-direction:column;align-items:flex-start}.dash-hero-medal{width:72px;height:72px}.report-bars{gap:6px}.report-bar-track{max-width:24px}.completed-row{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.side a,.report-bar-track i{transition:none}}
 
+/* ============================================================
+   Light theme — an ADDITIONAL theme, not a replacement (2026-12-08,
+   approved from mockups first). Dark Starfield stays the default;
+   `html[data-theme="light"]` is set by the boot script in layout.tsx
+   and flipped by the sun/moon symbol in the nav (ThemeToggle).
+   Same layout, same violet accent — deepened to #7c3aed so it still
+   reads at 5.7:1 on white — white ground, dark violet-ink text
+   (#221a35, ~13:1), soft offset shadows instead of dark glows.
+   This block sits last in the file on purpose: the dark "Option M"
+   overrides above it use plain class selectors, so the attribute
+   selector here outranks them everywhere. The certificate keeps its
+   own light paper design in both themes (re-asserted below).
+   ============================================================ */
+html[data-theme="light"]{
+  --bg:#f8f7fc;
+  --glass:rgba(255,255,255,.82);
+  --glass-line:rgba(124,58,237,.16);
+  --surface:#ffffff;
+  --surface-2:#f1edf9;
+  --inset:#ffffff;
+  --line:#e4ddf1;
+  --line-strong:#cfc3e6;
+  --text:#221a35;
+  --muted:#5b5470;
+  --faint:#6f6884;
+  --accent:#7c3aed;
+  --accent-hover:#6d28d9;
+  --accent-ink:#ffffff;
+  --accent-soft:rgba(124,58,237,.10);
+  --danger-bg:#fdecec;
+  --danger:#b42318;
+  --danger-line:#f3c2c0;
+  --ok:#15803d;
+  --ok-bg:#e7f6ec;
+  --ok-line:#bfe6cd;
+  --warn-bg:#fdf3d7;
+  --warn:#92400e;
+  --space-orange:#ea580c;
+  --space-mint:#059669;
+  --space-gold:#b45309;
+  --space-violet:#7c3aed;
+  background:#f8f7fc;
+  scrollbar-color:#cfc3e6 #f8f7fc;
+}
+html[data-theme="light"] body{background:#f8f7fc}
+/* The starfield sky is a dark-theme effect: off in light mode, so the
+   ground is clean white instead of a dimmed navy. */
+html[data-theme="light"] body::before,html[data-theme="light"] body::after{display:none}
+
+/* Theme toggle symbol (sun / moon) in the floating pill nav. */
+.theme-toggle{flex:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--glass-line);border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+.theme-toggle:hover{color:var(--text);background:rgba(255,255,255,.12);border-color:var(--accent)}
+.theme-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html[data-theme="light"] .theme-toggle{background:rgba(124,58,237,.07)}
+html[data-theme="light"] .theme-toggle:hover{background:rgba(124,58,237,.13)}
+
+/* Navigation — white glass pill, same shape and violet active pill. */
+html[data-theme="light"] .nav{background:rgba(255,255,255,.88);border-color:var(--glass-line);box-shadow:0 10px 28px rgba(34,26,53,.10)}
+html[data-theme="light"] .navlinks>a{color:var(--muted)}
+html[data-theme="light"] .navlinks>a:hover{color:var(--text);background:rgba(124,58,237,.08)}
+html[data-theme="light"] .navlinks>a[aria-current="page"]{color:#fff}
+
+/* Panels and cards — white, one soft offset shadow, violet-tinted edge. */
+html[data-theme="light"] .course-card,html[data-theme="light"] .panel,html[data-theme="light"] .learning-card,html[data-theme="light"] .contest-card,html[data-theme="light"] .contest-hero,html[data-theme="light"] .welcome-strip,html[data-theme="light"] .finance-band,html[data-theme="light"] .stat,html[data-theme="light"] .auth,html[data-theme="light"] .video-progress,html[data-theme="light"] .video-placeholder,html[data-theme="light"] .table{background:#ffffff;border-color:var(--line);box-shadow:0 12px 30px rgba(34,26,53,.08)}
+html[data-theme="light"] .course-card:hover{border-color:rgba(124,58,237,.45);box-shadow:0 18px 36px rgba(34,26,53,.13),0 0 0 1px rgba(124,58,237,.14)}
+html[data-theme="light"] .learning-card:hover{border-color:rgba(124,58,237,.4);box-shadow:0 16px 34px rgba(34,26,53,.12)}
+html[data-theme="light"] .stat:hover{border-color:var(--line-strong);box-shadow:0 14px 30px rgba(34,26,53,.12)}
+html[data-theme="light"] .portal .progress-course:hover{box-shadow:0 16px 34px rgba(34,26,53,.12),0 0 0 1px rgba(124,58,237,.14)}
+/* The certificate is a paper document: it keeps its light-purple paper
+   in both themes, so the white-panel rule above must not flatten it. */
+html[data-theme="light"] .panel.certificate{color:#1a2b3c;background-color:#f4efff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;box-shadow:none;backdrop-filter:none}
+
+/* Sidebar — white glass, violet-soft hover, filled violet active pill. */
+html[data-theme="light"] .side{background:rgba(255,255,255,.92);border-color:var(--line);box-shadow:0 14px 32px rgba(34,26,53,.08)}
+html[data-theme="light"] .side a{color:var(--muted)}
+html[data-theme="light"] .side a:hover,html[data-theme="light"] .side a:focus-visible{background:rgba(124,58,237,.08);color:var(--text)}
+html[data-theme="light"] .side-ic{background:#f1edf9;color:#5b5470}
+html[data-theme="light"] .side a:hover .side-ic,html[data-theme="light"] .side a:focus-visible .side-ic{background:rgba(124,58,237,.18);color:#4c1d95}
+html[data-theme="light"] .side a.active,html[data-theme="light"] .portal .side a.active{color:#fff}
+
+/* Hero — the dark Milky Way photo is replaced by the bright generated
+   students photo (public/venus-light-hero.webp), with a light wash so
+   the dark-violet headline and muted copy stay readable. The animated
+   phrases switch from white to deep violet. */
+html[data-theme="light"] .hero-shell{background-color:#f8f7fc;background-image:linear-gradient(90deg,rgba(248,247,252,.96),rgba(248,247,252,.80) 46%,rgba(248,247,252,.28) 72%),url('/venus-light-hero.webp');border-bottom-color:var(--line)}
+html[data-theme="light"] .hero-shell::after{background:linear-gradient(90deg,rgba(248,247,252,.55),rgba(248,247,252,.18) 46%,rgba(248,247,252,0) 72%),linear-gradient(180deg,rgba(248,247,252,0),transparent 42%,rgba(248,247,252,.28))}
+html[data-theme="light"] .hero-copy{text-shadow:none}
+html[data-theme="light"] .hero p{color:var(--muted)}
+html[data-theme="light"] .hero-meta{color:var(--muted)}
+html[data-theme="light"] .hero .btn-ghost{background:rgba(255,255,255,.82)}
+html[data-theme="light"] .hero-motion-label{color:#857e96}
+html[data-theme="light"] .hero-motion-phrase{color:#4c1d95;text-shadow:0 0 18px rgba(124,58,237,.18)}
+html[data-theme="light"] .hero-motion-phrase em{color:var(--accent)}
+html[data-theme="light"] .hero-motion-cursor{background:#7c3aed;box-shadow:0 0 16px rgba(124,58,237,.4)}
+html[data-theme="light"] .detail-hero-media img{box-shadow:0 24px 60px rgba(34,26,53,.16),0 0 0 6px rgba(124,58,237,.08)}
+
+/* Buttons, chips, tabs — the deepened violet keeps every label ≥4.5:1. */
+html[data-theme="light"] .btn-danger:hover{background:#fdecec;border-color:#e57373;color:#b42318}
+html[data-theme="light"] .tag{color:#5b21b6;background:#ede9fe}
+html[data-theme="light"] .difficulty{background:#dcfce7;color:#15803d}
+html[data-theme="light"] .d2{background:#fdecec;color:#b42318}
+html[data-theme="light"] .event-type-contest{color:#155e75;background:rgba(8,145,178,.12);border-color:rgba(103,232,249,.45)}
+html[data-theme="light"] .event-type-hackathon{color:#9a3412;background:rgba(234,88,12,.12);border-color:rgba(251,146,60,.55)}
+html[data-theme="light"] .field input[type=date],html[data-theme="light"] .field input[type=time]{color-scheme:light}
+
+/* Dashboard heroes and KPI cards — white cards, dark slate captions,
+   the gold hero value deepened so it reads on white. Spark bars switch
+   from white (invisible on white) to violet. */
+html[data-theme="light"] .dash-hero{background:linear-gradient(115deg,rgba(124,58,237,.13),#ffffff 58%,#f6f2fd);border-color:rgba(124,58,237,.24);box-shadow:0 18px 44px rgba(34,26,53,.10)}
+html[data-theme="light"] .dash-hero-value b{color:#92400e}
+html[data-theme="light"] .dash-hero-value span{color:#475569}
+html[data-theme="light"] .instructor-kpi,html[data-theme="light"] .portal-kpi{background:linear-gradient(145deg,#ffffff,#f6f2fd);border-color:var(--line);box-shadow:0 18px 44px rgba(34,26,53,.10)}
+html[data-theme="light"] .instructor-kpi>small,html[data-theme="light"] .portal-kpi>small{color:#334155}
+html[data-theme="light"] .instructor-kpi p,html[data-theme="light"] .portal-kpi p{color:#475569}
+html[data-theme="light"] .instructor-kpi p a,html[data-theme="light"] .portal-kpi p a{color:#b45309}
+html[data-theme="light"] .portal-kpi-spark i{background:linear-gradient(180deg,rgba(124,58,237,.55),rgba(124,58,237,.25))}
+html[data-theme="light"] .portal-kpi-info,html[data-theme="light"] .instructor-kpi-info,html[data-theme="light"] .kpi-info-close{border-color:var(--line-strong);background:#ffffff;color:#475569}
+html[data-theme="light"] .portal-kpi-info:hover,html[data-theme="light"] .portal-kpi-info:focus-visible,html[data-theme="light"] .instructor-kpi-info:hover,html[data-theme="light"] .instructor-kpi-info:focus-visible,html[data-theme="light"] .kpi-info-close:hover,html[data-theme="light"] .kpi-info-close:focus-visible{background:rgba(124,58,237,.14);color:#4c1d95}
+html[data-theme="light"] .kpi-info-backdrop{background:rgba(34,26,53,.45)}
+html[data-theme="light"] .kpi-info-modal{background:#ffffff;border-color:var(--line);box-shadow:0 18px 44px rgba(34,26,53,.22)}
+html[data-theme="light"] .kpi-info-modal p{color:var(--muted)}
+html[data-theme="light"] .profile-stats .stat{background:linear-gradient(145deg,#ffffff,#f6f2fd);border-color:rgba(124,58,237,.28);box-shadow:0 18px 44px rgba(34,26,53,.10)}
+
+/* Progress donuts, legends, charts — donut centres go pale violet,
+   legend rows hover violet-soft, chart labels go slate. */
+html[data-theme="light"] .instructor-donut>div,html[data-theme="light"] .portal-donut>div{background:#f1edf9}
+html[data-theme="light"] .instructor-progress-row:hover,html[data-theme="light"] .portal-legend-row:hover{background:rgba(124,58,237,.06)}
+html[data-theme="light"] .instructor-progress-row.is-selected,html[data-theme="light"] .portal-legend-row.is-selected{background:rgba(124,58,237,.10)}
+html[data-theme="light"] .instructor-chart-label{fill:#64748b}
+html[data-theme="light"] .instructor-chart-grid{stroke:rgba(34,26,53,.10)}
+html[data-theme="light"] .instructor-chart-area{fill:rgba(124,58,237,.12)}
+html[data-theme="light"] .instructor-chart-point{fill:#ffffff;stroke:#7c3aed}
+html[data-theme="light"] .progress{background:rgba(34,26,53,.12)}
+html[data-theme="light"] .portal .activity-row{border-top-color:var(--line)}
+html[data-theme="light"] .portal .activity-row i{color:#059669}
+html[data-theme="light"] .portal-queue-note{background:#f9f7fd;border-color:var(--line)}
+html[data-theme="light"] .instructor-activity li{border-top-color:var(--line)}
+html[data-theme="light"] .instructor-panel-badge{color:#075985;background:rgba(14,165,233,.12)}
+html[data-theme="light"] .instructor-course-copy small{color:#0369a1}
+html[data-theme="light"] .instructor-course-row{background:#ffffff;border-color:var(--line)}
+html[data-theme="light"] .instructor-course-thumb{background:#ede9fe}
+html[data-theme="light"] .review-card{background:#f9f7fd;border-color:var(--line)}
+
+/* Finance — the balance band keeps its violet tint on white. */
+html[data-theme="light"] .finance-band{background:linear-gradient(135deg,rgba(124,58,237,.12),#ffffff 55%);box-shadow:0 18px 40px rgba(34,26,53,.10),0 0 44px rgba(124,58,237,.10)}
+html[data-theme="light"] .finance-facts div{background:#f8f7fc;border-color:var(--line)}
+html[data-theme="light"] .method-chip{background:#ffffff}
+html[data-theme="light"] .learn-top{background:rgba(255,255,255,.92);border-bottom-color:var(--line)}
+
+/* Sign-in — white glass card, pale violet tab bar, white fields. */
+html[data-theme="light"] .sign-in-card{background:linear-gradient(160deg,#ffffff,#f6f2fd);box-shadow:0 30px 80px rgba(34,26,53,.14),0 0 70px rgba(124,58,237,.10),inset 0 1px 0 rgba(255,255,255,.9)}
+html[data-theme="light"] .sign-in-tabs{background:#f1edf9;border-color:var(--line)}
+html[data-theme="light"] .sign-in-input{background:#ffffff}
+html[data-theme="light"] .sign-in-input input{color:var(--text)}
+
+/* Loading overlay — light scrim instead of the dark one. */
+html[data-theme="light"] .venus-loading{background:rgba(248,247,252,.88)}
+html[data-theme="light"] .venus-loading-card{color:#221a35}
+html[data-theme="light"] .venus-loading-card p{color:rgba(34,26,53,.85)}
+
 /* Course builder — Option Y vertical learning path, adapted logically:
    Course -> Units -> Lessons/Quizzes, plus one course-level final exam. */
 .course-builder{display:grid;gap:18px}
