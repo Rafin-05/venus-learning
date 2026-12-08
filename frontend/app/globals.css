@@ -581,3 +581,40 @@ body::after{opacity:.32}
 .sign-in-card{background:linear-gradient(160deg,rgba(24,20,54,.98),rgba(13,16,38,.98))}
 @media(max-width:850px){.side a.active,.portal .side a.active{box-shadow:inset 0 -4px 0 #ede9fe,0 10px 26px rgba(124,58,237,.42)}}
 @media print{body::before,body::after{display:none!important}}
+
+/* Option Q — Multicolour accents with purple hover (approved 2026-12-08).
+   Deep navy stays calm behind text; teal, sky, amber and coral live at
+   the edges and on feature borders. Purple returns only for hover. */
+body::before{background-color:#050b24;background-image:radial-gradient(ellipse 74% 64% at 50% 46%,rgba(5,11,36,.98) 0%,rgba(5,11,36,.94) 54%,rgba(5,11,36,.62) 78%,rgba(5,11,36,0) 100%),radial-gradient(640px 470px at -8% -12%,rgba(20,184,166,.58),rgba(13,148,136,.24) 48%,transparent 72%),radial-gradient(660px 490px at 108% -10%,rgba(56,189,248,.52),rgba(37,99,235,.22) 48%,transparent 72%),radial-gradient(640px 490px at -10% 112%,rgba(245,158,11,.46),rgba(217,119,6,.20) 48%,transparent 72%),radial-gradient(700px 530px at 110% 112%,rgba(251,113,133,.50),rgba(225,29,72,.20) 48%,transparent 72%),radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.72),transparent 1.5px),radial-gradient(1px 1px at 86% 18%,rgba(255,255,255,.62),transparent 1.5px),radial-gradient(1.5px 1.5px at 92% 78%,rgba(255,255,255,.58),transparent 2px),radial-gradient(1px 1px at 8% 82%,rgba(255,255,255,.52),transparent 1.5px)}
+body::after{opacity:.26}
+.nav{background:rgba(6,13,38,.97);border:1px solid rgba(45,212,191,.42);box-shadow:0 12px 36px rgba(0,0,0,.44),0 0 24px rgba(20,184,166,.14),inset 0 -1px 0 rgba(251,113,133,.36)}
+.navlinks{gap:7px}
+.navlinks>a{padding:9px 15px;border:1px solid rgba(125,211,252,.28);border-radius:999px;color:#dbeafe;background:rgba(8,20,52,.72);transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.navlinks>a:nth-of-type(4n+1){border-color:rgba(45,212,191,.55)}
+.navlinks>a:nth-of-type(4n+2){border-color:rgba(251,191,36,.55)}
+.navlinks>a:nth-of-type(4n+3){border-color:rgba(56,189,248,.55)}
+.navlinks>a:nth-of-type(4n){border-color:rgba(251,113,133,.55)}
+.navlinks>a:hover,.navlinks>a:focus-visible{color:#fff;background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#c084fc;box-shadow:0 8px 24px rgba(124,58,237,.48)}
+.navlinks>a[aria-current="page"]{color:#fff;font-weight:800;background:linear-gradient(135deg,#fb7185,#f97316);border-color:#fda4af;box-shadow:0 8px 24px rgba(249,115,22,.42),inset 0 -3px 0 rgba(255,255,255,.55)}
+.side{background:rgba(6,13,38,.97);border:1px solid rgba(45,212,191,.34);box-shadow:0 18px 44px rgba(0,0,0,.44),0 0 24px rgba(20,184,166,.10)}
+.side a{display:block;margin:7px 0;padding:12px 14px;border:1px solid rgba(125,211,252,.38);border-radius:12px;color:#e0f2fe;background:rgba(8,20,52,.78);box-shadow:inset 3px 0 0 rgba(56,189,248,.75);transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.side a:nth-of-type(4n+1){border-color:rgba(45,212,191,.62);box-shadow:inset 3px 0 0 #2dd4bf}
+.side a:nth-of-type(4n+2){border-color:rgba(251,191,36,.62);box-shadow:inset 3px 0 0 #fbbf24}
+.side a:nth-of-type(4n+3){border-color:rgba(56,189,248,.62);box-shadow:inset 3px 0 0 #38bdf8}
+.side a:nth-of-type(4n){border-color:rgba(251,113,133,.62);box-shadow:inset 3px 0 0 #fb7185}
+.side a:hover,.side a:focus-visible{color:#fff;background:linear-gradient(90deg,#6d28d9,#9333ea);border-color:#c084fc;box-shadow:inset 4px 0 0 #ede9fe,0 10px 26px rgba(124,58,237,.46);transform:translateX(2px)}
+.side a.active,.portal .side a.active{color:#fff;font-weight:800;background:linear-gradient(90deg,#fb7185,#f97316);border-color:#fda4af;box-shadow:inset 4px 0 0 #fff7ed,0 10px 26px rgba(249,115,22,.42)}
+.side .btn-soft.side-exit{margin-top:14px;border:1px solid rgba(251,191,36,.55);border-radius:12px;background:rgba(8,20,52,.78);color:#fff!important}
+.side .btn-soft.side-exit:hover,.side .btn-soft.side-exit:focus-visible{background:linear-gradient(90deg,#6d28d9,#9333ea);border-color:#c084fc;box-shadow:0 10px 26px rgba(124,58,237,.46)}
+.course-card,.panel,.learning-card,.contest-card,.contest-hero,.welcome-strip,.finance-band,.stat,.auth,.video-progress,.video-placeholder{background:rgba(7,16,43,.97);border-color:rgba(56,189,248,.28);box-shadow:0 16px 40px rgba(0,0,0,.36)}
+.course-card:nth-of-type(4n+1),.panel:nth-of-type(4n+1),.stat:nth-of-type(4n+1){border-top:2px solid rgba(45,212,191,.78)}
+.course-card:nth-of-type(4n+2),.panel:nth-of-type(4n+2),.stat:nth-of-type(4n+2){border-top:2px solid rgba(251,191,36,.78)}
+.course-card:nth-of-type(4n+3),.panel:nth-of-type(4n+3),.stat:nth-of-type(4n+3){border-top:2px solid rgba(56,189,248,.78)}
+.course-card:nth-of-type(4n),.panel:nth-of-type(4n),.stat:nth-of-type(4n){border-top:2px solid rgba(251,113,133,.78)}
+.btn-primary{background:linear-gradient(135deg,#fb7185,#f59e0b);color:#fff}
+.btn-primary:hover{background:linear-gradient(135deg,#9333ea,#7c3aed);box-shadow:0 8px 22px rgba(124,58,237,.42)}
+a.btn-primary,a.btn-primary:hover,a.btn-primary:focus-visible{color:#fff}
+.sign-in-card{background:linear-gradient(160deg,rgba(8,24,54,.98),rgba(6,13,38,.98));border-color:rgba(45,212,191,.34)}
+@media(max-width:850px){.side a{margin:0 4px}.side a:hover,.side a:focus-visible{transform:none}.side a.active,.portal .side a.active{box-shadow:inset 0 -4px 0 #fff7ed,0 10px 26px rgba(249,115,22,.42)}}
+@media(prefers-reduced-motion:reduce){.navlinks>a,.side a{transition:none}}
+@media print{body::before,body::after{display:none!important}}
