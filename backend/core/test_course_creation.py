@@ -59,6 +59,17 @@ class CourseWizardTests(AcceptanceBase):
         r = self.post('/api/lessons/', {'unit': self.unit.id, 'title': 'Bad', 'lesson_type': 'video', 'video_url': 'https://www.youtube.com/watch?v=short'}, user=self.instructor)
         self.assertEqual(r.status_code, 400)
 
+    def test_document_lesson_accepts_uploaded_file_url(self):
+        # AssetUpload returns a same-origin relative URL
+        # (/api/uploads/<id>/content/); a document lesson created from an
+        # uploaded PDF must save, with no URL field shown to the user.
+        upload_url = '/api/uploads/12345678-1234-5678-1234-567812345678/content/'
+        r = self.post('/api/lessons/', {'unit': self.unit.id, 'title': 'Read', 'lesson_type': 'document', 'document_url': upload_url, 'content': 'Read this.'}, user=self.instructor)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['document_url'], upload_url)
+        r = self.post('/api/lessons/', {'unit': self.unit.id, 'title': 'Bad', 'lesson_type': 'document', 'document_url': 'not-a-url'}, user=self.instructor)
+        self.assertEqual(r.status_code, 400)
+
     def test_submit_review_requires_curriculum_and_records_audit(self):
         empty = self.course_for(self.instructor, 'Empty', 'pending')
         r = self.post(f'/api/courses/{empty.id}/submit-review/', {}, user=self.instructor)

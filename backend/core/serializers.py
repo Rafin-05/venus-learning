@@ -239,6 +239,14 @@ class LessonSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
     watch_percentage = serializers.SerializerMethodField()
     resume_position_seconds = serializers.SerializerMethodField()
+    # Declared as a plain CharField, not the URLField the model field
+    # would imply: document lessons are created from uploaded PDFs, and
+    # AssetUpload returns a same-origin relative URL
+    # (/api/uploads/<id>/content/). DRF's URLField rejects that with
+    # "Enter a valid URL.", so every uploaded document lesson failed
+    # with 400. The validator below still only allows an absolute
+    # HTTP(S) URL or that exact upload path.
+    document_url = serializers.CharField(required=False, allow_blank=True, default='')
 
     class Meta:
         model = Lesson
@@ -277,7 +285,7 @@ class LessonSerializer(serializers.ModelSerializer):
         return safe_url(value)
 
     def validate_document_url(self, value):
-        return safe_url(value)
+        return safe_url_or_upload_path(value)
 
     def validate_lesson_type(self, value):
         if value not in ('video', 'document', 'coding'):
