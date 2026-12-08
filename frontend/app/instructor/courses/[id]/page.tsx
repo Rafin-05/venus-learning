@@ -7,6 +7,7 @@ import SuccessMessage from '../../../../components/SuccessMessage';
 import { api, list, patch, post } from '../../../../lib/api';
 import AssetUpload from '../../../../components/AssetUpload';
 import CourseExamPanel, { type ExamQuizItem } from '../../../../components/CourseExamPanel';
+import VenusModal from '../../../../components/VenusModal';
 
 type Lesson = { id: number; title: string; description?: string; lesson_type: string; content: string; video_url: string; provider?: string; provider_video_id?: string; document_url: string; coding_language: string; coding_boilerplate: string; coding_expected_output: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; unit: number };
 type Unit = { id: number; title: string; position: number; lessons: Lesson[] };
@@ -70,8 +71,8 @@ export default function CourseEditor() {
   const [selected, setSelected] = useState<number | null>(null);
   const [editLesson, setEditLesson] = useState<number | null>(null);
   const [editUnit, setEditUnit] = useState<number | null>(null);
-  // Which unit the lesson form is open under (null = closed). The form
-  // lives inside that unit, so the unit is already set — no dropdown
+  // Which unit the lesson form is open for (null = closed). The form
+  // opens in a centred popup, so the unit is already set — no dropdown
   // to re-pick, no scrolling down to a separate panel.
   const [lessonFormUnit, setLessonFormUnit] = useState<number | null>(null);
   const [lessonNotice, setLessonNotice] = useState('');
@@ -239,7 +240,8 @@ export default function CourseEditor() {
     ytProbeVideoRef.current = '';
     setL(lesson ? { ...blankLesson(), ...lesson, duration_seconds: lesson.duration_seconds ?? '' } : blankLesson());
     setError('');
-    setTimeout(() => { document.getElementById(`lesson-form-${unit.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
+    // No scrolling: the form opens in a centred popup in the middle
+    // of the screen, so it is already in view.
   }
 
   function closeLessonForm() {
@@ -281,7 +283,8 @@ export default function CourseEditor() {
         setNotice('Lesson saved.');
       } else {
         // Stay in the same unit, ready for the next lesson — same type,
-        // blank fields, no scrolling or re-picking the unit.
+        // blank fields, no scrolling or re-picking the unit. The popup
+        // stays open with the saved notice and a Done button to close.
         const nextType = l.lesson_type;
         setL({ ...blankLesson(), lesson_type: nextType });
         setDurationStatus('');
@@ -324,12 +327,12 @@ export default function CourseEditor() {
     } catch (e) { fail(e, 'Unable to grade submission.'); } finally { setBusy(false); }
   }
 
-  // The lesson form, rendered inside one unit — the unit is already
-  // set, so there is no unit dropdown to re-pick. Only the fields
-  // for the chosen lesson type are shown.
+  // The lesson form, shown inside the centred popup — the unit is
+  // already set, so there is no unit dropdown to re-pick. Only the
+  // fields for the chosen lesson type are shown.
   const renderLessonForm = (unit: Unit) => (
-    <div id={`lesson-form-${unit.id}`} className="panel" style={{ marginTop: 12 }}>
-      <h3>{editLesson ? 'Edit lesson' : 'New lesson'} — {unit.title}</h3>
+    <div id={`lesson-form-${unit.id}`}>
+      <h3 style={{ paddingRight: 40 }}>{editLesson ? 'Edit lesson' : 'New lesson'} — {unit.title}</h3>
       {error && <div className="form-error" role="alert">{error}</div>}
       {lessonNotice && <SuccessMessage>{lessonNotice}</SuccessMessage>}
       <form onSubmit={saveLesson}>
@@ -373,6 +376,8 @@ export default function CourseEditor() {
   const unitQuizzes = (unitId: number) => quizzes.filter(q => !q.is_final && q.unit === unitId);
   const unassignedQuizzes = quizzes.filter(q => !q.is_final && !q.unit);
   const quizCount = quizzes.filter(q => !q.is_final).length;
+  // The unit the lesson popup is open for, if any.
+  const lessonFormUnitData = lessonFormUnit === null ? null : c?.units.find(u => u.id === lessonFormUnit) ?? null;
   const builderChecks = [Boolean(c?.units.length), allLessons.length > 0, quizCount > 0, Boolean(existingFinal)];
   const builderProgress = Math.round((builderChecks.filter(Boolean).length / builderChecks.length) * 100);
   const nextStep = !c?.units.length
@@ -440,7 +445,6 @@ export default function CourseEditor() {
                 <button type="button" className="course-builder-action is-lesson" onClick={() => openLessonForm(u)}><span><b>+ Add Lesson</b><small>Inside Unit {unitIndex + 1}</small></span></button>
                 <button type="button" className="course-builder-action is-quiz" onClick={() => setExamOpenRequest({ kind: 'quiz', seq: Date.now(), unitId: u.id })}><span><b>+ Add Quiz</b><small>Checks Unit {unitIndex + 1}</small></span></button>
               </div>
-              {lessonFormUnit === u.id && renderLessonForm(u)}
             </section>;
           })}
           <section className="course-builder-final">
@@ -469,6 +473,14 @@ export default function CourseEditor() {
         </aside>
       </div>
     </div>
+
+    {/* Add / edit lesson opens in a centred popup in the middle of the
+        screen, not inline inside the unit. */}
+    {lessonFormUnitData && (
+      <VenusModal open title={`${editLesson ? 'Edit lesson' : 'New lesson'} — ${lessonFormUnitData.title}`} onClose={closeLessonForm}>
+        {renderLessonForm(lessonFormUnitData)}
+      </VenusModal>
+    )}
 
     <CourseExamPanel
       courseId={courseId}

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, post } from '../lib/api';
+import VenusModal from './VenusModal';
 
 export type ExamQuestion = {
   id?: number;
@@ -340,6 +341,19 @@ export default function CourseExamPanel({
 
   const finalExam = quizzes.find(q => q.is_final);
   const conflictFinal = quizzes.find(q => q.is_final && q.id !== editingId);
+  // Title of the quiz / final exam form, shown in the popup heading.
+  const formTitle = mode === 'edit'
+    ? form.is_final
+      ? 'Edit final exam & monitoring'
+      : 'Edit quiz'
+    : form.is_final
+      ? 'Create final exam with exam monitoring'
+      : 'Create unit quiz';
+
+  function closeForm() {
+    setMode('closed');
+    setEditingId(null);
+  }
 
   function openCreate(isFinal: boolean, unitId?: number) {
     setError('');
@@ -395,9 +409,8 @@ export default function CourseExamPanel({
     const requestedQuiz = openRequest.quizId ? quizzes.find(q => q.id === openRequest.quizId) : undefined;
     if (requestedQuiz) openEdit(requestedQuiz);
     else openCreate(openRequest.kind === 'final', openRequest.unitId);
-    setTimeout(() => {
-      document.getElementById('course-final-exam-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 40);
+    // No scrolling: the form opens in a centred popup in the middle
+    // of the screen, so it is already in view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openRequest?.seq]);
 
@@ -566,134 +579,123 @@ export default function CourseExamPanel({
         );
       })}
 
+      {/* Add / edit quiz and final exam open in a centred popup in the
+          middle of the screen, not inline inside this panel. */}
       {mode !== 'closed' && (
-        <form onSubmit={save} className="panel" style={{ marginTop: 16 }}>
-          <h3>
-            {mode === 'edit'
-              ? form.is_final
-                ? 'Edit final exam & monitoring'
-                : 'Edit quiz'
-              : form.is_final
-                ? 'Create final exam with exam monitoring'
-                : 'Create unit quiz'}
-          </h3>
+        <VenusModal open title={formTitle} onClose={closeForm}>
+          <form onSubmit={save}>
+            <h3 style={{ paddingRight: 40 }}>{formTitle}</h3>
 
-          <div className="field">
-            <label htmlFor="course-exam-title">{form.is_final ? 'Final exam title *' : 'Quiz title *'}</label>
-            <input
-              id="course-exam-title"
-              required
-              value={form.title}
-              onChange={e => setForm({ ...form, title: e.target.value })}
-              placeholder={form.is_final ? 'e.g. Final Exam — Python Foundations' : 'e.g. Module 1 Quiz'}
+            <div className="field">
+              <label htmlFor="course-exam-title">{form.is_final ? 'Final exam title *' : 'Quiz title *'}</label>
+              <input
+                id="course-exam-title"
+                required
+                value={form.title}
+                onChange={e => setForm({ ...form, title: e.target.value })}
+                placeholder={form.is_final ? 'e.g. Final Exam — Python Foundations' : 'e.g. Module 1 Quiz'}
+              />
+            </div>
+
+            <ExamSettingsFields
+              form={form}
+              setForm={setForm}
+              existingFinal={conflictFinal}
+              lessons={lessons}
+              units={units}
+              idPrefix="course-exam"
             />
-          </div>
 
-          <ExamSettingsFields
-            form={form}
-            setForm={setForm}
-            existingFinal={conflictFinal}
-            lessons={lessons}
-            units={units}
-            idPrefix="course-exam"
-          />
+            <h4>Questions ({questions.length})</h4>
+            {questions.map((q, i) => (
+              <fieldset key={i} className="panel" style={{ marginBottom: 12 }}>
+                <legend>Question {i + 1}</legend>
+                <div className="field">
+                  <label htmlFor={`ce-q-${i}`}>Question text *</label>
+                  <textarea
+                    id={`ce-q-${i}`}
+                    required
+                    rows={2}
+                    value={q.question}
+                    onChange={e =>
+                      setQuestions(questions.map((item, idx) => (idx === i ? { ...item, question: e.target.value } : item)))
+                    }
+                  />
+                </div>
+                <div className="form-grid">
+                  {(['a', 'b', 'c', 'd'] as const).map(key => (
+                    <div className="field" key={key}>
+                      <label htmlFor={`ce-opt-${i}-${key}`}>
+                        Option {key.toUpperCase()}
+                        {key === 'c' || key === 'd' ? ' (optional)' : ' *'}
+                      </label>
+                      <input
+                        id={`ce-opt-${i}-${key}`}
+                        required={key === 'a' || key === 'b'}
+                        value={q[`option_${key}`]}
+                        onChange={e =>
+                          setQuestions(
+                            questions.map((item, idx) =>
+                              idx === i ? { ...item, [`option_${key}`]: e.target.value } : item,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="field">
+                  <label htmlFor={`ce-ans-${i}`}>Correct answer *</label>
+                  <select
+                    id={`ce-ans-${i}`}
+                    value={q.correct_answer}
+                    onChange={e =>
+                      setQuestions(
+                        questions.map((item, idx) => (idx === i ? { ...item, correct_answer: e.target.value } : item)),
+                      )
+                    }
+                  >
+                    <option value="a">Option A</option>
+                    <option value="b">Option B</option>
+                    <option value="c">Option C</option>
+                    <option value="d">Option D</option>
+                  </select>
+                </div>
+                {questions.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    onClick={() => setQuestions(questions.filter((_, idx) => idx !== i))}
+                  >
+                    Remove question
+                  </button>
+                )}
+              </fieldset>
+            ))}
 
-          <h4>Questions ({questions.length})</h4>
-          {questions.map((q, i) => (
-            <fieldset key={i} className="panel" style={{ marginBottom: 12 }}>
-              <legend>Question {i + 1}</legend>
-              <div className="field">
-                <label htmlFor={`ce-q-${i}`}>Question text *</label>
-                <textarea
-                  id={`ce-q-${i}`}
-                  required
-                  rows={2}
-                  value={q.question}
-                  onChange={e =>
-                    setQuestions(questions.map((item, idx) => (idx === i ? { ...item, question: e.target.value } : item)))
-                  }
-                />
-              </div>
-              <div className="form-grid">
-                {(['a', 'b', 'c', 'd'] as const).map(key => (
-                  <div className="field" key={key}>
-                    <label htmlFor={`ce-opt-${i}-${key}`}>
-                      Option {key.toUpperCase()}
-                      {key === 'c' || key === 'd' ? ' (optional)' : ' *'}
-                    </label>
-                    <input
-                      id={`ce-opt-${i}-${key}`}
-                      required={key === 'a' || key === 'b'}
-                      value={q[`option_${key}`]}
-                      onChange={e =>
-                        setQuestions(
-                          questions.map((item, idx) =>
-                            idx === i ? { ...item, [`option_${key}`]: e.target.value } : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="field">
-                <label htmlFor={`ce-ans-${i}`}>Correct answer *</label>
-                <select
-                  id={`ce-ans-${i}`}
-                  value={q.correct_answer}
-                  onChange={e =>
-                    setQuestions(
-                      questions.map((item, idx) => (idx === i ? { ...item, correct_answer: e.target.value } : item)),
-                    )
-                  }
-                >
-                  <option value="a">Option A</option>
-                  <option value="b">Option B</option>
-                  <option value="c">Option C</option>
-                  <option value="d">Option D</option>
-                </select>
-              </div>
-              {questions.length > 1 && (
-                <button
-                  type="button"
-                  className="btn btn-soft"
-                  onClick={() => setQuestions(questions.filter((_, idx) => idx !== i))}
-                >
-                  Remove question
-                </button>
-              )}
-            </fieldset>
-          ))}
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => setQuestions([...questions, blankExamQuestion()])}
-            >
-              + Add question
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy
-                ? 'Saving…'
-                : mode === 'edit'
-                  ? 'Save changes'
-                  : form.is_final
-                    ? 'Save final exam'
-                    : 'Save quiz'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => {
-                setMode('closed');
-                setEditingId(null);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <button
+                type="button"
+                className="btn btn-soft"
+                onClick={() => setQuestions([...questions, blankExamQuestion()])}
+              >
+                + Add question
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy
+                  ? 'Saving…'
+                  : mode === 'edit'
+                    ? 'Save changes'
+                    : form.is_final
+                      ? 'Save final exam'
+                      : 'Save quiz'}
+              </button>
+              <button type="button" className="btn btn-soft" onClick={closeForm}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </VenusModal>
       )}
     </div>
   );
