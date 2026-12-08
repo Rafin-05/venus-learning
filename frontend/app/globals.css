@@ -444,7 +444,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
    background with faint wavy guilloche lines, violet double border with gold
    corner ornaments, script signature, circular seal. A paper document, so it
    keeps its own light colours on purpose and prints with them. */
-.certificate{position:relative;overflow:hidden;text-align:center;color:#1a2b3c;background-color:#fdfbf3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;padding:52px 60px 40px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.certificate{position:relative;overflow:hidden;text-align:center;color:#1a2b3c;background-color:#f4efff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;padding:52px 60px 40px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .certificate::before{content:"";position:absolute;inset:12px;border:1.5px solid #1f7a5c;pointer-events:none}
 .certificate .certificate-wordmark{width:230px;max-width:100%}
 .certificate-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,4.5vw,44px);font-weight:700;color:#14263d;margin:18px 0 8px;line-height:1.2}
@@ -479,6 +479,8 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
    row is opened, never inline in the list. */
 .certificate-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
 .certificate-row-info b{display:block}
+.certificate-row-info b a{color:inherit;text-decoration:none}
+.certificate-row-info b a:hover{text-decoration:underline}
 .certificate-row-tools{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
 .certificate-course-head{display:flex;align-items:center;gap:18px;margin-bottom:14px}
 .certificate-course-thumb{width:160px;aspect-ratio:16/9;flex:none;border-radius:12px;background-size:cover;background-position:center;box-shadow:0 10px 24px rgba(0,0,0,.35)}
@@ -617,8 +619,8 @@ body::after{opacity:.32}
 .side a:hover{background:rgba(167,139,250,.16);color:#fff}
 .side a.active,.portal .side a.active{color:#fff;font-weight:800;background:linear-gradient(90deg,#7c3aed,#8b5cf6);box-shadow:inset 4px 0 0 #ede9fe,0 10px 26px rgba(124,58,237,.42)}
 .course-card,.panel,.learning-card,.contest-card,.contest-hero,.welcome-strip,.finance-band,.stat,.auth,.video-progress,.video-placeholder{background:rgba(15,18,42,.96);border-color:rgba(167,139,250,.20);box-shadow:0 16px 40px rgba(0,0,0,.34)}
-/* The finalized certificate keeps its ivory paper design inside the dark portal theme. */
-.panel.certificate{color:#1a2b3c;background-color:#fdfbf3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;box-shadow:none;backdrop-filter:none}
+/* The finalized certificate keeps its light-purple paper design inside the dark portal theme. */
+.panel.certificate{color:#1a2b3c;background-color:#f4efff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='26'%3E%3Cpath d='M0 13 Q 17 5 35 13 T 70 13 T 105 13 T 140 13' fill='none' stroke='%231f7a5c' stroke-opacity='0.20'/%3E%3C/svg%3E");background-size:140px 26px;border:3px solid #1f7a5c;box-shadow:none;backdrop-filter:none}
 .sign-in-card{background:linear-gradient(160deg,rgba(24,20,54,.98),rgba(13,16,38,.98))}
 @media(max-width:850px){.side a.active,.portal .side a.active{box-shadow:inset 0 -4px 0 #ede9fe,0 10px 26px rgba(124,58,237,.42)}}
 @media print{body::before,body::after{display:none!important}}
