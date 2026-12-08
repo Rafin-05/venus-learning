@@ -6,7 +6,6 @@ import PortalShell from '../../components/PortalShell';
 import DashboardHero from '../../components/DashboardHero';
 import {Award, BookCheck, BookOpen, ClipboardList, Clock3, Flame, LifeBuoy, Send, Star, Trophy, Users} from 'lucide-react';
 import SuccessMessage from '../../components/SuccessMessage';
-import FocusBadge from '../../components/FocusBadge';
 import AssetUpload from '../../components/AssetUpload';
 import {api, patch, post, type InstructorProfile, type ProfileSummary, type User} from '../../lib/api';
 import {avatarSource, nameInitials} from '../../lib/avatar';
@@ -66,7 +65,6 @@ export default function Profile() {
   const isJudge = user?.role === 'judge';
   const enrollments = summary?.enrollments || [];
   const certificates = summary?.certificates || [];
-  const focusBadges = summary?.focus_badges || [];
   const courses = summary?.courses || [];
   const upcoming = summary?.upcoming_sessions || [];
 
@@ -77,7 +75,7 @@ export default function Profile() {
   return <PortalShell title="Your profile" eyebrow={user ? user.role : undefined}>
     {loading ? <LearnerLoading label="Loading your profile…" /> : error && !user ? <LearnerError message={error} retry={() => window.location.reload()} /> : user && <>
       <DashboardHero title={`Congratulations, ${user.full_name.split(/\s+/)[0]}!`} value={heroValue} valueLabel={heroLabel} note={heroNote} ctaLabel={heroCta.label} ctaHref={heroCta.href} />
-      <section className="panel form-panel">
+      <section className="panel profile-summary-panel">
         <div className="profile-head">
           <div className="avatar large">{avatarSrc && !avatarFailed ? <img src={avatarSrc} alt="Your profile" onError={() => setAvatarFailed(true)} style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : nameInitials(form.full_name)}</div>
           <div>
@@ -119,7 +117,7 @@ export default function Profile() {
         </>}
       </div>
 
-      {isLearner && <div className="dashboard-columns">
+      {isLearner && <div className="dashboard-columns profile-columns">
         <div className="panel">
           <div className="panel-head"><h2>Continue learning</h2><Link href="/my-learning">View all</Link></div>
           {enrollments.filter(x => x.progress_percent < 100).slice(0, 4).map(item => <div className="progress-course" key={item.id}>
@@ -132,17 +130,13 @@ export default function Profile() {
           {!enrollments.some(x => x.progress_percent < 100) && <LearnerEmpty>{enrollments.length ? 'All your courses are complete.' : 'You have not enrolled in a course yet.'} <Link href="/courses" className="text-link">Explore courses →</Link></LearnerEmpty>}
         </div>
         <div className="panel">
-          <div className="panel-head"><h2>Certificates & Badges</h2><Link href="/certificates">View all</Link></div>
-          {certificates.slice(0, 4).map(cert => <div className="activity-row" key={cert.id}><i>✓</i><span><b>{cert.course.title}</b><small>Issued {localTime(cert.issued_at)} · {cert.certificate_no}</small></span><span className="certificate-row-tools"><Link className="btn btn-soft" href={`/certificates?view=${cert.id}`}>View certificate</Link><Link className="btn btn-primary" href={`/certificates?download=${cert.id}`}>Download</Link></span></div>)}
-          {!!focusBadges.length && <div className="profile-focus-badges">{focusBadges.map(badge => <FocusBadge badge={badge} key={`focus-${badge.target_minutes}`} />)}</div>}
-          {!certificates.length && !focusBadges.length && <LearnerEmpty>No certificates yet. Finish a course to earn one.</LearnerEmpty>}
           <div className="panel-head"><h2>Upcoming mentor sessions</h2><Link href="/mentor-hiring">Mentor hiring</Link></div>
           {upcoming.slice(0, 4).map(session => <div className="activity-row" key={session.id}><i>✦</i><span><b>{session.topic}</b> with {session.mentor_name}<small>{localTime(session.scheduled_at)} · {session.duration_hours}h · {session.status}</small></span></div>)}
           {!upcoming.length && <p className="muted">No mentor sessions booked. <Link href="/mentor-hiring" className="text-link">Browse mentors →</Link></p>}
         </div>
       </div>}
 
-      {isInstructor && <div className="dashboard-columns">
+      {isInstructor && <div className="dashboard-columns profile-columns">
         <div className="panel">
           <div className="panel-head"><h2>Courses you teach</h2><Link href="/instructor/courses">Manage courses</Link></div>
           {courses.slice(0, 5).map(course => <div className="activity-row" key={course.id}><i>▸</i><span><b>{course.title}</b><small>{course.status} · {course.student_count ?? 0} students · {course.average_rating ? `${Number(course.average_rating).toFixed(1)} / 5` : 'No ratings yet'} · {course.lesson_count ?? 0} lessons</small></span></div>)}
@@ -163,7 +157,7 @@ export default function Profile() {
         </div>
       </div>}
 
-      <section className="panel form-panel">
+      <section className="panel profile-settings-panel">
         <div className="panel-head"><h2>Edit profile</h2></div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <form onSubmit={save}>
@@ -176,7 +170,7 @@ export default function Profile() {
         </form>
       </section>
 
-      <form className="panel form-panel" onSubmit={change}>
+      <form className="panel profile-settings-panel" onSubmit={change}>
         <h2>Change password</h2>
         <p className="muted">This signs out all sessions. Sign in again with the new password.</p>
         <div className="field"><label htmlFor="current-password">Current password</label><input id="current-password" type="password" autoComplete="current-password" required value={password.current_password} onChange={e => setPassword({...password, current_password: e.target.value})} /></div>
