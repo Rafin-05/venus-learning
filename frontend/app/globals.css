@@ -210,6 +210,37 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 .auth-wrap{min-height:calc(100vh - 68px);display:grid;place-items:center;padding:48px 20px}
 .auth{width:min(440px,100%);background:var(--glass);padding:32px;border:1px solid var(--glass-line);border-radius:16px;backdrop-filter:blur(14px)}
 .auth h1{font-family:'Playfair Display',Georgia,serif;font-size:32px;margin:0 0 8px;line-height:1.15}
+/* Sign-in — approved Option B: one centred glass card, compact role tabs. */
+.sign-in-wrap{padding:56px 20px 72px}
+.sign-in-card{width:min(520px,100%);padding:42px 44px 34px;border-radius:26px;background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.032));border-color:rgba(199,181,253,.22);box-shadow:0 30px 80px rgba(0,0,0,.48),0 0 70px rgba(139,92,246,.16),inset 0 1px 0 rgba(255,255,255,.10);text-align:center}
+.sign-in-planet{position:relative;width:58px;height:58px;margin:0 auto 20px}
+.sign-in-planet span{position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#ddd6fe 0%,#a78bfa 42%,#6d28d9 100%);box-shadow:0 0 28px rgba(167,139,250,.75)}
+.sign-in-planet::after{content:'';position:absolute;left:-7px;right:-7px;top:27px;height:13px;border:2px solid rgba(196,181,253,.85);border-top-color:transparent;border-radius:50%;transform:rotate(-13deg)}
+.sign-in-card h1{font-size:clamp(29px,5vw,37px);margin:0;line-height:1.16}
+.sign-in-subtitle{margin:10px 0 26px;color:var(--muted);font-size:16px}
+.sign-in-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:0 auto 28px;border:1px solid rgba(255,255,255,.10);border-radius:999px;background:rgba(7,11,26,.46)}
+.sign-in-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:650;cursor:pointer;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+.sign-in-tabs button:hover{color:var(--text)}
+.sign-in-tabs button.active{background:var(--accent);color:var(--accent-ink);box-shadow:0 7px 20px rgba(167,139,250,.34)}
+.sign-in-admin-pill{display:inline-flex;align-items:center;gap:8px;margin:0 auto 28px;padding:9px 16px;border:1px solid rgba(167,139,250,.38);border-radius:999px;background:var(--accent-soft);color:var(--accent-hover);font-size:14px;font-weight:700}
+.sign-in-card .form-error{text-align:left;margin:0 0 18px}
+.sign-in-field{margin:0 0 18px;text-align:left}
+.sign-in-field label{font-size:14px;margin-bottom:9px}
+.sign-in-input{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:rgba(27,19,34,.72);color:var(--faint);transition:border-color .2s ease,box-shadow .2s ease}
+.sign-in-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(167,139,250,.18);color:var(--accent)}
+.sign-in-input input{flex:1;min-width:0;border:0!important;background:transparent!important;padding:13px 0!important;border-radius:0!important;box-shadow:none!important}
+.sign-in-eye{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+.sign-in-eye:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.sign-in-password-row{display:flex;align-items:center;gap:16px}
+.sign-in-password-row .sign-in-input{flex:1;min-width:0}
+.sign-in-forgot{flex:none;font-size:14px;font-weight:600;white-space:nowrap}
+.sign-in-submit{width:100%;min-height:54px;margin-top:8px;border-radius:12px;font-size:16px}
+.sign-in-create{display:grid;gap:2px;margin:24px 0 0;color:var(--text);font-size:15px}
+.sign-in-create a{font-weight:650}
+.sign-in-admin{margin:22px 0 0;font-size:14px}
+.sign-in-admin a{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.sign-in-admin a:hover{color:var(--accent-hover)}
+@media(max-width:560px){.sign-in-wrap{padding:34px 16px 52px}.sign-in-card{padding:34px 22px 28px;border-radius:22px}.sign-in-tabs button{gap:5px;padding:9px 4px;font-size:13px}.sign-in-password-row{display:block}.sign-in-forgot{display:inline-block;margin-top:10px}}
 .field{margin:16px 0}
 .field label{font-size:13px;font-weight:600;display:block;margin-bottom:8px;color:var(--text)}
 .form-error{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line);padding:12px 14px;border-radius:10px;font-size:14px}
