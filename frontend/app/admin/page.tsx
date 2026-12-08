@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import {BookOpen, Clock3, LifeBuoy, Wallet} from 'lucide-react';
 import VenusLoading from '../../components/VenusLoading';
+import DashboardHero from '../../components/DashboardHero';
+import ReportBars from '../../components/ReportBars';
 import {AdminPage, useCollection, Notice} from './_components';
 
 const money = (value: number) => `Tk ${value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
@@ -51,6 +53,7 @@ export default function Admin() {
   return <AdminPage title="Admin overview" eyebrow="Live operations">
     {isLoading && <VenusLoading label="Loading admin overview…"/>}
     <div className="portal-dashboard">
+      <DashboardHero title="Congratulations — the platform is live." value={`${pending.length}`} valueLabel="courses awaiting judge review" note={`${openIssues.length} open support issue${openIssues.length === 1 ? '' : 's'} · ${money(financeQueueAmount)} across ${financeQueueCount} finance request${financeQueueCount === 1 ? '' : 's'} awaiting review · ${courses.length} courses in total.`} ctaLabel="Review courses" ctaHref="/admin/courses" />
       <div className="portal-kpis">
         <div className="portal-kpi is-cyan"><span className="portal-kpi-icon"><BookOpen aria-hidden="true" size={27}/></span><div><small>Total courses</small><b>{courses.length}</b><p>{approved.length} approved and live</p></div></div>
         <div className="portal-kpi is-amber"><span className="portal-kpi-icon"><Clock3 aria-hidden="true" size={27}/></span><div><small>Pending courses</small><b>{pending.length}</b><p>Awaiting judge review</p></div></div>
@@ -70,13 +73,7 @@ export default function Admin() {
           </div>}
         </section>
 
-        <section className="panel portal-panel">
-          <div className="panel-head"><div><h2>Support by category</h2><p className="muted">Where learner and instructor issues are coming from.</p></div><Link href="/admin/issues">Open →</Link></div>
-          <Notice error={issuesError}/>
-          {!issuesError && <div className="portal-bars">
-            {categoryCounts.map(item => <Bar key={item.key} label={item.label} value={item.value} max={categoryMax} tone={item.tone}/>)}
-          </div>}
-        </section>
+        <ReportBars title="Support report" subtitle="Open and in-progress issues by category — one bar per category." bars={categoryCounts.map(item => ({label: item.label.split(' ')[0], value: item.value, tone: item.tone}))} totalLabel="issues in total" totalValue={`${issues.length}`} legend={categoryCounts.map(item => ({label: item.label, detail: `${item.value} issue${item.value === 1 ? '' : 's'}`}))} footer="Real issue counts from the support queue." />
 
         <section className="panel portal-panel">
           <div className="panel-head"><div><h2>Finance queue</h2><p className="muted">Requests waiting for admin review.</p></div><Link href="/admin/finance">Open →</Link></div>
@@ -87,6 +84,11 @@ export default function Admin() {
           </div>}
         </section>
       </div>
+
+      <section className="panel portal-panel">
+        <div className="panel-head"><div><h2>Course status share</h2><p className="muted">Every course, by review state.</p></div></div>
+        <div className="portal-donut-layout"><div className="portal-donut" role="img" aria-label={`${approved.length} approved, ${pending.length} pending, ${draft.length} draft and ${rejected.length} rejected courses`} style={{background: courses.length ? `conic-gradient(#10b981 0 ${approved.length * 100 / courses.length}%, #f59e0b ${approved.length * 100 / courses.length}% ${(approved.length + pending.length) * 100 / courses.length}%, #8b5cf6 ${(approved.length + pending.length) * 100 / courses.length}% ${(approved.length + pending.length + draft.length) * 100 / courses.length}%, #f43f5e ${(approved.length + pending.length + draft.length) * 100 / courses.length}% 100%)` : '#334155'}}><div><b>{courses.length}</b><small>Courses</small></div></div><ul className="portal-legend"><li><span className="is-emerald" />Approved<b>{approved.length}</b></li><li><span className="is-amber" />Pending judge<b>{pending.length}</b></li><li><span className="is-violet" />Draft<b>{draft.length}</b></li><li><span className="is-rose" />Rejected<b>{rejected.length}</b></li></ul></div>
+      </section>
 
       <div className="panel portal-panel">
         <div className="panel-head"><h2>Course oversight</h2><Link href="/admin/courses">View courses →</Link></div>

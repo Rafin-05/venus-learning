@@ -3,6 +3,8 @@ import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {BookCheck, ClipboardList, Send, Trophy} from 'lucide-react';
 import PortalShell from '../../components/PortalShell';
+import DashboardHero from '../../components/DashboardHero';
+import ReportBars from '../../components/ReportBars';
 import VenusLoading from '../../components/VenusLoading';
 import {api} from '../../lib/api';
 
@@ -41,6 +43,7 @@ export default function JudgeOverview() {
   return <PortalShell title="Judge overview" role="Judge" eyebrow="Review and judging">
     {error && <div className="form-error" role="alert">{error}</div>}
     {!stats && !error ? <VenusLoading label="Loading judge overview…"/> : <div className="portal-dashboard">
+      <DashboardHero title={pendingCourses > 0 ? `Congratulations — ${pendingCourses} item${pendingCourses === 1 ? '' : 's'} waiting for you.` : 'All caught up — nothing waiting for you.'} value={`${pendingCourses}`} valueLabel="courses awaiting your decision" note={`${coursesReviewed} course decision${coursesReviewed === 1 ? '' : 's'} recorded · ${hackathonsAwaiting} hackathon${hackathonsAwaiting === 1 ? '' : 's'} to judge · ${resultsSubmitted} result${resultsSubmitted === 1 ? '' : 's'} sent to Admin.`} ctaLabel="Open queue" ctaHref="/judge/courses" />
       <div className="portal-kpis">
         <div className="portal-kpi is-cyan"><span className="portal-kpi-icon"><ClipboardList aria-hidden="true" size={27}/></span><div><small>Pending courses</small><b>{pendingCourses}</b><p>Awaiting your decision</p></div></div>
         <div className="portal-kpi is-emerald"><span className="portal-kpi-icon"><BookCheck aria-hidden="true" size={27}/></span><div><small>Courses reviewed</small><b>{coursesReviewed}</b><p>Your recorded decisions</p></div></div>
@@ -67,6 +70,7 @@ export default function JudgeOverview() {
           <div className="portal-queue-note"><p>Score and rank participants, then send the judged result to Admin for publication.</p><Link className="btn btn-primary" href="/judge/hackathons">Judge submissions →</Link></div>
         </section>
       </div>
+      <ReportBars title="Review report" subtitle="Your judging workload — one bar per queue." bars={[{label: 'Pending', value: pendingCourses, tone: 'is-cyan'}, {label: 'Reviewed', value: coursesReviewed, tone: 'is-emerald'}, {label: 'Hackathons', value: hackathonsAwaiting, tone: 'is-amber'}, {label: 'Sent', value: resultsSubmitted, tone: 'is-rose'}]} totalLabel="review actions in total" totalValue={`${waitingTotal + completedTotal}`} footer="Real counts from your judging queues. Hackathons are ended contests whose result has not been sent yet." />
     </div>}
   </PortalShell>;
 }

@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Plus, Star, Users, Wallet } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Star, Users, Wallet } from 'lucide-react';
 import PortalShell from '../../components/PortalShell';
+import DashboardHero from '../../components/DashboardHero';
+import ReportBars from '../../components/ReportBars';
 import VenusLoading from '../../components/VenusLoading';
 import { api, list } from '../../lib/api';
 
@@ -78,11 +80,9 @@ function imageSource(value: string | undefined, fallback: string): string {
   }
 }
 
-function monthLabel(value: string): string {
+function monthShort(value: string): string {
   const date = new Date(`${value}-01T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, {month: 'short'});
 }
 
 function relativeTime(value: string): string {
@@ -98,53 +98,6 @@ function relativeTime(value: string): string {
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'L';
-}
-
-function TrendChart({ points }: { points: TrendPoint[] }) {
-  const width = 640;
-  const height = 240;
-  const padding = { top: 24, right: 24, bottom: 42, left: 42 };
-  const max = Math.max(1, ...points.map(point => point.enrollments));
-  const x = (index: number) => padding.left + (index * (width - padding.left - padding.right)) / Math.max(1, points.length - 1);
-  const y = (value: number) => padding.top + (1 - value / max) * (height - padding.top - padding.bottom);
-  const line = points.map((point, index) => `${x(index)},${y(point.enrollments)}`).join(' ');
-  const area = `${padding.left},${height - padding.bottom} ${line} ${width - padding.right},${height - padding.bottom}`;
-  const total = points.reduce((sum, point) => sum + point.enrollments, 0);
-
-  return (
-    <div className="instructor-chart-wrap">
-      <svg
-        className="instructor-trend-chart"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Enrollment trend for the last six months. ${total} enrollments in total.`}
-      >
-        {[0, 0.5, 1].map(ratio => {
-          const gridY = padding.top + ratio * (height - padding.top - padding.bottom);
-          const value = Math.round(max * (1 - ratio));
-          return (
-            <g key={ratio}>
-              <line x1={padding.left} x2={width - padding.right} y1={gridY} y2={gridY} className="instructor-chart-grid" />
-              <text x={padding.left - 10} y={gridY + 4} textAnchor="end" className="instructor-chart-label">{value}</text>
-            </g>
-          );
-        })}
-        <polygon points={area} className="instructor-chart-area" />
-        <polyline points={line} className="instructor-chart-line" />
-        {points.map((point, index) => (
-          <g key={point.month}>
-            <circle cx={x(index)} cy={y(point.enrollments)} r="5" className="instructor-chart-point">
-              <title>{`${monthLabel(point.month)}: ${point.enrollments} enrollments`}</title>
-            </circle>
-            <text x={x(index)} y={height - 14} textAnchor="middle" className="instructor-chart-label">
-              {monthLabel(point.month)}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <p className="instructor-chart-legend"><span /> Enrollments</p>
-    </div>
-  );
 }
 
 export default function Instructor() {
@@ -194,20 +147,12 @@ export default function Instructor() {
       {error && <div className="form-error" role="alert">{error}</div>}
       {loading ? <VenusLoading label="Loading your dashboard…" /> : stats && (
         <div className="instructor-dashboard">
-          <div className="instructor-dashboard-head">
-            <div>
-              <h2>{name ? `Welcome back, ${name}` : 'Your teaching overview'}</h2>
-              <p>Real performance data from your courses and learners.</p>
-            </div>
-            <Link className="btn btn-primary" href="/instructor/courses/new">
-              <Plus size={17} aria-hidden="true" /> Create course
-            </Link>
-          </div>
+          <DashboardHero title={name ? `Congratulations, ${name}!` : 'Your teaching overview'} value={`Tk ${wallet.toLocaleString('en-BD', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`} valueLabel="wallet balance" note={`${stats.students.toLocaleString()} learners across ${stats.enrollments.toLocaleString()} enrollments · ${stats.completion_rate}% completion rate · ${stats.courses} course${stats.courses === 1 ? '' : 's'}.`} ctaLabel="Open finance" ctaHref="/finance" />
 
           <div className="instructor-kpis">
             <article className="instructor-kpi is-learners">
               <span className="instructor-kpi-icon"><Users size={24} aria-hidden="true" /></span>
-              <div><small>Total learners</small><b>{stats.students.toLocaleString()}</b><p>{stats.enrollments.toLocaleString()} course enrollments</p></div>
+              <div><small>Total learners</small><b>{stats.students.toLocaleString()}</b><p>{stats.enrollments.toLocaleString()} course enrollments</p>{stats.course_performance.length > 0 && <span className="portal-kpi-spark" aria-hidden="true">{stats.course_performance.slice(0, 6).map(course => <i key={course.id} style={{height: `${Math.max(14, course.enrollments * 100 / Math.max(1, ...stats.course_performance.map(c => c.enrollments)))}%`}} />)}</span>}</div>
             </article>
             <article className="instructor-kpi is-wallet">
               <span className="instructor-kpi-icon"><Wallet size={24} aria-hidden="true" /></span>
@@ -224,13 +169,7 @@ export default function Instructor() {
           </div>
 
           <div className="instructor-dashboard-grid instructor-dashboard-grid-top">
-            <section className="panel instructor-panel">
-              <div className="panel-head">
-                <div><h2>Enrollments trend</h2><p className="muted">New enrollments in your courses</p></div>
-                <span className="instructor-panel-badge">Last 6 months</span>
-              </div>
-              <TrendChart points={stats.enrollment_trend} />
-            </section>
+            <ReportBars title="Enrollment report" subtitle="New enrollments in your courses — one bar per month." bars={stats.enrollment_trend.map(point => ({label: monthShort(point.month), value: point.enrollments, tone: 'is-violet'}))} totalLabel="enrollments · last 6 months" totalValue={`${stats.enrollment_trend.reduce((sum, point) => sum + point.enrollments, 0)}`} footer="Real monthly enrolment counts from your courses. Months with no enrollments show an empty bar." />
 
             <div className="instructor-side-stack">
               <section className="panel instructor-panel">
