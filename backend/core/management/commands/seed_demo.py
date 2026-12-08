@@ -72,10 +72,13 @@ class Command(BaseCommand):
 
         # Preserve the existing sample content and make each object idempotent.
         for title, category, description, content, image in (
-            ('Python Foundations', 'Programming', 'Start with the building blocks of clear, practical Python programs.', 'Python uses variables to name values. Try reading a short program, predicting its output, and explaining it in your own words. A variable such as total = 3 stores the number 3. Use print(total) to display it. This lesson introduces names, values, and simple output.', 'course-1.png'),
-            ('Design with Purpose', 'Design', 'Understand the decisions behind clear, accessible digital experiences.', 'Good design makes the next step clear. Begin with a user goal, remove unnecessary choices, use readable contrast, and label actions with specific verbs. Test your design with someone who has not seen it before and ask them to describe what they would do next.', 'course-2.png'),
+            ('Python Foundations', 'Programming', 'Start with the building blocks of clear, practical Python programs.', 'Python uses variables to name values. Try reading a short program, predicting its output, and explaining it in your own words. A variable such as total = 3 stores the number 3. Use print(total) to display it. This lesson introduces names, values, and simple output.', 'seed/courses/python-foundations.jpg'),
+            ('Design with Purpose', 'Design', 'Understand the decisions behind clear, accessible digital experiences.', 'Good design makes the next step clear. Begin with a user goal, remove unnecessary choices, use readable contrast, and label actions with specific verbs. Test your design with someone who has not seen it before and ask them to describe what they would do next.', 'seed/courses/design-with-purpose.jpg'),
         ):
             course, _ = Course.objects.get_or_create(title=title, instructor=accounts['instructor'], defaults={'description': description, 'category': category, 'level': 'Beginner', 'status': 'approved', 'thumbnail': f'{settings.FRONTEND_URL}/{image}'})
+            if course.thumbnail != f'{settings.FRONTEND_URL}/{image}':
+                course.thumbnail = f'{settings.FRONTEND_URL}/{image}'
+                course.save(update_fields=['thumbnail'])
             unit, _ = Unit.objects.get_or_create(course=course, title='Getting started', defaults={'position': 0})
             Lesson.objects.get_or_create(unit=unit, title='Your first steps', defaults={'content': content, 'lesson_type': 'document', 'position': 0})
             quiz, _ = Quiz.objects.get_or_create(course=course, title='Check your understanding', owner=accounts['instructor'], defaults={'pass_percentage': 70})
