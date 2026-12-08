@@ -91,8 +91,9 @@ function CertificatesContent() {
     {loading ? <VenusLoading label="Loading certificates…"/> : <>
       <div className="certificate-list non-certificate">
         {rows.map(certificate => <article className="panel certificate-row" key={certificate.id}>
+          <Link className="certificate-course-thumb" href={`/learning/${certificate.course.id}`} aria-label={`Open ${certificate.course.title}`} style={{backgroundImage: `url(${certificate.course.thumbnail || '/course-1.png'})`}} />
           <div className="certificate-row-info">
-            <b>{certificate.course.title}</b>
+            <b><Link href={`/learning/${certificate.course.id}`}>{certificate.course.title}</Link></b>
             <span className="muted">Issued {new Date(certificate.issued_at).toLocaleDateString()} · Certificate {certificate.certificate_no}</span>
           </div>
           <div className="certificate-row-tools">
@@ -127,8 +128,8 @@ function CertificatesContent() {
               <circle cx="60" cy="60" r="52" fill="none" stroke="#1f7a5c" strokeWidth="1" />
               <circle cx="60" cy="60" r="32" fill="none" stroke="#1f7a5c" strokeWidth="1" />
               <defs><path id="seal-arc" d="M60,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" fill="none" /></defs>
-              <text fill="#1f7a5c" fontSize="12.5" fontWeight="700" letterSpacing="2.5">
-                <textPath href="#seal-arc" textLength="250">VENUS LEARNING</textPath>
+              <text fill="#1f7a5c" fontSize="11.5" fontWeight="700" letterSpacing="2">
+                <textPath href="#seal-arc" textLength="250">• VENUS • LEARNING</textPath>
               </text>
               <text x="60" y="70" textAnchor="middle" fill="#1f7a5c" fontSize="22" fontWeight="700">SEAL</text>
             </svg>
