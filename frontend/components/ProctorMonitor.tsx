@@ -56,6 +56,43 @@ type TasksVisionModule = {
 };
 
 type Session = {id: number; risk_score: number; risk_band: string; status: string};
+export type RiskReason = {event_type: string; label: string; count: number; points_each: number; points: number};
+export type MonitoringResult = {
+  session?: number; risk_score: number; risk_band: string; threshold: number;
+  result_accepted: boolean; reasons: RiskReason[];
+  chances_used: number; chances_remaining: number; max_chances: number;
+};
+const RISK_CRITERIA: Array<[string, number]> = [
+  ['No face visible in the camera', 15],
+  ['More than one face visible', 20],
+  ['Looking away from the screen for more than 5 seconds', 5],
+  ['Exam/contest tab hidden or window lost focus', 10],
+  ['Left fullscreen during the exam/contest', 10],
+  ['Camera unavailable or permission denied', 15],
+  ['Copy, cut, or paste attempted', 10],
+];
+
+export function RiskResultPopup({result, onClose}: {result: MonitoringResult; onClose: () => void}) {
+  return <div className="kpi-info-backdrop monitoring-popup-backdrop" role="presentation">
+    <div className="kpi-info-modal monitoring-popup" role="dialog" aria-modal="true" aria-labelledby="risk-result-title">
+      <h2 id="risk-result-title">{result.result_accepted ? 'Result accepted' : 'Result not accepted'}</h2>
+      <p>Your AI monitoring risk score is <b>{result.risk_score} / 100</b> ({result.risk_band}).</p>
+      <div className="monitoring-risk-bands" aria-label="Risk score bands">
+        <span><b>0–29</b>Low</span><span><b>30–59</b>Medium</span><span><b>60–100</b>High — not accepted</span>
+      </div>
+      <h3>Reasons</h3>
+      {result.reasons.length ? <table><thead><tr><th>Alert</th><th>Times</th><th>Points</th></tr></thead><tbody>
+        {result.reasons.map(reason => <tr key={reason.event_type}><td>{reason.label}</td><td>{reason.count} × {reason.points_each}</td><td>{reason.points}</td></tr>)}
+      </tbody></table> : <p>No monitoring alerts were recorded.</p>}
+      <p>{result.result_accepted
+        ? 'Your result counts normally.'
+        : 'Because the score is 60 or higher, this result does not count.'}</p>
+      <p><b>Chances:</b> {result.chances_used} of {result.max_chances} used · {result.chances_remaining} remaining.</p>
+      <button className="btn btn-primary" type="button" onClick={onClose}>Close</button>
+    </div>
+  </div>;
+}
+
 
 type Props = {
   /** Whether the instructor configured fullscreen requirement for this exam. */
@@ -406,7 +443,7 @@ export default function ProctorMonitor({quizId, contestId, requireFullscreen = f
     return (
       <div className="panel" role="status">
         <h2>Monitoring ended</h2>
-        <p className="muted">The camera is off. Your exam answers were submitted as normal.</p>
+        <p className="muted">The camera is off. Your automatic risk result is shown in the result popup.</p>
       </div>
     );
   }
@@ -429,19 +466,24 @@ export default function ProctorMonitor({quizId, contestId, requireFullscreen = f
 
   if (stage === 'consent' || stage === 'starting') {
     return (
-      <div className="panel">
-        <h2>Monitored exam</h2>
-        <p>This exam is monitored to keep it fair for everyone. Please read this before you start:</p>
-        <ul>
-          <li>Your camera turns on <b>only during this exam</b> and turns off when you submit or leave.</li>
-          <li><b>No video is recorded or stored.</b> The system only saves short alerts, such as “no face visible”, “tab switched” or “looking away”.</li>
-          <li>Your answers and score are never changed by monitoring. A high number of alerts only asks an instructor or administrator to review the exam.</li>
-          <li>Keep your face visible, look at the exam screen, stay on this tab, and do not copy or paste. Looking away for more than 5 seconds at a time (for example at a book or phone beside the screen) is saved as a short “looking away” alert.</li>
-        </ul>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn btn-primary" type="button" disabled={stage === 'starting'} onClick={() => void startMonitoring()}>
-          {stage === 'starting' ? 'Starting…' : 'I agree — turn on my camera and start the exam'}
-        </button>
+      <div className="kpi-info-backdrop monitoring-popup-backdrop" role="presentation">
+        <div className="kpi-info-modal monitoring-popup" role="dialog" aria-modal="true" aria-labelledby="monitoring-criteria-title">
+          <h2 id="monitoring-criteria-title">AI camera monitoring criteria</h2>
+          <p>Please read and acknowledge this before the questions unlock. Your camera turns on only during this exam/contest. <b>No video or audio is recorded or stored</b> — only the short alert events below are saved.</p>
+          <table>
+            <thead><tr><th>Alert</th><th>Risk points each time</th></tr></thead>
+            <tbody>{RISK_CRITERIA.map(([label, points]) => <tr key={label}><td>{label}</td><td>{points}</td></tr>)}</tbody>
+          </table>
+          <div className="monitoring-risk-bands" aria-label="Risk score bands">
+            <span><b>0–29</b>Low</span><span><b>30–59</b>Medium</span><span><b>60–100</b>High</span>
+          </div>
+          <p><b>Automatic decision:</b> if your final risk score is <b>60 or higher, your result will not be accepted</b>. You have a maximum of <b>3 monitored chances</b> in total. Afterward, you will see your final risk score and the reasons behind it.</p>
+          <p className="muted">Keep one face visible, look at the screen, stay on this tab, and do not copy or paste.</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="btn btn-primary" type="button" disabled={stage === 'starting'} onClick={() => void startMonitoring()}>
+            {stage === 'starting' ? 'Starting…' : 'I understand — turn on my camera and start'}
+          </button>
+        </div>
       </div>
     );
   }

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {Fragment, ReactNode, useEffect, useState} from 'react';
 import {usePathname, useRouter} from 'next/navigation';
-import {Award, BookCheck, BookOpen, ClipboardList, Code2, FileCheck2, Folder, GraduationCap, LayoutDashboard, LifeBuoy, PlusCircle, ShieldCheck, Trophy, TrendingUp, User, Users, Wallet, type LucideIcon} from 'lucide-react';
+import {Award, BookCheck, BookOpen, ClipboardList, Code2, FileCheck2, Folder, GraduationCap, LayoutDashboard, LifeBuoy, PlusCircle, Trophy, TrendingUp, User, Users, Wallet, type LucideIcon} from 'lucide-react';
 import {api} from '../lib/api';
 import VenusLoading from './VenusLoading';
 
@@ -32,7 +32,7 @@ export default function PortalShell({title, eyebrow = 'Your learning space', chi
   ];
   const instructor: NavGroup[] = [
     {label: '', links: [link('Overview', '/instructor', LayoutDashboard)]},
-    {label: 'Teach', links: [link('My courses', '/instructor/courses', BookOpen), link('Create course', '/instructor/courses/new', PlusCircle), link('Quiz manager', '/instructor/quizzes', ClipboardList), link('Exam monitoring', '/instructor/proctoring', ShieldCheck)]},
+    {label: 'Teach', links: [link('My courses', '/instructor/courses', BookOpen), link('Create course', '/instructor/courses/new', PlusCircle), link('Quiz manager', '/instructor/quizzes', ClipboardList)]},
     {label: 'Connect', links: [link('My Mentoring', '/mentor-hiring', Users), link('Finance', '/finance', Wallet)]},
     {label: 'Account', links: [link('Report an issue', '/report-issue', LifeBuoy), link('Profile settings', '/profile', User)]},
   ];
