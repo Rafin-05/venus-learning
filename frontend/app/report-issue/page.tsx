@@ -3,7 +3,7 @@ import {FormEvent,useCallback,useEffect,useState} from 'react';
 import PortalShell from '../../components/PortalShell';
 import SuccessMessage from '../../components/SuccessMessage';
 import {all,post} from '../../lib/api';
-const CATEGORIES=[['payment','Payment'],['mentor_session','Mentor session'],['course_lesson','Course or lesson'],['account','Account'],['technical','Technical problem'],['other','Other']] as const;
+const CATEGORIES=[['payment','Payment'],['mentor_session','Mentor session'],['course_lesson','Course or lesson'],['account','Account'],['technical','Technical problem'],['learner_withdrawal','Learner withdrawal'],['other','Other']] as const;
 const categoryLabel=(value:string)=>CATEGORIES.find(([key])=>key===value)?.[1]||'Other';
 export default function Issues(){
   const[subject,setSubject]=useState('Something is not working');
@@ -24,7 +24,8 @@ export default function Issues(){
   return <PortalShell title="Report an issue">
     <form className="panel form-panel" onSubmit={submit}>
       <h2>How can we help?</h2>
-      <div className="field"><label htmlFor="category">What is this about?</label><select id="category" value={category} onChange={event=>setCategory(event.target.value)}>{CATEGORIES.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
+      <div className="field"><label htmlFor="category">What is this about?</label><select id="category" value={category} onChange={event=>{const next=event.target.value;setCategory(next);if(next==='learner_withdrawal'&&subject==='Something is not working')setSubject('Learner withdrawal request');}}>{CATEGORIES.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
+      {category==='learner_withdrawal'&&<p className="muted">Learners cannot withdraw directly. Use this ticket to ask the admin for a withdrawal — include the amount and the bKash, Nagad or Rocket number (or the last 4 digits of a card) the payout should go to, in the message below.</p>}
       <div className="field"><label htmlFor="subject">Subject</label><input id="subject" value={subject} onChange={event=>setSubject(event.target.value)} required maxLength={200}/></div>
       <div className="field"><label htmlFor="message">What happened?</label><textarea id="message" rows={6} value={message} onChange={event=>setMessage(event.target.value)} required maxLength={5000}/></div>
       {error&&<p className="form-error" role="alert">{error}</p>}

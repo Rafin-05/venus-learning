@@ -265,6 +265,11 @@ Corners are gently rounded, never sharp and never fully round except for pills a
 - **Style:** 7px track on translucent white (18%), radius 6px. The fill is a gradient — orange to gold to mint — sized at 200% and animated in a 4-second flow.
 - **Motion:** The gradient drifts (`progress-flow`, 4s, infinite alternate). Disabled under `prefers-reduced-motion`.
 
+### Page titles and the Finance balance
+- **Style:** Every page title (portal titles, Explore / course detail heroes, section headings, lesson titles) carries the same highlight: the eyebrow becomes a violet pill (Violet Wash, violet border, Violet Light text) and the title gets a short 64px rule in the orange–gold–mint progress gradient. Panel headings get a shorter 36px violet rule. No new colour, font or theme — the gradient is the documented progress fill.
+- **Finance balance:** The existing total balance is the Finance page's focal point — violet-tinted glass, a violet border and glow, and the amount in Violet Light. No new balance display was added; the highlight is on the balance that was already there.
+- **Payments:** Learner top-ups accept bKash, Nagad, Rocket and Card, all by manual admin verification (pending until approved). For Card, only the last 4 digits and a payment reference are sent and stored — never a full card number, expiry or CVV, and there is no card gateway. Withdrawals are mobile-wallet only. A paid course is bought from the Finance balance: the full price is deducted from the learner and credited to the instructor, with the 10% platform deduction taken only at instructor withdrawal, as for mentor sessions. Learners cannot withdraw directly; they submit a Learner withdrawal ticket instead.
+
 ### The Sky
 - **Style:** Two fixed starfield layers behind every page — a static sky (eight star clusters plus orange, teal, and violet planet glows) and a twinkling layer (3.6s, opacity 0.15–0.85). Portal pages share the same sky as home; the workspace is no longer a separate boxed card with its own starfield and ringed orange planet (retired in the theme unification, feature/unify-theme).
 - **Motion:** All sky animation stops under `prefers-reduced-motion`.

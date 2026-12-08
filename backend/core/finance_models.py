@@ -4,7 +4,10 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
-PAYMENT_METHODS = (('bkash', 'bKash'), ('nagad', 'Nagad'), ('rocket', 'Rocket'))
+PAYMENT_METHODS = (('bkash', 'bKash'), ('nagad', 'Nagad'), ('rocket', 'Rocket'), ('card', 'Card'))
+# Withdrawals are paid out to a mobile wallet only — a card is a top-up
+# method, never a payout method.
+WITHDRAWAL_METHODS = (('bkash', 'bKash'), ('nagad', 'Nagad'), ('rocket', 'Rocket'))
 
 
 class TopUpRequest(models.Model):
@@ -31,7 +34,7 @@ class TopUpRequest(models.Model):
 class WithdrawalRequest(models.Model):
     STATUS_CHOICES = (('pending', 'Pending payout'), ('paid', 'Paid'), ('rejected', 'Rejected'))
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='withdrawal_requests')
-    method = models.CharField(max_length=10, choices=PAYMENT_METHODS)
+    method = models.CharField(max_length=10, choices=WITHDRAWAL_METHODS)
     account_number = models.CharField(max_length=20)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1.00'))])
     # 10% platform deduction, taken only at withdrawal (not at session

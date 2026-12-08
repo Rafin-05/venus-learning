@@ -2,7 +2,7 @@
 import VenusLoading from '../../../components/VenusLoading';
 import {useState} from 'react';
 import {AdminPage,useCollection,Notice,Action,patch} from '../_components';
-const CATEGORIES=[['payment','Payment'],['mentor_session','Mentor session'],['course_lesson','Course or lesson'],['account','Account'],['technical','Technical problem'],['other','Other']] as const;
+const CATEGORIES=[['payment','Payment'],['mentor_session','Mentor session'],['course_lesson','Course or lesson'],['account','Account'],['technical','Technical problem'],['learner_withdrawal','Learner withdrawal'],['other','Other']] as const;
 const categoryLabel=(value:string)=>CATEGORIES.find(([key])=>key===value)?.[1]||'Other';
 export default function Issues(){
   const{data,loading,error,reload}=useCollection<any>('/staff/issues/');

@@ -41,7 +41,31 @@ class FinanceTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(Decimal(r.data['balance']), Decimal('0.00'))
         self.assertFalse(r.data['can_withdraw'])
-        self.assertEqual([m['value'] for m in r.data['payment_methods']], ['bkash', 'nagad', 'rocket'])
+        self.assertEqual([m['value'] for m in r.data['payment_methods']], ['bkash', 'nagad', 'rocket', 'card'])
+        # Card is a top-up method only — payouts stay mobile-wallet only.
+        self.assertEqual([m['value'] for m in r.data['withdrawal_methods']], ['bkash', 'nagad', 'rocket'])
+
+    def test_card_top_up_stays_pending_until_approved_then_credits_balance(self):
+        r = self.top_up('1200.00', method='card', transaction_id='CARD9X2K7QW', account_number='4242')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['status'], 'pending')
+        self.assertEqual(r.data['method'], 'card')
+        self.assertEqual(r.data['account_number'], '4242')
+        self.assertEqual(self.balance(self.learner), Decimal('0.00'))
+        r = self.login('fin-admin@test.local').post(f"/api/finance/top-ups/{r.data['id']}/approve/", {}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.balance(self.learner), Decimal('1200.00'))
+
+    def test_card_top_up_rejects_full_card_number(self):
+        # Only the last 4 digits may be sent or stored — never a full number.
+        self.assertEqual(self.top_up('1200.00', method='card', account_number='4242424242424242').status_code, 400)
+        self.assertEqual(self.top_up('1200.00', method='card', account_number='424').status_code, 400)
+
+    def test_withdrawal_by_card_is_rejected(self):
+        self.credit_instructor('2000.00')
+        r = self.login('fin-inst@test.local').post('/api/finance/withdrawals/', {'method': 'card', 'account_number': '4242', 'amount': '500.00'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(WithdrawalRequest.objects.exists())
 
     def test_summary_marks_instructors_as_withdrawable(self):
         r = self.login('fin-inst@test.local').get('/api/finance/')

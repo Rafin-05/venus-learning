@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from . import finance_services
-from .finance_models import PAYMENT_METHODS, TopUpRequest, WithdrawalRequest
+from .finance_models import PAYMENT_METHODS, WITHDRAWAL_METHODS, TopUpRequest, WithdrawalRequest
 from .finance_serializers import TopUpRequestSerializer, WithdrawalRequestSerializer
 from .mentor_models import WalletTransaction
 from .mentor_serializers import WalletTransactionSerializer
@@ -35,6 +35,8 @@ class FinanceViewSet(viewsets.ViewSet):
             'role': request.user.role,
             'can_withdraw': is_instructor,
             'payment_methods': [{'value': value, 'label': label} for value, label in PAYMENT_METHODS],
+            # Payouts go to a mobile wallet only; Card is a top-up method.
+            'withdrawal_methods': [{'value': value, 'label': label} for value, label in WITHDRAWAL_METHODS],
             'pending_top_ups': top_ups.filter(status='pending').count(),
             'approved_top_ups': top_ups.filter(status='approved').aggregate(total=Sum('amount'))['total'] or '0.00',
             'pending_withdrawals': withdrawals.filter(status='pending').count(),
