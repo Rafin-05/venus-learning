@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import {api,list,Course} from '../lib/api';
@@ -110,7 +111,7 @@ export default function NavSearch() {
     router.push(`/courses?q=${encodeURIComponent(query.trim())}`);
   }
 
-  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' && results.length) {
       event.preventDefault();
       setActive(prev => (prev + 1) % results.length);
