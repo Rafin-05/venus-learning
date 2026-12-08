@@ -17,8 +17,9 @@ export function applyTheme(theme: Theme) {
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f8f7fc' : '#070b1a');
 }
 
-/* Theme toggle — sun / moon symbol in the floating pill nav, like the
-   light/dark switch in Messenger. Dark (Starfield) stays the default;
+/* Theme toggle — sun / moon symbol at the far right end of the floating
+   pill nav, beside Sign in / Sign out, like the light/dark switch in
+   Messenger. Dark (Starfield) stays the default;
    the choice is stored in localStorage and read before first paint by
    the inline script in layout.tsx, so there is no theme flash. */
 export default function ThemeToggle() {
