@@ -8,7 +8,8 @@ const LIGHT_COLORS=['124,58,237','37,99,235','217,119,6','13,148,136'];
 
 /* Option B whole-website background: a delicate constellation of moving
    particles joined by fine lines. It sits behind all page content, adapts
-   to the dark/light theme, and pauses for reduced-motion users. */
+   to the dark/light theme. Reduced-motion users get a slower drift
+   rather than a frozen background, so the animation stays visible. */
 export default function ConstellationBackground(){
   const canvasRef=useRef<HTMLCanvasElement|null>(null);
 
@@ -31,9 +32,9 @@ export default function ConstellationBackground(){
       particles=Array.from({length:count},(_,i)=>({
         x:Math.random()*width,
         y:Math.random()*height,
-        vx:(Math.random()-.5)*.35,
-        vy:(Math.random()-.5)*.35,
-        r:Math.random()*1.6+.7,
+        vx:(Math.random()<.5?-1:1)*(.28+Math.random()*.34),
+        vy:(Math.random()<.5?-1:1)*(.22+Math.random()*.30),
+        r:Math.random()*1.8+1,
         color:colors[i%colors.length],
         phase:Math.random()*Math.PI*2,
       }));
@@ -49,7 +50,7 @@ export default function ConstellationBackground(){
       canvas.style.height=`${height}px`;
       ctx.setTransform(dpr,0,0,dpr,0,0);
       seed();
-      if(reduced)draw(0);
+
     };
 
     const draw=(time:number)=>{
@@ -57,9 +58,10 @@ export default function ConstellationBackground(){
       const linkDistance=130;
       for(let i=0;i<particles.length;i++){
         const p=particles[i];
-        if(!reduced){
-          p.x+=p.vx;
-          p.y+=p.vy;
+        {
+          const speed=reduced?.35:1;
+          p.x+=p.vx*speed;
+          p.y+=p.vy*speed;
           if(p.x<-10)p.x=width+10;
           if(p.x>width+10)p.x=-10;
           if(p.y<-10)p.y=height+10;
@@ -71,7 +73,7 @@ export default function ConstellationBackground(){
           const dy=p.y-q.y;
           const distance=Math.hypot(dx,dy);
           if(distance<linkDistance){
-            const alpha=(1-distance/linkDistance)*(light?.16:.22);
+            const alpha=(1-distance/linkDistance)*(light?.30:.40);
             ctx.strokeStyle=`rgba(${p.color},${alpha})`;
             ctx.lineWidth=1;
             ctx.beginPath();
@@ -82,13 +84,13 @@ export default function ConstellationBackground(){
         }
       }
       for(const p of particles){
-        const twinkle=reduced?.75:.55+.45*Math.sin(time/900+p.phase);
-        ctx.fillStyle=`rgba(${p.color},${(light?.55:.85)*twinkle})`;
+        const twinkle=.35+.65*Math.abs(Math.sin(time/450+p.phase));
+        ctx.fillStyle=`rgba(${p.color},${(light?.75:1)*twinkle})`;
         ctx.beginPath();
         ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
         ctx.fill();
       }
-      if(!reduced)frame=window.requestAnimationFrame(draw);
+      frame=window.requestAnimationFrame(draw);
     };
 
     const themeObserver=new MutationObserver(()=>{
@@ -96,14 +98,14 @@ export default function ConstellationBackground(){
       if(nextLight!==light){
         light=nextLight;
         seed();
-        if(reduced)draw(0);
+        
       }
     });
     themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
     resize();
     window.addEventListener('resize',resize);
-    if(!reduced)frame=window.requestAnimationFrame(draw);
+    frame=window.requestAnimationFrame(draw);
 
     return()=>{
       window.cancelAnimationFrame(frame);
