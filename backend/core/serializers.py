@@ -32,7 +32,7 @@ def safe_url_or_upload_path(value):
     they load from the page origin (see assets.py); validators for fields
     that can hold an uploaded file must accept that form too.
     """
-    if value and value.startswith('/api/uploads/') and '//' not in value and '\\' not in value:
+    if value and value.startswith('/') and not value.startswith('//') and '\\' not in value:
         return value
     return safe_url(value)
 

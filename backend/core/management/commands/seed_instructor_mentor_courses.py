@@ -1,0 +1,407 @@
+"""Seed the prepared instructor/mentor/course test setup.
+
+Local test data only. Existing courses are deleted only with the explicit
+--replace-courses flag; learner accounts are never deleted.
+"""
+from decimal import Decimal
+
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.management.base import BaseCommand, CommandError
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from core.models import (Category, Certificate, Contest, ContestAttempt, Course,
+                         DailyActivity, Enrollment, FocusSession, HackathonSubmission, Lesson,
+                         LessonProgress, Rating, Unit, User)
+from core.mentor_models import MentorProfile, Wallet
+from core.seed_instructor_data import (COURSES, EVENTS, INSTRUCTORS, JUDGE,
+                                       LEARNERS, LESSON_VIDEOS)
+
+# Same shared password convention as seed_test_data.
+PASSWORD = 'TestPass-2026!'
+CATEGORIES = [
+    'Programming', 'Data Science', 'Design', 'Business', 'Language',
+    'Mathematics', 'Science', 'Engineering', 'Health & Medicine',
+    'Arts & Music', 'Marketing', 'Finance & Accounting',
+    'Personal Development', 'Exam Preparation',
+]
+REVIEW_TEXTS = [
+    'Clear short lessons and a logical order. Easy to follow.',
+    'Practical examples and a helpful instructor profile.',
+    'Good pacing for testing and revision.',
+    'Relevant content with a clean course structure.',
+]
+
+
+class Command(BaseCommand):
+    help = ('Create/update 11 test instructors with mentor profiles, one test judge, '
+            '33 expertise-matched courses with short ordered video lessons, and learner ratings.')
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--replace-courses', action='store_true',
+            help='Delete ALL existing courses first (cascades to units, lessons, enrolments, '
+                 'ratings, certificates, quizzes and progress for those courses). Users are kept.')
+        parser.add_argument(
+            '--reset-passwords', action='store_true',
+            help='Reset the shared test password on the seeded instructor/judge/learner accounts.')
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        if not settings.DEBUG or not settings.ENABLE_DEMO_ACCOUNTS:
+            raise CommandError(
+                'Instructor/mentor test seeding is disabled unless both DEBUG=true and '
+                'ENABLE_DEMO_ACCOUNTS=true. It never runs automatically.')
+        try:
+            validate_password(PASSWORD)
+        except Exception as error:
+            raise CommandError(str(error))
+
+        # Preflight: never claim a real account, except Safin's supplied
+        # profile email which Rafin explicitly asked to add as instructor.
+        for spec in INSTRUCTORS:
+            existing = User.objects.filter(email=spec['email']).first()
+            if existing and not existing.is_demo_account and spec['email'] != 'ihsafin512@gmail.com':
+                raise CommandError(f"Refusing to claim existing unflagged account {spec['email']}.")
+        judge_existing = User.objects.filter(email=JUDGE['email']).first()
+        if judge_existing and not judge_existing.is_demo_account:
+            raise CommandError(f"Refusing to claim existing unflagged account {JUDGE['email']}.")
+
+        for spec in LEARNERS:
+            existing = User.objects.filter(email=spec['email']).first()
+            if existing and not existing.is_demo_account:
+                raise CommandError(f"Refusing to claim existing unflagged account {spec['email']}.")
+
+        removed_courses = 0
+        if options['replace_courses']:
+            removed_courses = Course.objects.count()
+            # Cascade removes course-owned units/lessons/enrolments/ratings/
+            # certificates/quizzes/assignments/resources/progress/reviews.
+            Course.objects.all().delete()
+
+        for name in CATEGORIES:
+            Category.objects.get_or_create(name=name)
+
+        instructors = {}
+        for spec in INSTRUCTORS:
+            user, created = User.objects.get_or_create(
+                email=spec['email'],
+                defaults={'full_name': spec['full_name'], 'role': 'instructor'})
+            user.full_name = spec['full_name']
+            user.role = 'instructor'
+            user.title = spec['title']
+            user.bio = spec['bio']
+            user.expertise = spec['expertise']
+            user.profile_pic = f"/seed/instructors/{spec['image']}"
+            user.is_verified = True
+            user.is_active = True
+            user.instructor_approved = True
+            # Safin's real email is not flagged as a demo account so his
+            # login is not tied to the demo-account gate; fictional mentors are.
+            user.is_demo_account = spec['email'] != 'ihsafin512@gmail.com'
+            if created or options['reset_passwords']:
+                user.set_password(PASSWORD)
+            user.save()
+            MentorProfile.objects.update_or_create(
+                user=user,
+                defaults={
+                    'qualifications': spec['qualifications'],
+                    'topics': spec['topics'],
+                    'hourly_rate': Decimal(spec['hourly_rate_bdt']),
+                    'is_available': True,
+                })
+            Wallet.objects.get_or_create(user=user)
+            instructors[spec['email']] = user
+
+        judge, judge_created = User.objects.get_or_create(
+            email=JUDGE['email'],
+            defaults={'full_name': JUDGE['full_name'], 'role': 'judge'})
+        judge.full_name = JUDGE['full_name']
+        judge.role = 'judge'
+        judge.title = JUDGE['title']
+        judge.bio = JUDGE['bio']
+        judge.expertise = JUDGE['expertise']
+        judge.profile_pic = JUDGE['profile_pic']
+        judge.is_verified = True
+        judge.is_active = True
+        judge.instructor_approved = False
+        judge.is_staff = False
+        judge.is_superuser = False
+        judge.is_demo_account = True
+        if judge_created or options['reset_passwords']:
+            judge.set_password(PASSWORD)
+        judge.save()
+
+        # Exact 10 Bengali learner profiles supplied for this test setup.
+        # Other existing learner test accounts are preserved untouched.
+        learners = []
+        for index, spec in enumerate(LEARNERS, start=1):
+            learner, created = User.objects.get_or_create(
+                email=spec['email'],
+                defaults={'full_name': spec['full_name'], 'role': 'learner'})
+            learner.full_name = spec['full_name']
+            learner.role = 'learner'
+            learner.title = spec['title']
+            learner.bio = spec['bio']
+            learner.expertise = spec['expertise']
+            learner.profile_pic = f"/seed/learners/{spec['image']}"
+            learner.is_verified = True
+            learner.is_active = True
+            learner.instructor_approved = False
+            learner.is_staff = False
+            learner.is_superuser = False
+            learner.is_demo_account = True
+            learner.points = 600 + index * 137
+            learner.current_streak = [3, 5, 7, 4, 9, 6, 12, 8, 10, 14][index - 1]
+            if created or options['reset_passwords']:
+                learner.set_password(PASSWORD)
+            learner.save()
+            today = timezone.localdate()
+            for offset in range(learner.current_streak):
+                DailyActivity.objects.get_or_create(
+                    user=learner, day=today - timedelta(days=offset))
+            learners.append(learner)
+
+        courses = []
+        for course_index, spec in enumerate(COURSES):
+            instructor = instructors[spec['instructor_email']]
+            course, _ = Course.objects.update_or_create(
+                instructor=instructor, title=spec['title'],
+                defaults={
+                    'subtitle': f"{spec['category']} with {instructor.full_name}",
+                    'description': spec['description'],
+                    'category': spec['category'],
+                    'subcategory': spec['category'],
+                    'level': spec['level'],
+                    'language': 'en',
+                    'thumbnail': spec['thumbnail'],
+                    'outcomes': [
+                        f"Understand the core ideas of {spec['title']}",
+                        'Follow short lessons in a logical sequence',
+                        'Apply the ideas in a small practical task',
+                    ],
+                    'target_audience': 'Venus Learning test learners and beginners in this topic.',
+                    'prerequisites': 'No specialist prerequisite for this test course.',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'enrollment_open': True,
+                    'status': 'approved',
+                })
+            lessons = LESSON_VIDEOS.get(spec['slug'], [])
+            unit, _ = Unit.objects.update_or_create(
+                course=course, title='Core lessons', defaults={'position': 0})
+            # Keep the seeded curriculum exact on re-runs.
+            course.units.exclude(pk=unit.pk).delete()
+            wanted_titles = [title for title, _video_id, _duration in lessons]
+            unit.lessons.exclude(title__in=wanted_titles).delete()
+            for position, (title, video_id, duration) in enumerate(lessons):
+                Lesson.objects.update_or_create(
+                    unit=unit, title=title,
+                    defaults={
+                        'description': f'{title} — part {position + 1} of {spec["title"]}.',
+                        'content': '',
+                        'video_url': f'https://www.youtube.com/watch?v={video_id}',
+                        'provider': 'youtube',
+                        'provider_video_id': video_id,
+                        'lesson_type': 'video',
+                        'position': position,
+                        'duration_seconds': duration,
+                        'is_preview': position == 0,
+                        'is_required': True,
+                    })
+            courses.append(course)
+
+            # Three enrolled learner ratings per course, rotating learners.
+            for offset in range(3):
+                learner = learners[(course_index * 3 + offset) % len(learners)]
+                Enrollment.objects.get_or_create(learner=learner, course=course)
+                Rating.objects.update_or_create(
+                    course=course, learner=learner,
+                    defaults={
+                        'rating': 5 if (course_index + offset) % 3 else 4,
+                        'review': REVIEW_TEXTS[(course_index + offset) % len(REVIEW_TEXTS)],
+                    })
+
+
+
+        # Varied enrolment progress, certificates and Deep Focus badges.
+        # Ratings above already enrol each learner in several courses;
+        # complete three courses per learner (with lesson progress) so
+        # multiple certificates are supported, leave the rest in progress.
+        seed_now = timezone.now()
+        for learner_index, learner in enumerate(learners):
+            enrolments = list(Enrollment.objects.filter(
+                learner=learner, course__in=courses).order_by('course__title'))
+            for enrolment_index, enrolment in enumerate(enrolments):
+                lessons = list(Lesson.objects.filter(unit__course=enrolment.course).order_by('unit__position', 'position', 'id'))
+                completed = enrolment_index < 3
+                for lesson_index, lesson in enumerate(lessons):
+                    duration = lesson.duration_seconds or 180
+                    if completed:
+                        watched = duration
+                        percent = 100
+                        completed_at = seed_now
+                    else:
+                        percent = 25 + ((learner_index + enrolment_index + lesson_index) % 4) * 15
+                        watched = int(duration * percent / 100)
+                        completed_at = None
+                    LessonProgress.objects.update_or_create(
+                        enrollment=enrolment, lesson=lesson,
+                        defaults={
+                            'progress': percent,
+                            'watched_seconds': watched,
+                            'duration_seconds': duration,
+                            'watch_percentage': percent,
+                            'resume_position_seconds': watched,
+                            'completed_at': completed_at,
+                        })
+                enrolment.completed_at = seed_now if completed else None
+                enrolment.save(update_fields=['completed_at'])
+                if completed:
+                    Certificate.objects.get_or_create(learner=learner, course=enrolment.course)
+            # Both Deep Focus badge types, varied counts per learner.
+            for target, wanted in ((30, 1 + (learner_index % 4)), (60, 1 + ((learner_index + 1) % 3))):
+                existing = FocusSession.objects.filter(
+                    learner=learner, target_minutes=target, status='completed').count()
+                for _ in range(max(0, wanted - existing)):
+                    FocusSession.objects.create(
+                        learner=learner, target_minutes=target,
+                        focused_seconds=target * 60, status='completed',
+                        ended_at=seed_now)
+
+        # Contests and hackathons. Dates are relative to seed time so the
+        # active/upcoming/ended states remain testable whenever Rafin runs it.
+        admin, admin_created = User.objects.get_or_create(
+            email='admin@venus-test.example',
+            defaults={'full_name': 'Venus Test Admin', 'role': 'admin'})
+        if not admin.is_demo_account and not admin_created:
+            raise CommandError('Refusing to claim existing unflagged account admin@venus-test.example.')
+        admin.full_name = 'Venus Test Admin'
+        admin.role = 'admin'
+        admin.title = 'Platform Administrator (test account)'
+        admin.bio = 'Clearly marked Venus Learning test administrator for contest and hackathon setup.'
+        admin.expertise = 'Contest administration, result publication, platform testing'
+        admin.is_verified = True
+        admin.is_active = True
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.is_demo_account = True
+        if admin_created or options['reset_passwords']:
+            admin.set_password(PASSWORD)
+        admin.save()
+
+        now = timezone.now()
+        windows = {
+            'active': (now - timedelta(days=1), now + timedelta(days=6)),
+            'upcoming': (now + timedelta(days=7), now + timedelta(days=14)),
+            'ended': (now - timedelta(days=14), now - timedelta(days=7)),
+        }
+        # The judge-ready hackathon ended more recently than the ended contest.
+        hackathon_windows = {
+            'active': (now - timedelta(days=2), now + timedelta(days=5)),
+            'upcoming': (now + timedelta(days=7), now + timedelta(days=14)),
+            'ended': (now - timedelta(days=10), now - timedelta(days=3)),
+        }
+        events = []
+        for spec in EVENTS:
+            starts_at, ends_at = (hackathon_windows if spec['event_type'] == 'hackathon' else windows)[spec['state']]
+            event, _ = Contest.objects.update_or_create(
+                title=spec['title'], event_type=spec['event_type'],
+                defaults={
+                    'description': spec['description'],
+                    'poster_url': spec['poster_url'],
+                    'participation_details': spec['participation_details'],
+                    'starts_at': starts_at,
+                    'ends_at': ends_at,
+                    'prize': spec['prize'],
+                    'prizes': spec['prizes'],
+                    'owner': admin,
+                    'questions': spec['questions'],
+                    'result_published': spec['slug'] == 'english-and-presentation-sprint',
+                    'result_announcement': (
+                        'Test result published. See the leaderboard for ranks and prize labels.'
+                        if spec['slug'] == 'english-and-presentation-sprint' else ''),
+                    'result_url': '',
+                })
+            # Re-seeding must not leave a stale judge handoff on the
+            # judge-ready hackathon; the judge should score/rank/send it.
+            if spec['slug'] == 'build-for-bangladesh-hackathon':
+                event.judge_result_announcement = ''
+                event.judge_result_submitted_by = None
+                event.judge_result_submitted_at = None
+                event.result_published = False
+                event.result_published_by = None
+                event.result_published_at = None
+                event.save(update_fields=[
+                    'judge_result_announcement', 'judge_result_submitted_by',
+                    'judge_result_submitted_at', 'result_published',
+                    'result_published_by', 'result_published_at'])
+            events.append(event)
+
+            if spec['event_type'] == 'contest' and spec['state'] in ('active', 'ended'):
+                attempt_count = 8 if spec['state'] == 'active' else 10
+                for index, learner in enumerate(learners[:attempt_count]):
+                    answers = {}
+                    score = 0
+                    # Deterministic varied scores: first learners score highest.
+                    correct_wanted = max(1, len(spec['questions']) - (index % 4))
+                    for q_index, question in enumerate(spec['questions']):
+                        answer = question['correct_answer'] if q_index < correct_wanted else (
+                            'a' if question['correct_answer'] != 'a' else 'b')
+                        answers[question['id']] = answer
+                        score += answer == question['correct_answer']
+                    ContestAttempt.objects.update_or_create(
+                        contest=event, learner=learner,
+                        defaults={
+                            'score': score,
+                            'total': len(spec['questions']),
+                            'percentage': score * 100 / len(spec['questions']),
+                            'answers': answers,
+                        })
+            if spec['event_type'] == 'hackathon' and spec['state'] in ('active', 'ended'):
+                submission_count = 10 if spec['state'] == 'ended' else 6
+                for index, learner in enumerate(learners[:submission_count], start=1):
+                    github = f"https://github.com/venus-learning-test/{spec['slug']}-learner-{index:02d}"
+                    pdf = f"https://example.com/venus-test/{spec['slug']}-learner-{index:02d}.pdf"
+                    HackathonSubmission.objects.update_or_create(
+                        contest=event, learner=learner,
+                        defaults={
+                            'project_title': f"{spec['title']} Project {index:02d}",
+                            'description': (
+                                f"Test submission {index:02d} for {spec['title']}. "
+                                f"GitHub repository: {github} "
+                                f"PDF/project document: {pdf} "
+                                'Includes problem statement, solution overview, setup notes and demo summary.'),
+                            'project_url': github,
+                            'status': 'submitted',
+                            'judge_score': None,
+                            'judge_feedback': '',
+                            'judge_rank': None,
+                            'judged_by': None,
+                            'judged_at': None,
+                        })
+
+        lesson_count = Lesson.objects.filter(unit__course__in=courses).count()
+        rating_count = Rating.objects.filter(course__in=courses).count()
+        categories = sorted({course.category for course in courses})
+        self.stdout.write(self.style.SUCCESS(
+            'Instructor/mentor test setup ready: '
+            f'{len(instructors)} instructors, '
+            f'{MentorProfile.objects.filter(user__in=instructors.values(), is_available=True).count()} available mentor profiles, '
+            f'1 judge ({JUDGE["email"]}), {len(courses)} courses, '
+            f'{len(categories)} categories, {lesson_count} video lessons, '
+            f'{rating_count} learner ratings, {len(learners)} test learners used, '
+            f"{Contest.objects.filter(event_type='contest', title__in=[e['title'] for e in EVENTS]).count()} contests, "
+            f"{Contest.objects.filter(event_type='hackathon', title__in=[e['title'] for e in EVENTS]).count()} hackathons, "
+            f'{ContestAttempt.objects.filter(contest__in=events).count()} contest attempts, '
+            f'{HackathonSubmission.objects.filter(contest__in=events).count()} hackathon submissions, '
+            f'{Enrollment.objects.filter(learner__in=learners, course__in=courses).count()} learner enrolments, '
+            f'{Certificate.objects.filter(learner__in=learners, course__in=courses).count()} certificates, '
+            f"{FocusSession.objects.filter(learner__in=learners, target_minutes=30, status='completed').count()} 30-min Deep Focus badges, "
+            f"{FocusSession.objects.filter(learner__in=learners, target_minutes=60, status='completed').count()} 60-min Deep Focus badges. "
+            f'Removed {removed_courses} existing courses. '
+            f'Shared test password: {PASSWORD}. '
+            'Enabled only while DEBUG=true and ENABLE_DEMO_ACCOUNTS=true.'))
