@@ -39,7 +39,7 @@ Profiles: users have a `title` (professional title, editable on `/profile/` alon
 
 `GET/POST /courses/<id>/enroll/` reads or idempotently creates a learner enrollment. `GET /enrollments/` returns the current learner's nested courses and progress. Enrolled learners can read lessons (`?course=<id>` supported), update 0–100 progress with `PATCH /lessons/<id>/progress/`, and submit quizzes. Learners cannot self-attest coding completion; non-coding progress is learner-attested.
 
-Quiz writes include nested questions with `question,option_a,option_b,option_c,option_d,correct_answer`. Question rewrites invalidate prior attempts. `POST /quizzes/<id>/submit/` takes `{answers:{"<question-id>":"a"}}` and grades on the server. Learner responses hide answer keys and stored answer payloads. `GET /quiz-attempts/` returns the current learner's history.
+Regular quizzes may include `unit` (and optionally a `lesson` inside that unit); the one final exam (`is_final=true`) is course-level only and must have `unit` and `lesson` null. Quiz writes include nested questions with `question,option_a,option_b,option_c,option_d,correct_answer`. Question rewrites invalidate prior attempts. `POST /quizzes/<id>/submit/` takes `{answers:{"<question-id>":"a"}}` and grades on the server. Learner responses hide answer keys and stored answer payloads. `GET /quiz-attempts/` returns the current learner's history.
 
 `POST /ratings/` creates a review; `PATCH /ratings/<id>/` edits the learner's own review. Enrollment in a currently published course is required. `GET /ratings/?course=<id>` is user/owner-scoped. Public review reads use the course reviews action.
 

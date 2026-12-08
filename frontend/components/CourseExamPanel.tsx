@@ -16,6 +16,7 @@ export type ExamQuestion = {
 export type ExamQuizItem = {
   id: number;
   course: number;
+  unit?: number | null;
   lesson?: number | null;
   title: string;
   is_final: boolean;
@@ -33,6 +34,7 @@ export type ExamQuizItem = {
 
 export type ExamFormState = {
   title: string;
+  unit: string;
   lesson: string;
   is_final: boolean;
   monitor_exam: boolean;
@@ -56,6 +58,7 @@ export const blankExamQuestion = (): ExamQuestion => ({
 
 export const defaultExamForm = (isFinal: boolean): ExamFormState => ({
   title: isFinal ? 'Final Exam' : '',
+  unit: '',
   lesson: '',
   is_final: isFinal,
   monitor_exam: isFinal,
@@ -86,13 +89,15 @@ export function ExamSettingsFields({
   setForm,
   existingFinal,
   lessons,
+  units,
   showFinalToggle = true,
   idPrefix = 'exam',
 }: {
   form: ExamFormState;
   setForm: (next: ExamFormState) => void;
   existingFinal?: ExamQuizItem;
-  lessons?: { id: number; title: string }[];
+  lessons?: { id: number; title: string; unit?: number }[];
+  units?: { id: number; title: string }[];
   showFinalToggle?: boolean;
   idPrefix?: string;
 }) {
@@ -100,6 +105,7 @@ export function ExamSettingsFields({
     setForm({
       ...form,
       is_final: checked,
+      unit: checked ? '' : form.unit,
       lesson: checked ? '' : form.lesson,
       monitor_exam: checked ? true : form.monitor_exam,
       require_fullscreen: checked ? true : form.require_fullscreen,
@@ -128,16 +134,35 @@ export function ExamSettingsFields({
         </div>
       )}
 
+      {!form.is_final && units && (
+        <div className="field">
+          <label htmlFor={`${idPrefix}-unit`}>Unit for this quiz</label>
+          <select
+            id={`${idPrefix}-unit`}
+            value={form.unit}
+            onChange={e => setForm({ ...form, unit: e.target.value, lesson: '' })}
+          >
+            <option value="">Choose the unit this quiz belongs to</option>
+            {units.map(u => (
+              <option key={u.id} value={u.id}>
+                {u.title}
+              </option>
+            ))}
+          </select>
+          <small className="muted">Regular quizzes live inside a unit. Only the final exam belongs to the whole course.</small>
+        </div>
+      )}
+
       {!form.is_final && lessons && (
         <div className="field">
-          <label htmlFor={`${idPrefix}-lesson`}>Link to lesson (optional)</label>
+          <label htmlFor={`${idPrefix}-lesson`}>Link to a lesson in this unit (optional)</label>
           <select
             id={`${idPrefix}-lesson`}
             value={form.lesson}
             onChange={e => setForm({ ...form, lesson: e.target.value })}
           >
-            <option value="">Course-level quiz (no specific lesson)</option>
-            {lessons.map(l => (
+            <option value="">Whole unit quiz (no specific lesson)</option>
+            {lessons.filter(l => !form.unit || !l.unit || String(l.unit) === form.unit).map(l => (
               <option key={l.id} value={l.id}>
                 {l.title}
               </option>
@@ -290,16 +315,18 @@ export function ExamSettingsFields({
 type PanelProps = {
   courseId: number;
   quizzes: ExamQuizItem[];
-  lessons?: { id: number; title: string }[];
+  lessons?: { id: number; title: string; unit?: number }[];
+  units?: { id: number; title: string }[];
   onReload: () => Promise<void> | void;
   /** Optional external trigger (e.g., when instructor picks "Final exam" in a unit dropdown). */
-  openRequest?: { kind: 'final' | 'quiz'; seq: number } | null;
+  openRequest?: { kind: 'final' | 'quiz'; seq: number; unitId?: number; quizId?: number } | null;
 };
 
 export default function CourseExamPanel({
   courseId,
   quizzes,
   lessons = [],
+  units = [],
   onReload,
   openRequest,
 }: PanelProps) {
@@ -314,7 +341,7 @@ export default function CourseExamPanel({
   const finalExam = quizzes.find(q => q.is_final);
   const conflictFinal = quizzes.find(q => q.is_final && q.id !== editingId);
 
-  function openCreate(isFinal: boolean) {
+  function openCreate(isFinal: boolean, unitId?: number) {
     setError('');
     setNotice('');
     if (isFinal && finalExam) {
@@ -322,7 +349,7 @@ export default function CourseExamPanel({
       return;
     }
     setEditingId(null);
-    setForm(defaultExamForm(isFinal));
+    setForm({ ...defaultExamForm(isFinal), unit: !isFinal && unitId ? String(unitId) : '' });
     setQuestions([blankExamQuestion()]);
     setMode('create');
   }
@@ -336,6 +363,7 @@ export default function CourseExamPanel({
     setEditingId(q.id);
     setForm({
       title: q.title,
+      unit: q.unit ? String(q.unit) : '',
       lesson: q.lesson ? String(q.lesson) : '',
       is_final: q.is_final,
       monitor_exam: monitored,
@@ -364,7 +392,9 @@ export default function CourseExamPanel({
 
   useEffect(() => {
     if (!openRequest) return;
-    openCreate(openRequest.kind === 'final');
+    const requestedQuiz = openRequest.quizId ? quizzes.find(q => q.id === openRequest.quizId) : undefined;
+    if (requestedQuiz) openEdit(requestedQuiz);
+    else openCreate(openRequest.kind === 'final', openRequest.unitId);
     setTimeout(() => {
       document.getElementById('course-final-exam-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 40);
@@ -413,6 +443,7 @@ export default function CourseExamPanel({
     try {
       const payload = {
         course: courseId,
+        unit: !form.is_final && form.unit ? Number(form.unit) : null,
         lesson: !form.is_final && form.lesson ? Number(form.lesson) : null,
         title: form.title.trim(),
         is_final: form.is_final,
@@ -477,9 +508,9 @@ export default function CourseExamPanel({
     <div id="course-final-exam-panel" className="panel">
       <div className="panel-head" style={{ flexWrap: 'wrap' }}>
         <div>
-          <h2>Final exam &amp; exam monitoring</h2>
+          <h2>Course final exam</h2>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            Configure the course Final Exam (with camera &amp; AI exam monitoring, time limit, attempt cap, and question shuffling) as well as practice quizzes.
+            One final exam for the whole course, after all units. Regular quizzes are added inside their unit above.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -492,9 +523,6 @@ export default function CourseExamPanel({
               Edit final exam
             </button>
           )}
-          <button type="button" className="btn btn-soft" onClick={() => openCreate(false)}>
-            + Add quiz
-          </button>
           <Link className="btn btn-soft" href="/instructor/proctoring">
             Exam monitoring logs →
           </Link>
@@ -504,13 +532,13 @@ export default function CourseExamPanel({
       {error && <div className="form-error" role="alert">{error}</div>}
       {notice && <p className="success" role="status">{notice}</p>}
 
-      {quizzes.length === 0 && mode === 'closed' && (
+      {!finalExam && mode === 'closed' && (
         <p className="muted">
-          No final exam or quizzes added yet. Click <b>+ Create final exam (Monitored)</b> above to add a monitored final exam that unlocks after required lessons and gates the certificate.
+          No final exam yet. This course can have one final exam in total; add it here when the units are ready.
         </p>
       )}
 
-      {quizzes.map(q => {
+      {quizzes.filter(q => q.is_final || !q.unit).map(q => {
         const monitored =
           q.is_monitored ??
           (q.monitor_exam === null || q.monitor_exam === undefined ? q.is_final : q.monitor_exam);
@@ -547,7 +575,7 @@ export default function CourseExamPanel({
                 : 'Edit quiz'
               : form.is_final
                 ? 'Create final exam with exam monitoring'
-                : 'Create course quiz'}
+                : 'Create unit quiz'}
           </h3>
 
           <div className="field">
@@ -566,6 +594,7 @@ export default function CourseExamPanel({
             setForm={setForm}
             existingFinal={conflictFinal}
             lessons={lessons}
+            units={units}
             idPrefix="course-exam"
           />
 
