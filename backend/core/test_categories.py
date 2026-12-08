@@ -13,7 +13,9 @@ class CategoryTests(AcceptanceBase):
         r = self.client.get('/api/categories/')
         self.assertEqual(r.status_code, 200, r.data)
         names = [row['name'] for row in (r.data if isinstance(r.data, list) else r.data.get('results', []))]
-        for expected in ('Programming', 'Data Science', 'Design', 'Business', 'Language', 'Mathematics'):
+        for expected in ('Programming', 'Data Science', 'Design', 'Business', 'Language', 'Mathematics',
+                         'Science', 'Engineering', 'Health & Medicine', 'Arts & Music',
+                         'Marketing', 'Finance & Accounting', 'Personal Development', 'Exam Preparation'):
             self.assertIn(expected, names)
 
     def test_admin_can_create_a_category_and_instructors_cannot(self):
