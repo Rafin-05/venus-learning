@@ -16,7 +16,7 @@ from django.utils import timezone
 from core.models import (Category, Certificate, Contest, ContestAttempt, Course,
                          DailyActivity, Enrollment, FocusSession, HackathonSubmission, Lesson,
                          LessonProgress, Rating, Unit, User)
-from core.mentor_models import MentorProfile, Wallet
+from core.mentor_models import MentorProfile, MentorSession, SessionRating, Wallet
 from core.seed_instructor_data import (COURSES, EVENTS, INSTRUCTORS, JUDGE,
                                        LEARNERS, LESSON_VIDEOS)
 
@@ -328,7 +328,7 @@ class Command(BaseCommand):
                 })
             # Re-seeding must not leave a stale judge handoff on the
             # judge-ready hackathon; the judge should score/rank/send it.
-            if spec['slug'] == 'build-for-bangladesh-hackathon':
+            if spec['slug'] in ('build-for-bangladesh-hackathon', 'smart-campus-solutions-hackathon') and not event.judge_result_submitted_at and not event.result_published:
                 event.judge_result_announcement = ''
                 event.judge_result_submitted_by = None
                 event.judge_result_submitted_at = None
@@ -360,6 +360,9 @@ class Command(BaseCommand):
                             'total': len(spec['questions']),
                             'percentage': score * 100 / len(spec['questions']),
                             'answers': answers,
+                            'result_accepted': True,
+                            'risk_score': None,
+                            'chance_number': None,
                         })
             if spec['event_type'] == 'hackathon' and spec['state'] in ('active', 'ended'):
                 submission_count = 10 if spec['state'] == 'ended' else 6
@@ -377,12 +380,52 @@ class Command(BaseCommand):
                                 'Includes problem statement, solution overview, setup notes and demo summary.'),
                             'project_url': github,
                             'status': 'submitted',
-                            'judge_score': None,
-                            'judge_feedback': '',
-                            'judge_rank': None,
-                            'judged_by': None,
-                            'judged_at': None,
+                            # Preserve any judge score/rank/feedback on
+                            # re-seed; only project content is refreshed.
                         })
+
+        # Completed mentor sessions with participant ratings/feedback.
+        # These SessionRating rows are the only source of Mentor Hiring
+        # ratings; course Rating rows above remain separate. Idempotent:
+        # one seeded completed session per mentor, rotating sample learners.
+        mentor_feedback = [
+            'Clear explanations and practical next steps.',
+            'Patient, well prepared, and easy to follow.',
+            'Helped me solve the exact problem I brought.',
+            'Great examples and useful feedback on my work.',
+        ]
+        seeded_session_ratings = 0
+        for mentor_index, mentor in enumerate(instructors.values()):
+            learner = learners[mentor_index % len(learners)]
+            profile = MentorProfile.objects.get(user=mentor)
+            topic = f'Seed mentor session: {profile.topics.split(",")[0].strip() or mentor.expertise.split(",")[0].strip()}'
+            scheduled_at = now - timedelta(days=mentor_index + 2)
+            session, _ = MentorSession.objects.update_or_create(
+                student=learner, mentor=mentor, topic=topic,
+                defaults={
+                    'mentor_profile': profile,
+                    'source': 'browse',
+                    'duration_hours': 1,
+                    'hourly_rate': profile.hourly_rate,
+                    'pricing_type': 'hourly',
+                    'total_fee': profile.hourly_rate,
+                    'scheduled_at': scheduled_at,
+                    'started_at': scheduled_at,
+                    'ended_at': scheduled_at + timedelta(hours=1),
+                    'meet_link': 'https://meet.google.com/venus-test-session',
+                    'status': 'completed',
+                    'payment_status': 'paid',
+                    'paid_at': scheduled_at + timedelta(hours=1),
+                })
+            SessionRating.objects.update_or_create(
+                session=session,
+                defaults={
+                    'student': learner,
+                    'mentor': mentor,
+                    'rating': 5 if mentor_index % 3 else 4,
+                    'comment': mentor_feedback[mentor_index % len(mentor_feedback)],
+                })
+            seeded_session_ratings += 1
 
         lesson_count = Lesson.objects.filter(unit__course__in=courses).count()
         rating_count = Rating.objects.filter(course__in=courses).count()
@@ -393,7 +436,7 @@ class Command(BaseCommand):
             f'{MentorProfile.objects.filter(user__in=instructors.values(), is_available=True).count()} available mentor profiles, '
             f'1 judge ({JUDGE["email"]}), {len(courses)} courses, '
             f'{len(categories)} categories, {lesson_count} video lessons, '
-            f'{rating_count} learner ratings, {len(learners)} test learners used, '
+            f'{rating_count} course ratings, {seeded_session_ratings} mentor session ratings, {len(learners)} test learners used, '
             f"{Contest.objects.filter(event_type='contest', title__in=[e['title'] for e in EVENTS]).count()} contests, "
             f"{Contest.objects.filter(event_type='hackathon', title__in=[e['title'] for e in EVENTS]).count()} hackathons, "
             f'{ContestAttempt.objects.filter(contest__in=events).count()} contest attempts, '
