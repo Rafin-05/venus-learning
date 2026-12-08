@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {useParams, useRouter} from 'next/navigation';
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import PortalShell from '../../../components/PortalShell';
+import ProctorMonitor from '../../../components/ProctorMonitor';
 import {api, all, post} from '../../../lib/api';
 
 export default function Contest() {
@@ -18,6 +19,10 @@ export default function Contest() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showResult, setShowResult] = useState(false);
+  const [participating, setParticipating] = useState(false);
+  const [monitoring, setMonitoring] = useState(false);
+  const [monitoringBlocked, setMonitoringBlocked] = useState(false);
+  const [monitoringStopped, setMonitoringStopped] = useState(false);
   const [now, setNow] = useState(Date.now());
 
   const load = useCallback(async () => {
@@ -61,7 +66,9 @@ export default function Contest() {
   async function submitContest(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      setResult(await post(`/contests/${id}/submit/`, {answers}));
+      const submitted = await post(`/contests/${id}/submit/`, {answers});
+      setResult(submitted);
+      setMonitoringStopped(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit contest.');
     } finally {
@@ -122,9 +129,25 @@ export default function Contest() {
         {contest.prize && <><h3>Prize pool</h3><p>{contest.prize}</p></>}
         {contest.prizes?.length > 0 && <ul>{contest.prizes.map((prize: any) => <li key={prize.position}>Place {prize.position}: {prize.prize_label}</li>)}</ul>}
         {contest.description && <><h3>{typeLabel} details</h3><p>{contest.description}</p></>}
-        {contest.participation_details && <><h3>Participation details</h3><p>{contest.participation_details}</p></>}
+        {contest.participation_details && (!isHackathon || participating) && <><h3>Participation details</h3><p>{contest.participation_details}</p></>}
+        {isHackathon && participating && <section aria-label="Hackathon stages">
+          <h3>Hackathon stages</h3>
+          <div className="empty">
+            <h4>Stage 1 — Preliminary idea/project submission</h4>
+            <p>This is the only submission stage open now. Submit your preliminary idea/project below during the active window; one submission per learner, editable until the deadline. Include your GitHub repository link and PDF/project document link as instructed above.</p>
+          </div>
+          <div className="empty">
+            <h4>Stage 2 — Qualification / next round</h4>
+            <p>Qualified teams/participants continue to the next round after qualification. There is no separate Stage 2 submission form now.</p>
+          </div>
+          <div className="empty">
+            <h4>Stage 3 — Final project presentation/showcase</h4>
+            <p>Finalists present/showcase their project. Venue: to be announced / shown in the hackathon details.</p>
+          </div>
+        </section>}
 
         <div className="actions">
+          {active && !participating && (isHackathon || !result) && <button type="button" className="btn btn-primary" onClick={() => setParticipating(true)}>{isHackathon && hackathonSubmission ? 'Update submission' : 'Participate'}</button>}
           {seeResultButton}
           <Link href="/contests" className="btn btn-ghost">Go back</Link>
         </div>
@@ -141,16 +164,26 @@ export default function Contest() {
           <p className="muted">Status: {hackathonSubmission.status}{active ? '. You can update this submission before the deadline.' : ''}</p>
         </div> : null}
 
-        {active && isHackathon ? <form onSubmit={submitHackathon}>
-          <h3>{hackathonSubmission ? 'Update your project submission' : 'Submit your project'}</h3>
+        {participating && !isHackathon && <>
+          <ProctorMonitor
+            contestId={contest.id}
+            stopped={monitoringStopped}
+            onSessionChange={() => undefined}
+            onMonitoringChange={(isActive, blocked) => { setMonitoring(isActive); setMonitoringBlocked(blocked); }}
+          />
+          {monitoringBlocked && !result && <div className="empty" role="alert"><h3>Answer the contest once your camera is on</h3><p className="muted">The questions unlock as soon as the camera check passes.</p></div>}
+        </>}
+
+        {active && isHackathon && participating ? <form onSubmit={submitHackathon}>
+          <h3>{hackathonSubmission ? 'Update your Stage 1 submission' : 'Submit your Stage 1 project'}</h3>
           <div className="field"><label htmlFor="hackathon-project-title">Project title</label><input id="hackathon-project-title" value={project.project_title} maxLength={200} required disabled={busy} onChange={event => setProject({...project, project_title: event.target.value})}/></div>
           <div className="field"><label htmlFor="hackathon-project-description">Project description</label><textarea id="hackathon-project-description" value={project.description} rows={6} maxLength={10000} required disabled={busy} onChange={event => setProject({...project, description: event.target.value})}/></div>
           <div className="field"><label htmlFor="hackathon-project-url">Project / repository / demo link</label><input id="hackathon-project-url" type="url" value={project.project_url} required disabled={busy} placeholder="https://…" onChange={event => setProject({...project, project_url: event.target.value})}/></div>
           <p className="muted">One submission per learner. You can update it before the hackathon ends.</p>
           <div className="actions">
-            <button className="btn btn-primary" disabled={busy}>{busy ? 'Submitting…' : hackathonSubmission ? 'Update submission' : 'Submit project'}</button>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Submitting…' : hackathonSubmission ? 'Update Stage 1 submission' : 'Submit Stage 1 project'}</button>
           </div>
-        </form> : active && !isHackathon && !result ? <form onSubmit={submitContest}>
+        </form> : active && !isHackathon && participating && !result && monitoring && !monitoringBlocked ? <form onSubmit={submitContest}>
           <h3>Contest questions</h3>
           {contest.questions.map((question: any) => <fieldset className="field" key={question.id}>
             <legend>{question.question}</legend>
