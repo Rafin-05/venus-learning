@@ -154,13 +154,16 @@ export default function Instructor() {
     ? `conic-gradient(${stageColour('completed', '#10b981', 'rgba(16,185,129,.25)')} 0 ${completedPercent}%, ${stageColour('inProgress', '#f59e0b', 'rgba(245,158,11,.25)')} ${completedPercent}% ${completedPercent + inProgressPercent}%, ${stageColour('notStarted', '#475569', 'rgba(71,85,105,.25)')} ${completedPercent + inProgressPercent}% 100%)`
     : 'conic-gradient(#475569 0 100%)';
   const wallet = Number(stats?.wallet_balance || 0);
+  /* Instructor hero details: the instructor's own profile only — email,
+     title and expertise when set. No learner counts, no wallet figure. */
+  const heroNote = user ? [user.email, user.title, user.expertise].filter(Boolean).join(' · ') : '';
 
   return (
     <PortalShell title="Instructor dashboard" role="Instructor" eyebrow="Teach with purpose">
       {error && <div className="form-error" role="alert">{error}</div>}
       {loading ? <VenusLoading label="Loading your dashboard…" /> : stats && (
         <div className="instructor-dashboard">
-          <DashboardHero title={name ? `Hello, ${name}!` : 'Your teaching overview'} value={`Tk ${wallet.toLocaleString('en-BD', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`} valueLabel="wallet balance" note={`${stats.students.toLocaleString()} learners across ${stats.enrollments.toLocaleString()} enrollments · ${stats.completion_rate}% completion rate · ${stats.courses} course${stats.courses === 1 ? '' : 's'}.`} ctaLabel="Open finance" ctaHref="/finance" avatar={user ? {src: user.profile_pic, name: user.full_name} : undefined} />
+          <DashboardHero title={name ? `Hello, ${name}!` : 'Your teaching overview'} value={`${stats.courses}`} valueLabel="courses created" note={heroNote} avatar={user ? {src: user.profile_pic, name: user.full_name, href: null} : undefined} />
 
           <div className="instructor-kpis">
             <article className="instructor-kpi is-learners">
@@ -169,9 +172,9 @@ export default function Instructor() {
               <div className="instructor-kpi-value"><b>{stats.students.toLocaleString()}</b>{stats.course_performance.length > 0 && <span className="portal-kpi-spark" aria-hidden="true">{stats.course_performance.slice(0, 6).map(course => <i key={course.id} style={{height: `${Math.max(14, course.enrollments * 100 / Math.max(1, ...stats.course_performance.map(c => c.enrollments)))}%`}} />)}</span>}</div></div><button type="button" className="instructor-kpi-info" aria-label="About total learners" aria-haspopup="dialog" onClick={() => setInfoOpen('learners')}>i</button>
             </article>
             <article className="instructor-kpi is-wallet">
-              <small>Wallet balance</small>
+              <small>Wallet Balance (Taka)</small>
               <div className="instructor-kpi-row"><span className="instructor-kpi-icon"><Wallet size={24} aria-hidden="true" /></span>
-              <div className="instructor-kpi-value"><b className="instructor-wallet-balance">Tk {wallet.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div></div><button type="button" className="instructor-kpi-info" aria-label="About wallet balance" aria-haspopup="dialog" onClick={() => setInfoOpen('wallet')}>i</button>
+              <div className="instructor-kpi-value"><b className="instructor-wallet-balance">{wallet.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div></div><button type="button" className="instructor-kpi-info" aria-label="About wallet balance" aria-haspopup="dialog" onClick={() => setInfoOpen('wallet')}>i</button>
             </article>
             <article className="instructor-kpi is-completion">
               <small>Completion rate</small>

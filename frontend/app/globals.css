@@ -671,25 +671,28 @@ body::after{opacity:.32}
 .instructor-chart-point{fill:#e0f2fe;stroke:#0284c7;stroke-width:3}
 .instructor-chart-legend{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 0;color:var(--muted);font-size:13px}
 .instructor-chart-legend span{width:10px;height:10px;border-radius:50%;background:#38bdf8}
-.instructor-progress-layout{display:flex;align-items:center;gap:24px}
+.instructor-progress-layout{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
 .instructor-donut{display:grid;place-items:center;flex:0 0 148px;width:148px;height:148px;border-radius:50%}
 .instructor-donut>div{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:#11142f;text-align:center}
 .instructor-donut b{font-size:24px;line-height:1}
 .instructor-donut small{margin-top:4px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
-/* Learner-progress legend (instructor): stacked, one line, clickable —
-   same pattern as the learner portal legend. The old generic rule
-   `.instructor-progress-legend li span` sized EVERY span in a row to
-   11px, which would squeeze a label the same way 13e739f fixed for
-   `.portal-legend`; only the dot span is 11px now, the label flexes
-   full-width on one line with ellipsis if ever squeezed. */
-.instructor-progress-legend{display:grid;gap:10px;flex:1;min-width:0;margin:0;padding:0;list-style:none;color:var(--muted)}
+/* Learner-progress legend (instructor): donut on top, legend stacked
+   UNDER it at full panel width — Completed, In progress, Not started,
+   one full-width row each, dot + full label left, count right, clickable.
+   The legend used to sit beside the 148px donut in a ~300px panel, so
+   the label had ~100px and its nowrap/ellipsis clipped it to "Comp" /
+   "In pro" / "Not st". The label now wraps instead of truncating, and
+   the old generic `.instructor-progress-legend li span` 11px squeeze
+   (fixed like 13e739f did for `.portal-legend`) is gone: only the dot
+   span is 11px. Same pattern as the learner portal legend. */
+.instructor-progress-legend{display:grid;gap:10px;flex:1;width:100%;min-width:0;margin:0;padding:0;list-style:none;color:var(--muted)}
 .instructor-progress-legend li{display:block;min-width:0}
 .instructor-progress-row{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;text-align:left}
 .instructor-progress-row:hover{background:rgba(255,255,255,.05)}
 .instructor-progress-row:focus-visible{outline:2px solid rgba(167,139,250,.7);outline-offset:2px}
 .instructor-progress-row.is-selected{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.14);color:var(--text)}
 .instructor-progress-row b{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
-.instructor-progress-label{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:13px;font-weight:700}
+.instructor-progress-label{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;color:var(--muted);font-size:13px;font-weight:700}
 .instructor-progress-dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
 .instructor-progress-legend .is-completed{background:#10b981}
 .instructor-progress-legend .is-progress{background:#f59e0b}
