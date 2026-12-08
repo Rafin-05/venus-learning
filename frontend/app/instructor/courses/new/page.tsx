@@ -19,10 +19,14 @@ import { api, list, post } from '../../../../lib/api';
 // Step 2 — Curriculum: the instructor creates units first. Lessons only
 //   appear after a unit exists — nothing about lessons sits on the page
 //   before that. Inside each unit there is one dropdown to add a lesson,
-//   an assignment, a quiz, or the final exam. Lessons attach to the unit;
-//   quizzes, assignments and the final exam are course-level items in the
-//   API (Quiz/Assignment have no unit field), so they are created from
-//   inside the unit panel but listed course-wide below.
+//   an assignment, a quiz, or a coding problem. Lessons attach to the unit;
+//   quizzes, assignments and coding problems are course-level items in the
+//   API (none has a unit field), so they are created from inside the unit
+//   panel but listed course-wide below. The final exam is NOT in that
+//   dropdown: it is separate and optional, and lives only in its own
+//   "Final exam & exam monitoring" panel below the units — the instructor
+//   adds one there only if the course needs it, since not every course
+//   needs an exam.
 // Final step — Submit for judge review: only after Step 2, POST
 //   /courses/{id}/submit-review/ and land on the review-submitted
 //   confirmation page. That call is the moment the course goes to an
@@ -33,11 +37,13 @@ import { api, list, post } from '../../../../lib/api';
 type Category = { id: number; name: string };
 type QuizItem = ExamQuizItem;
 type AssignmentItem = { id: number; title: string; max_points: number; due_at?: string | null };
+type ProblemItem = { id: number; title: string; statement: string; test_cases?: { input: string; output: string }[] };
 type CurrLesson = { id: number; title: string; lesson_type: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; provider_video_id?: string };
 type CurrUnit = { id: number; title: string; position: number; lessons: CurrLesson[] };
 type CreatedCourse = { id: number; title: string; status?: string };
 
 const blankLesson = () => ({ title: '', description: '', lesson_type: 'video', content: '', video_url: '', document_url: '', coding_language: 'python', coding_boilerplate: '', coding_expected_output: '', duration_seconds: '' as any, is_preview: false, is_required: true });
+const blankProblem = () => ({ title: '', statement: '', input_format: '', output_format: '', testCasesText: '[{"input":"1 2","output":"3"}]' });
 const CODING_LANGUAGES = ['python', 'javascript', 'java', 'cpp', 'c', 'go', 'rust'];
 
 export default function NewCourse() {
@@ -53,17 +59,19 @@ export default function NewCourse() {
   const [units, setUnits] = useState<CurrUnit[]>([]);
   const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
+  const [problems, setProblems] = useState<ProblemItem[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Per-unit add panel: which unit the open form belongs to, and what kind.
   const [targetUnit, setTargetUnit] = useState<number | null>(null);
-  const [addKind, setAddKind] = useState<'lesson' | 'assignment' | ''>('');
+  const [addKind, setAddKind] = useState<'lesson' | 'assignment' | 'problem' | ''>('');
   const [examOpenRequest, setExamOpenRequest] = useState<{ kind: 'final' | 'quiz'; seq: number } | null>(null);
   const [unitTitle, setUnitTitle] = useState('');
   const [lesson, setLesson] = useState<any>(blankLesson());
   const [asg, setAsg] = useState({ title: '', instructions: '', due_at: '', max_points: 100, rubric: '', accepted_types: 'both', is_required: false });
+  const [prob, setProb] = useState(blankProblem());
 
   const existingFinal = quizzes.find(q => q.is_final);
   const allCurrLessons = units.flatMap(u => u.lessons.map(l => ({ id: l.id, title: `${u.title}: ${l.title}` })));
@@ -76,13 +84,14 @@ export default function NewCourse() {
 
   const loadCurriculum = useCallback(async (courseId: number) => {
     try {
-      const [curr, q, a] = await Promise.all([
+      const [curr, q, a, p] = await Promise.all([
         api<any>(`/courses/${courseId}/curriculum/`),
         api(`/quizzes/?course=${courseId}`),
         api(`/assignments/?course=${courseId}`),
+        api(`/problems/?course=${courseId}`),
       ]);
       setUnits((curr.units || []) as CurrUnit[]);
-      setQuizzes(list(q)); setAssignments(list(a));
+      setQuizzes(list(q)); setAssignments(list(a)); setProblems(list(p));
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load the curriculum.'); }
   }, []);
 
@@ -131,9 +140,9 @@ export default function NewCourse() {
   };
 
   // ---- Step 2: lesson inside a unit (only after the unit exists) ----
-  const pickAddKind = (unitId: number, kind: 'lesson' | 'quiz' | 'assignment' | 'final' | '') => {
+  const pickAddKind = (unitId: number, kind: 'lesson' | 'quiz' | 'assignment' | 'problem' | '') => {
     setError('');
-    if (kind === 'final' || kind === 'quiz') {
+    if (kind === 'quiz') {
       setTargetUnit(null);
       setAddKind('');
       setExamOpenRequest({ kind, seq: Date.now() });
@@ -142,6 +151,7 @@ export default function NewCourse() {
     setTargetUnit(kind ? unitId : null);
     setAddKind(kind);
     if (kind === 'lesson') setLesson(blankLesson());
+    if (kind === 'problem') setProb(blankProblem());
   };
 
   const setLessonType = (lessonType: string) => {
@@ -204,10 +214,38 @@ export default function NewCourse() {
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  const removeContent = async (kind: 'assignment', id: number) => {
-    if (!created || !window.confirm('Delete this assignment? This cannot be undone.')) return;
+  // ---- Step 2: coding problem created from inside a unit ----
+  // Problems carry the course (migration 0025) but no unit — like quizzes
+  // and assignments they are created from the unit panel and listed
+  // course-wide below. Learners solve them on the Coding problems page.
+  const saveProblem = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!created || addKind !== 'problem') return;
+    setError(''); setNotice('');
+    if (!prob.title.trim() || !prob.statement.trim()) { setError('Coding problem title and statement are required.'); return; }
+    let testCases: any;
+    try {
+      testCases = JSON.parse(prob.testCasesText);
+      if (!Array.isArray(testCases) || testCases.length < 1 || testCases.length > 20) throw new Error('Provide 1–20 test cases as a JSON array.');
+      if (!testCases.every((x: any) => x && typeof x.input === 'string' && typeof x.output === 'string')) throw new Error('Each test case needs a string input and output.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Test cases must be valid JSON.'); return; }
     setBusy(true);
-    try { await api(`/assignments/${id}/`, { method: 'DELETE' }); await loadCurriculum(created.id); }
+    try {
+      await post('/problems/', {
+        course: created.id, title: prob.title.trim(), statement: prob.statement.trim(),
+        input_format: prob.input_format.trim(), output_format: prob.output_format.trim(),
+        test_cases: testCases,
+      });
+      setProb(blankProblem());
+      setNotice('Coding problem added to this course. Learners solve it on the Coding problems page.');
+      await loadCurriculum(created.id);
+    } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  };
+
+  const removeContent = async (kind: 'assignment' | 'problem', id: number) => {
+    if (!created || !window.confirm(kind === 'problem' ? 'Delete this coding problem? This cannot be undone.' : 'Delete this assignment? This cannot be undone.')) return;
+    setBusy(true);
+    try { await api(kind === 'problem' ? `/problems/${id}/` : `/assignments/${id}/`, { method: 'DELETE' }); await loadCurriculum(created.id); }
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
@@ -274,7 +312,7 @@ export default function NewCourse() {
 
       {step === 2 && created && <>
         <h3>Step 2 — Curriculum &amp; Final Exam</h3>
-        <p className="muted">Create your units and lessons first, then configure your course Final Exam (with camera &amp; AI exam monitoring) in the panel below.</p>
+        <p className="muted">Add a unit first, then add lessons, assignments, quizzes and coding problems inside it. The final exam is separate and optional — add it in the panel below only if the course needs one, since not every course needs an exam.</p>
 
         {units.length === 0 && <p className="muted">No units yet. Create your first unit below to get started.</p>}
         {units.map((u, ui) => <div className="panel" key={u.id}>
@@ -283,12 +321,12 @@ export default function NewCourse() {
             ? <p className="muted">No lessons in this unit yet — pick what to add below.</p>
             : u.lessons.map(x => <div className="problem-row" key={x.id}><div><b>{x.position + 1}. {x.title}</b><small className="muted">{x.lesson_type}{x.duration_seconds ? ` · ${x.duration_seconds}s` : ''}{x.is_preview ? ' · free preview' : ''}{x.is_required === false ? ' · optional' : ''}{x.provider_video_id ? ` · YouTube ${x.provider_video_id}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeLesson(x.id, x.title)}>Delete</button></span></div>)}
           <div className="field"><label htmlFor={`add-${u.id}`}>Add to this unit</label>
-            <select id={`add-${u.id}`} value={targetUnit === u.id ? addKind : ''} onChange={e => pickAddKind(u.id, e.target.value as 'lesson' | 'quiz' | 'assignment' | 'final' | '')}>
+            <select id={`add-${u.id}`} value={targetUnit === u.id ? addKind : ''} onChange={e => pickAddKind(u.id, e.target.value as 'lesson' | 'quiz' | 'assignment' | 'problem' | '')}>
               <option value="">Choose what to add…</option>
               <option value="lesson">Lesson (Video / Document / Coding)</option>
               <option value="assignment">Assignment</option>
               <option value="quiz">Quiz (opens quiz &amp; monitoring panel)</option>
-              <option value="final">Final exam with exam monitoring{existingFinal ? ' (edit existing)' : ''}</option>
+              <option value="problem">Coding problem (practice)</option>
             </select>
           </div>
 
@@ -331,6 +369,16 @@ export default function NewCourse() {
             <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
           </form>}
 
+          {targetUnit === u.id && addKind === 'problem' && <form onSubmit={saveProblem}>
+            <div className="field"><label htmlFor="prob-title">Problem title *</label><input id="prob-title" required value={prob.title} onChange={e => setProb({ ...prob, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="prob-statement">Problem statement *</label><textarea id="prob-statement" rows={3} required value={prob.statement} onChange={e => setProb({ ...prob, statement: e.target.value })} /></div>
+            <div className="field"><label htmlFor="prob-input">Input format</label><input id="prob-input" value={prob.input_format} onChange={e => setProb({ ...prob, input_format: e.target.value })} placeholder="e.g. Two space-separated integers." /></div>
+            <div className="field"><label htmlFor="prob-output">Output format</label><input id="prob-output" value={prob.output_format} onChange={e => setProb({ ...prob, output_format: e.target.value })} placeholder="e.g. One integer, the sum." /></div>
+            <div className="field"><label htmlFor="prob-cases">Test cases (JSON) *</label><textarea id="prob-cases" rows={4} required value={prob.testCasesText} onChange={e => setProb({ ...prob, testCasesText: e.target.value })} /><small className="muted">A JSON array of 1–20 cases, each with a string input and output. Learners solve this on the Coding problems page with the code runner.</small></div>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add coding problem'}</button>{' '}
+            <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
+          </form>}
+
           <div style={{ marginTop: 12 }}>
             <button className="btn btn-soft" onClick={() => void removeUnit(u.id, u.title)}>Delete unit</button>
           </div>
@@ -359,6 +407,13 @@ export default function NewCourse() {
           <div className="panel">
             <h3>Assignments in this course</h3>
             {assignments.map(a => <div className="problem-row" key={`a-${a.id}`}><div><b>{a.title} — Assignment</b><small className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('assignment', a.id)}>Delete</button></span></div>)}
+          </div>
+        )}
+
+        {problems.length > 0 && (
+          <div className="panel">
+            <h3>Coding problems in this course</h3>
+            {problems.map(p => <div className="problem-row" key={`p-${p.id}`}><div><b>{p.title} — Coding problem</b><small className="muted">{p.test_cases?.length ?? 0} test case(s) · learners solve it on the Coding problems page</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('problem', p.id)}>Delete</button></span></div>)}
           </div>
         )}
 

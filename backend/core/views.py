@@ -1399,6 +1399,9 @@ class ProblemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = Problem.objects.all().order_by('id')
+        course_id = self.request.query_params.get('course')
+        if course_id:
+            queryset = queryset.filter(course_id=course_id)
         return queryset.filter(owner=user) if approved(user) else queryset
 
     def perform_create(self, serializer):

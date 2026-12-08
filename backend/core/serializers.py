@@ -584,7 +584,7 @@ class ProblemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Problem
-        fields = ('id', 'title', 'statement', 'input_format', 'output_format', 'owner', 'test_cases')
+        fields = ('id', 'title', 'statement', 'input_format', 'output_format', 'owner', 'course', 'test_cases')
         read_only_fields = ('id', 'owner')
         extra_kwargs = {'statement': {'max_length': 30000}}
 
