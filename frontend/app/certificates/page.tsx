@@ -1,6 +1,7 @@
 'use client';
 import VenusLoading from '../../components/VenusLoading';
 import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
+import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
 import FocusBadge from '../../components/FocusBadge';
@@ -152,8 +153,14 @@ function CertificatesContent() {
         {eligible.filter(enrollment => !rows.some(certificate => certificate.course.id === enrollment.course.id)).map(enrollment => {
           const status = statusByCourse[enrollment.course.id];
           const canGenerate = status?.eligible === true;
-          return <article className="panel" key={enrollment.course.id}>
-            <h3>{enrollment.course.title}</h3>
+          return <article className="panel certificate-course" key={enrollment.course.id}>
+            <div className="certificate-course-head">
+              <Link className="certificate-course-thumb" href={`/learning/${enrollment.course.id}`} aria-label={`Open ${enrollment.course.title}`} style={{backgroundImage: `url(${enrollment.course.thumbnail || '/course-1.png'})`}} />
+              <div>
+                <h3><Link href={`/learning/${enrollment.course.id}`}>{enrollment.course.title}</Link></h3>
+                <Link className="text-link" href={`/learning/${enrollment.course.id}`}>Open course →</Link>
+              </div>
+            </div>
             {status ? <>
               <ul>
                 <li>{status.lessons.done === status.lessons.total ? '✓' : '✗'} Lessons — {status.lessons.done} of {status.lessons.total} complete</li>
