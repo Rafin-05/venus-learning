@@ -1219,3 +1219,15 @@ html[data-theme="light"] .venus-loading-card p{color:rgba(34,26,53,.85)}
 .course-builder-next b{display:block;margin-bottom:4px;color:#bae6fd}
 @media(max-width:1180px){.course-builder-layout{grid-template-columns:1fr}.course-builder-side{position:static}}
 @media(max-width:680px){.course-builder-head{flex-direction:column}.course-builder-progress{flex-basis:auto}.course-builder-path{padding-left:24px}.course-builder-path:before{left:8px}.course-builder-unit:before,.course-builder-final:before{left:-24px}.course-builder-unit-actions{grid-template-columns:1fr}.course-builder-item{align-items:flex-start;flex-direction:column}.course-builder-item-actions{justify-content:flex-start}}
+
+/* AI monitoring criteria + automatic risk-result popups. */
+.monitoring-popup-backdrop{z-index:90;overflow-y:auto}
+.monitoring-popup{width:min(680px,100%);max-height:calc(100vh - 40px);overflow-y:auto}
+.monitoring-popup h2{margin:0 0 10px}
+.monitoring-popup table{width:100%;border-collapse:collapse;margin:14px 0}
+.monitoring-popup th,.monitoring-popup td{padding:9px 10px;border-bottom:1px solid rgba(148,163,184,.28);text-align:left;vertical-align:top}
+.monitoring-popup th:last-child,.monitoring-popup td:last-child{text-align:right;white-space:nowrap}
+.monitoring-risk-bands{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.monitoring-risk-bands span{padding:12px;border-radius:12px;background:rgba(148,163,184,.14);text-align:center}
+.monitoring-risk-bands b{display:block;font-size:18px}
+@media(max-width:560px){.monitoring-risk-bands{grid-template-columns:1fr}.monitoring-popup{padding:20px}}
