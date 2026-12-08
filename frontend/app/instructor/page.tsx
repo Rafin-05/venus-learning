@@ -185,8 +185,8 @@ export default function Instructor() {
   const completedPercent = progressTotal ? (progress.completed / progressTotal) * 100 : 0;
   const inProgressPercent = progressTotal ? (progress.in_progress / progressTotal) * 100 : 0;
   const donut = progressTotal
-    ? `conic-gradient(#7c3aed 0 ${completedPercent}%, #a78bfa ${completedPercent}% ${completedPercent + inProgressPercent}%, #3f3f5f ${completedPercent + inProgressPercent}% 100%)`
-    : 'conic-gradient(#3f3f5f 0 100%)';
+    ? `conic-gradient(#10b981 0 ${completedPercent}%, #f59e0b ${completedPercent}% ${completedPercent + inProgressPercent}%, #475569 ${completedPercent + inProgressPercent}% 100%)`
+    : 'conic-gradient(#475569 0 100%)';
   const wallet = Number(stats?.wallet_balance || 0);
 
   return (
@@ -205,20 +205,20 @@ export default function Instructor() {
           </div>
 
           <div className="instructor-kpis">
-            <article className="instructor-kpi">
-              <span className="instructor-kpi-icon"><Users size={19} aria-hidden="true" /></span>
+            <article className="instructor-kpi is-learners">
+              <span className="instructor-kpi-icon"><Users size={24} aria-hidden="true" /></span>
               <div><small>Total learners</small><b>{stats.students.toLocaleString()}</b><p>{stats.enrollments.toLocaleString()} course enrollments</p></div>
             </article>
-            <article className="instructor-kpi">
-              <span className="instructor-kpi-icon"><Wallet size={19} aria-hidden="true" /></span>
-              <div><small>Wallet balance</small><b>Tk {wallet.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b><p><Link href="/finance">Open finance</Link></p></div>
+            <article className="instructor-kpi is-wallet">
+              <span className="instructor-kpi-icon"><Wallet size={24} aria-hidden="true" /></span>
+              <div className="instructor-kpi-copy"><small>Wallet balance</small><b className="instructor-wallet-balance">Tk {wallet.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b><p>Available balance · <Link href="/finance">Open finance</Link></p></div>
             </article>
-            <article className="instructor-kpi">
-              <span className="instructor-kpi-icon"><CheckCircle2 size={19} aria-hidden="true" /></span>
+            <article className="instructor-kpi is-completion">
+              <span className="instructor-kpi-icon"><CheckCircle2 size={24} aria-hidden="true" /></span>
               <div><small>Completion rate</small><b>{stats.completion_rate}%</b><p>{stats.completed_enrollments.toLocaleString()} of {stats.enrollments.toLocaleString()} enrollments completed</p></div>
             </article>
-            <article className="instructor-kpi">
-              <span className="instructor-kpi-icon"><Star size={19} aria-hidden="true" /></span>
+            <article className="instructor-kpi is-rating">
+              <span className="instructor-kpi-icon"><Star size={24} aria-hidden="true" /></span>
               <div><small>Average course rating</small><b>{stats.average_rating === null ? '—' : `${stats.average_rating.toFixed(1)} ★`}</b><p>{stats.reviews ? `From ${stats.reviews.toLocaleString()} learner reviews` : 'No learner reviews yet'}</p></div>
             </article>
           </div>
