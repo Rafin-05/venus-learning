@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export type ResultPopupResult = {
@@ -17,20 +18,27 @@ export type ResultPopupResult = {
 // .kpi-info-modal), so it matches the site in dark and light themes,
 // and it sits above the add-form popup (z-index 80 vs 60) so it can
 // replace that popup on success.
+//
+// Rendered through a React portal to document.body, like VenusModal:
+// it is also rendered inside CourseExamPanel's .panel, whose
+// backdrop-filter would otherwise trap its fixed backdrop at the
+// bottom of the page instead of the viewport centre.
 export default function ResultPopup({ result, onClose }: {
   result: ResultPopupResult | null;
   onClose: () => void;
 }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     if (!result) return;
     const timer = setTimeout(() => onCloseRef.current(), 3000);
     return () => clearTimeout(timer);
   }, [result]);
-  if (!result) return null;
+  if (!result || !mounted) return null;
   const isSuccess = result.kind === 'success';
-  return (
+  return createPortal(
     <div className="kpi-info-backdrop result-popup-backdrop" onClick={onClose}>
       <div
         className={`kpi-info-modal result-popup result-popup--${result.kind}`}
@@ -46,6 +54,7 @@ export default function ResultPopup({ result, onClose }: {
           <small className="muted">Closes automatically in a few seconds.</small>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
