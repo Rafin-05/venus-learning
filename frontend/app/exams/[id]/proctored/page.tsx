@@ -3,7 +3,7 @@ import VenusLoading from '../../../../components/VenusLoading';
 import Link from 'next/link';
 import {useParams} from 'next/navigation';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import ProctorMonitor from '../../../../components/ProctorMonitor';
+import ProctorMonitor, {RiskResultPopup, type MonitoringResult} from '../../../../components/ProctorMonitor';
 import {all, api, post} from '../../../../lib/api';
 
 /**
@@ -33,7 +33,7 @@ type Quiz = {
   questions: Question[];
 };
 type AnswerReviewItem = {question_id: number; selected: string; correct_answer: string; is_correct: boolean};
-type Result = {passed: boolean; score: number; total: number; percentage: number | string; answer_review?: AnswerReviewItem[]};
+type Result = {passed: boolean; score: number; total: number; percentage: number | string; result_accepted?: boolean; risk_score?: number | null; chance_number?: number | null; monitoring?: MonitoringResult | null; answer_review?: AnswerReviewItem[]};
 
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
@@ -62,6 +62,8 @@ export default function ProctoredExam() {
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showRiskPopup, setShowRiskPopup] = useState(false);
+  const [monitorKey, setMonitorKey] = useState(0);
   const [error, setError] = useState('');
   const answersRef = useRef<Record<string, string>>({});
   const autoSubmittedRef = useRef(false);
@@ -109,6 +111,8 @@ export default function ProctoredExam() {
       try {
         const value = await post<Result>(`/quizzes/${quiz.id}/submit/`, {answers: payloadAnswers});
         setResult(value);
+        setAttemptCount(count => count + 1);
+        setShowRiskPopup(Boolean(value.monitoring));
         setStopped(true);
         if (typeof document !== 'undefined' && document.fullscreenElement) {
           document.exitFullscreen?.().catch(() => undefined);
@@ -147,10 +151,8 @@ export default function ProctoredExam() {
     );
   }
 
-  const attemptsExhausted =
-    quiz.attempts_allowed !== null &&
-    quiz.attempts_allowed !== undefined &&
-    attemptCount >= quiz.attempts_allowed;
+  const monitoredChanceLimit = Math.min(3, quiz.attempts_allowed || 3);
+  const attemptsExhausted = attemptCount >= monitoredChanceLimit;
   const allAnswered = quiz.questions?.length > 0 && quiz.questions.every(q => answers[String(q.id)]);
 
   return (
@@ -162,7 +164,7 @@ export default function ProctoredExam() {
           <p className="muted" style={{margin: '6px 0 0'}}>
             Pass mark: {quiz.pass_percentage}%
             {quiz.time_limit_minutes ? ` · Time limit: ${quiz.time_limit_minutes} min` : ' · No time limit'}
-            {quiz.attempts_allowed ? ` · Attempts: ${attemptCount} / ${quiz.attempts_allowed} used` : ' · Unlimited attempts'}
+            {` · Monitored chances: ${attemptCount} / ${monitoredChanceLimit} used`}
             {quiz.require_fullscreen ? ' · Fullscreen required' : ''}
           </p>
         </div>
@@ -177,13 +179,14 @@ export default function ProctoredExam() {
         <div className="panel" role="alert">
           <h2>No attempts remaining</h2>
           <p className="muted">
-            You have used all {quiz.attempts_allowed} allowed attempt(s) for this exam.
+            You have used all {monitoredChanceLimit} monitored chance(s) for this exam.
           </p>
           <Link className="btn btn-primary" href={`/learning/${quiz.course}`}>Back to the course</Link>
         </div>
       ) : (
         <>
           <ProctorMonitor
+            key={monitorKey}
             quizId={quiz.id}
             requireFullscreen={Boolean(quiz.require_fullscreen)}
             stopped={stopped}
@@ -237,9 +240,10 @@ export default function ProctoredExam() {
 
       {result && (
         <div className="panel" role="status" style={{marginTop: 28}}>
-          <h2>{result.passed ? 'Passed' : 'Not yet passed'}</h2>
+          <h2>{result.result_accepted === false ? 'Result not accepted' : result.passed ? 'Passed' : 'Not yet passed'}</h2>
           <p>{result.score} / {result.total} ({Number(result.percentage).toFixed(1)}%)</p>
           <p className="muted">Monitoring has ended and the camera is off.</p>
+          {result.monitoring && <p>Risk score: <b>{result.monitoring.risk_score} / 100</b> ({result.monitoring.risk_band}) · Chances: {result.monitoring.chances_used} of {result.monitoring.max_chances} used, {result.monitoring.chances_remaining} remaining. <button type="button" className="text-link" onClick={() => setShowRiskPopup(true)}>View reasons</button></p>}
           {result.answer_review && result.answer_review.length > 0 && (
             <div style={{margin: '16px 0'}}>
               <h3>Answer review</h3>
@@ -262,9 +266,11 @@ export default function ProctoredExam() {
               })}
             </div>
           )}
+          {result.result_accepted === false && result.monitoring && result.monitoring.chances_remaining > 0 && <button type="button" className="btn btn-primary" onClick={() => {setResult(null); setAnswers({}); setStopped(false); setMonitoring(false); setBlocked(false); autoSubmittedRef.current = false; if (quiz.time_limit_minutes) setRemainingSeconds(quiz.time_limit_minutes * 60); setMonitorKey(key => key + 1);}}>Try again ({result.monitoring.chances_remaining} chance{result.monitoring.chances_remaining === 1 ? '' : 's'} remaining)</button>}{' '}
           <Link className="btn btn-primary" href={`/learning/${quiz.course}`}>Back to the course</Link>
         </div>
       )}
+      {result?.monitoring && showRiskPopup && <RiskResultPopup result={result.monitoring} onClose={() => setShowRiskPopup(false)}/>}
     </main>
   );
 }
