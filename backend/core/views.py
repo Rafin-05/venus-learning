@@ -33,7 +33,9 @@ from .mentor_models import MentorProfile, MentorSession, SessionRating, Wallet, 
 from .mentor_views import locked_wallet
 from .mentor_serializers import MentorProfileSerializer, MentorSessionSerializer
 from .models import *
-from .proctor_models import ProctoredExamSession
+from .proctor_models import (FLAG_THRESHOLD, ProctoredExamSession,
+                             monitored_chance_limit, monitored_chances_used,
+                             risk_summary)
 from .publishing import published_courses, course_is_published
 from .permissions import Verified, EditorOnly, StaffOnly, IsJudge
 from .serializers import *
@@ -310,7 +312,7 @@ class InstructorProfileView(APIView):
         # Mentor-session ratings (SessionRating), separate from course
         # ratings above: real feedback from learners after completed
         # sessions, visible to any learner viewing this profile.
-        mentor_ratings = SessionRating.objects.filter(mentor=instructor).select_related('student', 'session').order_by('-created_at', '-id')
+        mentor_ratings = SessionRating.objects.filter(mentor=instructor, session__status='completed', student_id=F('session__student_id'), session__mentor=instructor).select_related('student', 'session').order_by('-created_at', '-id')
         mentor_rating_agg = mentor_ratings.aggregate(avg=Avg('rating'), count=Count('id'))
         # Sessions this learner completed with this mentor and has not
         # rated yet. The POST /mentor-hiring/ratings/ endpoint enforces
@@ -634,11 +636,11 @@ class CourseViewSet(viewsets.ModelViewSet):
         # exam, the previous rule stands — pass every course quiz.
         final_exam = course.quizzes.filter(is_final=True).first()
         if final_exam is not None:
-            final_passed = QuizAttempt.objects.filter(learner=learner, quiz=final_exam, passed=True).exists()
+            final_passed = QuizAttempt.objects.filter(learner=learner, quiz=final_exam, passed=True, result_accepted=True).exists()
             final = {'exists': True, 'title': final_exam.title, 'passed': final_passed}
             quizzes = {'done': None, 'total': None, 'required': False}
         else:
-            passed = sum(1 for quiz in course.quizzes.all() if QuizAttempt.objects.filter(learner=learner, quiz=quiz, passed=True).exists())
+            passed = sum(1 for quiz in course.quizzes.all() if QuizAttempt.objects.filter(learner=learner, quiz=quiz, passed=True, result_accepted=True).exists())
             quizzes = {'done': passed, 'total': course.quizzes.count(), 'required': True}
             final = {'exists': False, 'title': None, 'passed': None}
         required_assignments = list(course.assignments.filter(is_required=True))
@@ -1301,19 +1303,51 @@ class QuizViewSet(viewsets.ModelViewSet):
                     'This exam must be taken with camera monitoring.'
                 )
         require_object_body(request)
-        if quiz.attempts_allowed is not None and QuizAttempt.objects.filter(learner=request.user, quiz=quiz).count() >= quiz.attempts_allowed:
-            return Response({'detail': 'No attempts remain for this quiz.'}, status=409)
         questions = list(quiz.questions.all())
         if not questions:
             raise ValidationError('This quiz has no questions.')
         answers = validated_answers(request.data.get('answers'), questions)
         score = sum(answers.get(str(question.id)) == question.correct_answer for question in questions)
         percentage = score * 100 / len(questions)
-        attempt = QuizAttempt.objects.create(learner=request.user, quiz=quiz, score=score, total=len(questions), percentage=percentage, passed=percentage >= quiz.pass_percentage, answers=answers)
-        if active_proctor is not None and active_proctor.quiz_attempt_id is None:
-            active_proctor.quiz_attempt = attempt
-            active_proctor.save(update_fields=['quiz_attempt'])
-        record_learning_activity(request.user)
+        with transaction.atomic():
+            # Serialize submissions for this learner so chance counting and
+            # the automatic acceptance decision cannot race.
+            User.objects.select_for_update().get(pk=request.user.pk)
+            if active_proctor is not None:
+                active_proctor = ProctoredExamSession.objects.select_for_update().get(pk=active_proctor.pk)
+                if active_proctor.status != 'active':
+                    raise PermissionDenied('This monitored session is no longer active.')
+                if quiz.attempts_allowed is not None and QuizAttempt.objects.filter(learner=request.user, quiz=quiz).count() >= quiz.attempts_allowed:
+                    return Response({'detail': 'No attempts remain for this quiz.'}, status=409)
+                chances_used = monitored_chances_used(request.user.id, quiz_id=quiz.id)
+                chance_limit = monitored_chance_limit(quiz)
+                if chances_used >= chance_limit:
+                    return Response({'detail': 'No monitored chances remain for this exam.'}, status=409)
+                active_proctor.recompute_risk_score()
+                risk_score = active_proctor.risk_score
+                result_accepted = risk_score < FLAG_THRESHOLD
+                chance_number = chances_used + 1
+            else:
+                if quiz.attempts_allowed is not None and QuizAttempt.objects.filter(learner=request.user, quiz=quiz).count() >= quiz.attempts_allowed:
+                    return Response({'detail': 'No attempts remain for this quiz.'}, status=409)
+                risk_score = None
+                result_accepted = True
+                chance_number = None
+            attempt = QuizAttempt.objects.create(
+                learner=request.user, quiz=quiz, score=score, total=len(questions),
+                percentage=percentage,
+                passed=result_accepted and percentage >= quiz.pass_percentage,
+                answers=answers, result_accepted=result_accepted,
+                risk_score=risk_score, chance_number=chance_number)
+            if active_proctor is not None:
+                # Freeze monitoring at submission: later events cannot change
+                # an already-decided result.
+                active_proctor.quiz_attempt = attempt
+                active_proctor.ended_at = timezone.now()
+                active_proctor.status = 'completed' if result_accepted else 'flagged'
+                active_proctor.save(update_fields=['quiz_attempt', 'ended_at', 'status', 'risk_score'])
+        if result_accepted:
+            record_learning_activity(request.user)
         payload = AttemptSerializer(attempt).data
         if quiz.show_answers == 'immediate':
             payload['answer_review'] = [
@@ -1600,17 +1634,35 @@ class ContestViewSet(viewsets.ModelViewSet):
         if not active_proctor:
             raise PermissionDenied('The contest must be taken with camera monitoring.')
         score = sum(answers.get(str(question['id'])) == question['correct_answer'] for question in contest.questions)
-        try:
-            with transaction.atomic():
-                User.objects.select_for_update().get(pk=request.user.pk)
-                attempt = ContestAttempt.objects.create(contest=contest, learner=request.user, score=score, total=len(contest.questions), percentage=score*100/len(contest.questions), answers=answers)
-                if active_proctor.contest_attempt_id is None:
-                    active_proctor.contest_attempt = attempt
-                    active_proctor.save(update_fields=['contest_attempt'])
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=request.user.pk)
+            Contest.objects.select_for_update().get(pk=contest.pk)
+            active_proctor = ProctoredExamSession.objects.select_for_update().get(pk=active_proctor.pk)
+            if active_proctor.status != 'active':
+                raise PermissionDenied('This monitored session is no longer active.')
+            if ContestAttempt.objects.filter(
+                    contest=contest, learner=request.user, result_accepted=True).exists():
+                return Response({'detail': 'This contest has already been submitted.'}, status=409)
+            chances_used = monitored_chances_used(request.user.id, contest_id=contest.id)
+            if chances_used >= monitored_chance_limit():
+                return Response({'detail': 'No monitored chances remain for this contest.'}, status=409)
+            active_proctor.recompute_risk_score()
+            risk_score = active_proctor.risk_score
+            result_accepted = risk_score < FLAG_THRESHOLD
+            attempt = ContestAttempt.objects.create(
+                contest=contest, learner=request.user, score=score,
+                total=len(contest.questions),
+                percentage=score*100/len(contest.questions), answers=answers,
+                result_accepted=result_accepted, risk_score=risk_score,
+                chance_number=chances_used + 1)
+            active_proctor.contest_attempt = attempt
+            active_proctor.ended_at = timezone.now()
+            active_proctor.status = 'completed' if result_accepted else 'flagged'
+            active_proctor.save(update_fields=['contest_attempt', 'ended_at', 'status', 'risk_score'])
+            if result_accepted:
                 User.objects.filter(pk=request.user.pk).update(points=F('points') + score)
-        except IntegrityError:
-            return Response({'detail': 'This contest has already been submitted.'}, status=409)
-        record_learning_activity(request.user)
+        if result_accepted:
+            record_learning_activity(request.user)
         return Response(ContestAttemptSerializer(attempt).data)
 
     @action(detail=True, methods=['get', 'post'], url_path='hackathon-submissions')
@@ -1734,7 +1786,7 @@ class ContestViewSet(viewsets.ModelViewSet):
         contest = self.get_object()
         if contest.event_type != 'contest':
             raise ValidationError('Hackathons do not use the automatic contest leaderboard.')
-        rows = ContestAttempt.objects.filter(contest=contest, learner__is_active=True).select_related('learner').order_by('-score', 'created_at', 'id')
+        rows = ContestAttempt.objects.filter(contest=contest, learner__is_active=True, result_accepted=True).select_related('learner').order_by('-score', 'created_at', 'id')
         prizes = {prize['position']: prize['prize_label'] for prize in contest.prizes}
         return Response([{'rank': rank, 'learner': attempt.learner.full_name, 'score': attempt.score, 'percentage': attempt.percentage, 'prize_label': prizes.get(rank, '') if timezone.now() >= contest.ends_at else ''} for rank, attempt in enumerate(rows, 1)])
 
@@ -1916,7 +1968,7 @@ class DashboardView(APIView):
                     'created_at': rating.created_at,
                 })
             quiz_attempts = QuizAttempt.objects.filter(
-                quiz__course__instructor=user,
+                quiz__course__instructor=user, result_accepted=True,
             ).select_related('learner', 'quiz', 'quiz__course').order_by('-created_at', '-id')[:6]
             for attempt in quiz_attempts:
                 activity.append({

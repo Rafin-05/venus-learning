@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {useParams, useRouter} from 'next/navigation';
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import PortalShell from '../../../components/PortalShell';
-import ProctorMonitor from '../../../components/ProctorMonitor';
+import ProctorMonitor, {RiskResultPopup} from '../../../components/ProctorMonitor';
 import {api, all, post} from '../../../lib/api';
 
 export default function Contest() {
@@ -23,6 +23,8 @@ export default function Contest() {
   const [monitoring, setMonitoring] = useState(false);
   const [monitoringBlocked, setMonitoringBlocked] = useState(false);
   const [monitoringStopped, setMonitoringStopped] = useState(false);
+  const [showRiskPopup, setShowRiskPopup] = useState(false);
+  const [monitorKey, setMonitorKey] = useState(0);
   const [now, setNow] = useState(Date.now());
 
   const load = useCallback(async () => {
@@ -36,8 +38,11 @@ export default function Contest() {
         if (own) setProject({project_title: own.project_title || '', description: own.description || '', project_url: own.project_url || ''});
         setResult(null);
       } else {
-        const attempts = await all<any>('/contest-attempts/');
-        setResult(attempts.find(attempt => Number(attempt.contest) === Number(id)) || null);
+        const attempts = (await all<any>('/contest-attempts/'))
+          .filter(attempt => Number(attempt.contest) === Number(id));
+        // Accepted result wins; otherwise keep the latest rejected chance
+        // so its risk score/reasons and remaining chances stay visible.
+        setResult(attempts.find(attempt => attempt.result_accepted !== false) || attempts[0] || null);
         setHackathonSubmission(null);
       }
     } catch (err) {
@@ -62,12 +67,16 @@ export default function Contest() {
   const active = Boolean(contest && now >= Date.parse(contest.starts_at) && now < Date.parse(contest.ends_at));
   const upcoming = Boolean(contest && now < Date.parse(contest.starts_at));
   const seconds = contest ? Math.max(0, Math.floor((Date.parse(contest.ends_at) - now) / 1000)) : 0;
+  const acceptedResult = result && result.result_accepted !== false ? result : null;
+  const rejectedResult = result && result.result_accepted === false ? result : null;
+  const chancesRemaining = rejectedResult?.monitoring?.chances_remaining ?? 0;
 
   async function submitContest(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const submitted = await post(`/contests/${id}/submit/`, {answers});
       setResult(submitted);
+      setShowRiskPopup(Boolean(submitted.monitoring));
       setMonitoringStopped(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit contest.');
@@ -147,15 +156,20 @@ export default function Contest() {
         </section>}
 
         <div className="actions">
-          {active && !participating && (isHackathon || !result) && <button type="button" className="btn btn-primary" onClick={() => setParticipating(true)}>{isHackathon && hackathonSubmission ? 'Update submission' : 'Participate'}</button>}
+          {active && !participating && (isHackathon || !acceptedResult) && (!rejectedResult || chancesRemaining > 0) && <button type="button" className="btn btn-primary" onClick={() => {setParticipating(true); setMonitoringStopped(false); setMonitoring(false); setAnswers({}); setMonitorKey(key => key + 1);}}>{isHackathon && hackathonSubmission ? 'Update submission' : rejectedResult ? `Try again (${chancesRemaining} chance${chancesRemaining === 1 ? '' : 's'} remaining)` : 'Participate'}</button>}
           {seeResultButton}
           <Link href="/contests" className="btn btn-ghost">Go back</Link>
         </div>
         {resultPanel}
 
-        {!isHackathon && result ? <div className="empty">
-          <h3>Submission graded</h3>
-          <p>{result.score} / {result.total} · {Number(result.percentage).toFixed(1)}%</p>
+        {!isHackathon && acceptedResult ? <div className="empty">
+          <h3>Submission accepted</h3>
+          <p>{acceptedResult.score} / {acceptedResult.total} · {Number(acceptedResult.percentage).toFixed(1)}%</p>
+          {acceptedResult.monitoring && <p>Risk score: <b>{acceptedResult.monitoring.risk_score} / 100</b> ({acceptedResult.monitoring.risk_band}) · Chances: {acceptedResult.monitoring.chances_used} of {acceptedResult.monitoring.max_chances} used. <button type="button" className="text-link" onClick={() => setShowRiskPopup(true)}>View reasons</button></p>}
+        </div> : !isHackathon && rejectedResult ? <div className="empty" role="alert">
+          <h3>Result not accepted</h3>
+          <p>Risk score: <b>{rejectedResult.monitoring?.risk_score ?? rejectedResult.risk_score} / 100</b>. Because it is 60 or higher, this result does not count for the leaderboard or points.</p>
+          {rejectedResult.monitoring && <p>Chances: {rejectedResult.monitoring.chances_used} of {rejectedResult.monitoring.max_chances} used · {rejectedResult.monitoring.chances_remaining} remaining. <button type="button" className="text-link" onClick={() => setShowRiskPopup(true)}>View reasons</button></p>}
         </div> : isHackathon && hackathonSubmission ? <div className="empty">
           <h3>Project submitted</h3>
           <p><strong>{hackathonSubmission.project_title}</strong></p>
@@ -166,12 +180,13 @@ export default function Contest() {
 
         {participating && !isHackathon && <>
           <ProctorMonitor
+            key={monitorKey}
             contestId={contest.id}
             stopped={monitoringStopped}
             onSessionChange={() => undefined}
             onMonitoringChange={(isActive, blocked) => { setMonitoring(isActive); setMonitoringBlocked(blocked); }}
           />
-          {monitoringBlocked && !result && <div className="empty" role="alert"><h3>Answer the contest once your camera is on</h3><p className="muted">The questions unlock as soon as the camera check passes.</p></div>}
+          {monitoringBlocked && !acceptedResult && <div className="empty" role="alert"><h3>Answer the contest once your camera is on</h3><p className="muted">The questions unlock as soon as the camera check passes.</p></div>}
         </>}
 
         {active && isHackathon && participating ? <form onSubmit={submitHackathon}>
@@ -183,7 +198,7 @@ export default function Contest() {
           <div className="actions">
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Submitting…' : hackathonSubmission ? 'Update Stage 1 submission' : 'Submit Stage 1 project'}</button>
           </div>
-        </form> : active && !isHackathon && participating && !result && monitoring && !monitoringBlocked ? <form onSubmit={submitContest}>
+        </form> : active && !isHackathon && participating && !acceptedResult && monitoring && !monitoringBlocked ? <form onSubmit={submitContest}>
           <h3>Contest questions</h3>
           {contest.questions.map((question: any) => <fieldset className="field" key={question.id}>
             <legend>{question.question}</legend>
@@ -191,12 +206,13 @@ export default function Contest() {
               <input type="radio" name={String(question.id)} value={key} disabled={busy} checked={answers[question.id] === key} onChange={() => setAnswers({...answers, [question.id]: key})}/>{' '}{question[`option_${key}`]}
             </label>)}
           </fieldset>)}
-          <p className="muted">One submission per contest. Unanswered questions receive no credit.</p>
+          <p className="muted">One accepted submission per contest. A risk score of 60 or higher is not accepted; maximum three monitored chances. Unanswered questions receive no credit.</p>
           <div className="actions">
             <button className="btn btn-primary" disabled={busy || !contest.questions.length}>{busy ? 'Submitting…' : 'Submit contest'}</button>
           </div>
         </form> : upcoming ? <p className="muted">{typeLabel} participation opens when it starts.</p> : null}
       </div>
     </section>}
+    {result?.monitoring && showRiskPopup && <RiskResultPopup result={result.monitoring} onClose={() => setShowRiskPopup(false)}/>}
   </PortalShell>;
 }

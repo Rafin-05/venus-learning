@@ -262,7 +262,7 @@ export function ExamSettingsFields({
           <div>
             <h3 style={{ margin: 0 }}>Exam monitoring (Camera &amp; AI proctoring)</h3>
             <small className="muted">
-              Privacy-preserving monitoring: no video or audio is ever recorded or stored — only alert events and a risk score for instructor review.
+              Privacy-preserving monitoring: no video or audio is ever recorded or stored — only alert events and a risk score. The system automatically accepts results below 60 and does not accept results at 60 or higher (maximum three monitored chances).
             </small>
           </div>
           <span className={`tag ${form.monitor_exam ? 't-ok' : ''}`}>
@@ -565,9 +565,6 @@ export default function CourseExamPanel({
               Edit final exam
             </button>
           )}
-          <Link className="btn btn-soft" href="/instructor/proctoring">
-            Exam monitoring logs →
-          </Link>
         </div>
       </div>
 

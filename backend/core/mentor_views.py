@@ -327,4 +327,14 @@ class SessionRatingViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.student_id != self.request.user.id and not staff(self.request.user):
             raise PermissionDenied()
-        serializer.save()
+        session = serializer.validated_data.get('session', serializer.instance.session)
+        if session.id != serializer.instance.session_id:
+            raise ValidationError('A session rating cannot be moved to another session.')
+        if session.student_id != serializer.instance.student_id or session.status != 'completed':
+            raise ValidationError('Only the participating learner can rate a completed session.')
+        serializer.save(student=serializer.instance.student, mentor=session.mentor, session=session)
+
+    def perform_destroy(self, instance):
+        if instance.student_id != self.request.user.id and not staff(self.request.user):
+            raise PermissionDenied()
+        instance.delete()

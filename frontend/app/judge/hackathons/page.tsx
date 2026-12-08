@@ -5,6 +5,16 @@ import VenusLoading from '../../../components/VenusLoading';
 import SuccessMessage from '../../../components/SuccessMessage';
 import {all, post} from '../../../lib/api';
 
+const JUDGING_LABELS: Record<string, string> = {
+  awaiting_judging: 'Awaiting judging',
+  partially_evaluated: 'Partially evaluated',
+  scores_saved: 'Scores saved — ready to send to Admin',
+  sent_to_admin: 'Sent to Admin — awaiting publication',
+  published: 'Published — judging locked',
+  not_ended: 'Not yet ended — judging not open',
+};
+const judgingLabel = (row: any) => JUDGING_LABELS[row?.judging_status] || row?.status || '';
+
 export default function JudgeHackathons() {
   const [hackathons, setHackathons] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
@@ -21,7 +31,9 @@ export default function JudgeHackathons() {
     try {
       const rows = (await all('/contests/')).filter((row: any) => row.event_type === 'hackathon');
       setHackathons(rows);
-      setSelected((current: any) => rows.find((row: any) => row.id === current?.id) || rows[0] || null);
+      const priority = ['awaiting_judging', 'partially_evaluated', 'scores_saved', 'sent_to_admin', 'not_ended', 'published'];
+      const preferred = [...rows].sort((a: any, b: any) => priority.indexOf(a.judging_status) - priority.indexOf(b.judging_status))[0];
+      setSelected((current: any) => rows.find((row: any) => row.id === current?.id) || preferred || null);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load hackathons.'); }
     finally { setLoading(false); }
   }, []);
@@ -42,6 +54,7 @@ export default function JudgeHackathons() {
   useEffect(() => { void loadSubmissions(selected); }, [selected, loadSubmissions]);
 
   const ended = Boolean(selected && Date.now() >= Date.parse(selected.ends_at));
+  const evaluatedCount = submissions.filter(row => row.judge_score !== null && row.judge_score !== undefined && row.judge_rank).length;
   const locked = Boolean(selected?.result_published);
 
   async function saveEvaluation(submission: any) {
@@ -79,19 +92,19 @@ export default function JudgeHackathons() {
       <section className="panel">
         <div className="field"><label htmlFor="judge-hackathon">Hackathon</label>
           <select id="judge-hackathon" value={selected?.id || ''} onChange={event => setSelected(hackathons.find(row => row.id === Number(event.target.value)) || null)}>
-            {hackathons.map(row => <option key={row.id} value={row.id}>{row.title} — {row.status}{row.result_published ? ' · result published' : row.judge_result_submitted_at ? ' · sent to Admin' : ''}</option>)}
+            {hackathons.map(row => <option key={row.id} value={row.id}>{row.title} — {judgingLabel(row)}{row.submission_count !== null && row.submission_count !== undefined ? ` · ${row.evaluated_submission_count || 0}/${row.submission_count} evaluated` : ''}</option>)}
           </select>
         </div>
-        {selected && <p className="muted">{new Date(selected.starts_at).toLocaleString()} – {new Date(selected.ends_at).toLocaleString()}. {locked ? 'The final result is published and judging is locked.' : ended ? 'Score and rank every submission, then send the judged result to Admin for publication.' : 'Judging opens after submissions close.'}</p>}
+        {selected && <><p><span className="tag">{judgingLabel(selected)}</span> <b>{evaluatedCount} of {submissions.length} submissions evaluated</b></p><p className="muted">{new Date(selected.starts_at).toLocaleString()} – {new Date(selected.ends_at).toLocaleString()}. {locked ? 'The final result is published and judging is locked.' : selected.judge_result_submitted_at ? 'Scores are saved and the result has been sent to Admin. Admin publishes the final result; editing a score will require sending it again.' : ended ? 'Score and rank every submission, save each evaluation, then send the judged result to Admin for publication.' : 'Judging opens after submissions close.'}</p></>}
       </section>
       <section className="panel">
-        <div className="panel-head"><h2>Participants & submissions</h2><span className="muted">{submissions.length} submission{submissions.length === 1 ? '' : 's'}</span></div>
+        <div className="panel-head"><h2>Participants & submissions</h2><span className="muted">{evaluatedCount}/{submissions.length} evaluated</span></div>
         {submissions.length ? submissions.map(submission => {
           const value = evaluations[submission.id] || {score: '', rank: '', feedback: ''};
           const update = (patch: Partial<typeof value>) => setEvaluations(old => ({...old, [submission.id]: {...value, ...patch}}));
           return <div className="problem-row" key={submission.id}>
             <div>
-              <h3>{submission.project_title}</h3>
+              <h3>{submission.project_title} <span className="tag">{submission.judge_score !== null && submission.judge_score !== undefined && submission.judge_rank ? `Evaluated · score ${submission.judge_score} · rank ${submission.judge_rank}` : 'Awaiting judging'}</span></h3>
               <small className="muted">{submission.learner_name || submission.learner}<br/>{submission.description}<br/><a className="text-link" href={submission.project_url} target="_blank" rel="noreferrer">{submission.project_url}</a></small>
             </div>
             <span>
@@ -105,11 +118,11 @@ export default function JudgeHackathons() {
       </section>
       {selected && <section className="panel">
         <h2>Send judged result to Admin</h2>
-        <p className="muted">Learners will not see this result until Admin publishes it.</p>
+        <p className="muted">Learners will not see this result until Admin publishes it.{submissions.length && evaluatedCount !== submissions.length ? ` Evaluate all submissions first (${evaluatedCount}/${submissions.length} done).` : ''}</p>
         <div className="field"><label htmlFor="judge-result-announcement">Result announcement (optional)</label>
           <textarea id="judge-result-announcement" rows={5} maxLength={10000} value={announcement} disabled={!ended || locked || busy} onChange={event => setAnnouncement(event.target.value)} placeholder="Leave blank to generate the announcement from ranks and scores."/>
         </div>
-        <button className="btn btn-primary" disabled={!ended || locked || busy || !submissions.length} onClick={() => void sendToAdmin()}>{selected.judge_result_submitted_at ? 'Send updated result to Admin' : 'Send judged result to Admin'}</button>
+        <button className="btn btn-primary" disabled={!ended || locked || busy || !submissions.length || evaluatedCount !== submissions.length} onClick={() => void sendToAdmin()}>{selected.judge_result_submitted_at ? 'Send updated result to Admin' : 'Send judged result to Admin'}</button>
       </section>}
     </>}
   </PortalShell>;

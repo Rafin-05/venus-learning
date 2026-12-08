@@ -65,12 +65,12 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
       <div className="statgrid">
         <div className="stat"><span>Courses taught</span><b>{courses.length}</b><small>Published courses</small></div>
         <div className="stat"><span>Students</span><b>{data.students}</b><small>Across all courses</small></div>
-        <div className="stat"><span>Average rating</span><b>{data.average_rating ? Number(data.average_rating).toFixed(1) : '—'}</b><small>{data.reviews} review{data.reviews === 1 ? '' : 's'}</small></div>
+        <div className="stat"><span>Course rating</span><b>{data.average_rating ? Number(data.average_rating).toFixed(1) : '—'}</b><small>{data.reviews} review{data.reviews === 1 ? '' : 's'}</small></div>
         <div className="stat"><span>Mentor sessions done</span><b>{data.sessions_completed}</b><small>Completed sessions</small></div>
       </div>
 
       {mentor && <section className="panel">
-        <div className="panel-head"><h2>Mentor ratings</h2><span className="tag">{data.mentor_average_rating ? `${Number(data.mentor_average_rating).toFixed(1)} / 5` : 'No ratings yet'}</span></div>
+        <div className="panel-head"><h2>Mentor session ratings</h2><span className="tag">{data.mentor_average_rating ? `${Number(data.mentor_average_rating).toFixed(1)} / 5` : 'No ratings yet'}</span></div>
         <p className="muted">{data.mentor_reviews ? `${data.mentor_reviews} rating${data.mentor_reviews === 1 ? '' : 's'} from learners after completed mentor sessions` : 'No learner has rated a mentor session yet.'}</p>
         {(data.mentor_ratings || []).map(item => <div className="activity-row" key={item.id}><i>★</i><span><b>{item.student_name}</b> — {item.rating} / 5<small>{item.topic ? `${item.topic} · ` : ''}{new Date(item.created_at).toLocaleDateString(undefined, {dateStyle: 'medium'})}{item.comment ? ` — “${item.comment}”` : ''}</small></span></div>)}
         {ratingNotice && <p role="status"><b>{ratingNotice}</b></p>}

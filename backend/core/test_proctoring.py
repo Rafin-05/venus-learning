@@ -1,18 +1,9 @@
-"""Tests for exam monitoring (AI proctoring v1).
+"""Tests for automatic AI exam/contest monitoring.
 
-Covers: consent is mandatory, enrolled learners can start a session,
-event ingest updates the deterministic risk score (including a
-LOOKING_AWAY event adding 5), invalid events are
-rejected, learners cannot see each other's sessions, instructors can
-list and review their own courses' sessions, and a high-risk session
-is flagged (not failed) when it ends.
-
-NOTE: verified locally 2026-11-28 against the real codebase with SQLite
-(Django 5.2.18 + DRF 3.18.3): all 9 tests pass, and `makemigrations
---check --dry-run` reports no changes (migration 0013 only updates the
-LOOKING_AWAY choice label to match the new behaviour; no schema change
-beyond that). Still run once in Docker before merge, since production runs
-MySQL: docker compose exec api python manage.py test core.test_proctoring
+Covers consent, deterministic risk scoring/reasons, no instructor/judge
+monitoring queue or manual review, automatic rejection at risk 60+,
+retry within three chances, exhaustion after three rejected chances,
+contest leaderboard/points exclusion, and certificate gating.
 """
 
 from django.test import TestCase
@@ -22,7 +13,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from .models import Contest, ContestAttempt, Course, Enrollment, Question, Quiz, User
+from .models import Contest, ContestAttempt, Course, Enrollment, Question, Quiz, QuizAttempt, Unit, Lesson, LessonProgress, User
 from .proctor_models import ProctoredExamSession
 
 
@@ -136,22 +127,19 @@ class ProctoringTests(TestCase):
             f'/api/proctoring/{session_id}/events/',
             {'events': [{'event_type': 'TAB_SWITCH'}]}, format='json').status_code, 404)
 
-    def test_instructor_can_list_and_review(self):
+    def test_instructor_and_judge_have_no_monitoring_queue_or_review(self):
         session_id = self.start().data['id']
-        instructor = self.login('proc-inst@test.local')
-        r = instructor.get('/api/proctoring/')
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual([s['id'] for s in r.data['results']], [session_id])
-        self.assertEqual(
-            self.login('proc-learner@test.local').post(
-                f'/api/proctoring/{session_id}/end/', {}, format='json').status_code, 200)
-        r = instructor.post(f'/api/proctoring/{session_id}/review/',
-                            {'review_note': 'Checked the timeline.'}, format='json')
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data['status'], 'reviewed')
-        self.assertEqual(r.data['review_note'], 'Checked the timeline.')
+        for email in ('proc-inst@test.local', 'proc-judge@test.local'):
+            client = self.login(email)
+            listed = client.get('/api/proctoring/')
+            self.assertEqual(listed.status_code, 200)
+            self.assertEqual(listed.data['results'], [])
+            self.assertEqual(client.get(f'/api/proctoring/{session_id}/').status_code, 404)
+            self.assertEqual(client.post(
+                f'/api/proctoring/{session_id}/review/',
+                {'review_note': 'Manual review must not exist.'}, format='json').status_code, 404)
 
-    def test_high_risk_session_is_flagged_not_failed_on_end(self):
+    def test_high_risk_session_is_flagged_and_not_accepted_on_end(self):
         session_id = self.start().data['id']
         client = self.login('proc-learner@test.local')
         # MULTIPLE_FACES 20 + NO_FACE 15 + CAMERA_BLOCKED 15 + TAB_SWITCH 10 = 60.
@@ -166,6 +154,11 @@ class ProctoringTests(TestCase):
         r = client.post(f'/api/proctoring/{session_id}/end/', {}, format='json')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data['status'], 'flagged')
+        self.assertFalse(r.data['result_accepted'])
+        self.assertEqual(r.data['chances_used'], 1)
+        self.assertEqual(r.data['chances_remaining'], 2)
+        self.assertEqual({row['event_type']: row['points'] for row in r.data['reasons']},
+                         {'MULTIPLE_FACES': 20, 'NO_FACE': 15, 'CAMERA_BLOCKED': 15, 'TAB_SWITCH': 10})
 
     def test_proctoring_start_requires_exactly_one_target(self):
         learner = self.login('proc-learner@test.local')
@@ -237,25 +230,24 @@ class ProctoringTests(TestCase):
             'contest': self.contest.id, 'consent_given': True}, format='json')
         self.assertEqual(response.status_code, 400)
 
-        # Staff can inspect/review contest sessions; instructors only see
-        # sessions for their own course quizzes.
-        instructor = self.login('proc-inst@test.local')
-        listed = instructor.get('/api/proctoring/')
-        self.assertEqual(listed.status_code, 200)
-        self.assertNotIn(session.id, [row['id'] for row in listed.data['results']])
+        self.assertTrue(submitted.data['result_accepted'])
+        self.assertEqual(submitted.data['risk_score'], 0)
+        self.assertEqual(submitted.data['chance_number'], 1)
+        self.assertEqual(submitted.data['monitoring']['chances_remaining'], 2)
+        # Submission froze the session; browser follow-up end is idempotent.
         self.assertEqual(
             learner.post(f'/api/proctoring/{session.id}/end/', {}, format='json').status_code,
             200,
         )
+        # No instructor/judge queue and no manual review endpoint for anyone.
+        for email in ('proc-inst@test.local', 'proc-judge@test.local', 'proc-admin@test.local'):
+            self.assertEqual(self.login(email).post(
+                f'/api/proctoring/{session.id}/review/',
+                {'review_note': 'No manual review.'}, format='json').status_code, 404)
         admin = self.login('proc-admin@test.local')
         detail = admin.get(f'/api/proctoring/{session.id}/')
         self.assertEqual(detail.status_code, 200, detail.data)
         self.assertEqual(detail.data['contest_attempt'], submitted.data['id'])
-        reviewed = admin.post(
-            f'/api/proctoring/{session.id}/review/',
-            {'review_note': 'Contest timeline checked.'}, format='json')
-        self.assertEqual(reviewed.status_code, 200, reviewed.data)
-        self.assertEqual(reviewed.data['status'], 'reviewed')
 
     def test_instructor_creates_monitored_final_exam_with_options_and_links_attempt(self):
         instructor = self.login('proc-inst@test.local')
@@ -316,3 +308,106 @@ class ProctoringTests(TestCase):
         self.assertTrue(submit.data['answer_review'][0]['is_correct'])
         active_row = ProctoredExamSession.objects.get(pk=second_session.data['id'])
         self.assertEqual(active_row.quiz_attempt_id, submit.data['id'])
+
+    def _monitored_final(self):
+        self.quiz.is_final = True
+        self.quiz.monitor_exam = True
+        self.quiz.attempts_allowed = 3
+        self.quiz.pass_percentage = 50
+        self.quiz.save()
+        unit = Unit.objects.create(course=self.course, title='Unit 1', position=1)
+        lesson = Lesson.objects.create(
+            unit=unit, title='Lesson', content='Content', position=1, is_required=True)
+        enrollment = Enrollment.objects.get(learner=self.learner, course=self.course)
+        LessonProgress.objects.create(enrollment=enrollment, lesson=lesson, progress=100)
+        return self.quiz.questions.get()
+
+    def _submit_quiz_with_risk(self, client, question, high_risk=True):
+        started = client.post('/api/proctoring/', {
+            'quiz': self.quiz.id, 'consent_given': True}, format='json')
+        self.assertEqual(started.status_code, 201, started.data)
+        if high_risk:
+            events = client.post(f"/api/proctoring/{started.data['id']}/events/", {
+                'events': [{'event_type': 'MULTIPLE_FACES'}] * 3}, format='json')
+            self.assertEqual(events.data['risk_score'], 60)
+        return client.post(f'/api/quizzes/{self.quiz.id}/submit/', {
+            'answers': {str(question.id): 'b'}}, format='json')
+
+    def test_quiz_risk_60_rejected_then_retry_below_60_accepted_and_certificate_unlocked(self):
+        question = self._monitored_final()
+        learner = self.login('proc-learner@test.local')
+        rejected = self._submit_quiz_with_risk(learner, question, high_risk=True)
+        self.assertEqual(rejected.status_code, 200, rejected.data)
+        self.assertFalse(rejected.data['result_accepted'])
+        self.assertFalse(rejected.data['passed'])
+        self.assertEqual(rejected.data['risk_score'], 60)
+        self.assertEqual(rejected.data['monitoring']['chances_used'], 1)
+        self.assertEqual(rejected.data['monitoring']['chances_remaining'], 2)
+        self.assertEqual(rejected.data['monitoring']['reasons'][0]['points'], 60)
+        status = learner.get(f'/api/courses/{self.course.id}/certificate-status/')
+        self.assertFalse(status.data['final']['passed'])
+        self.assertFalse(status.data['eligible'])
+
+        accepted = self._submit_quiz_with_risk(learner, question, high_risk=False)
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertTrue(accepted.data['result_accepted'])
+        self.assertTrue(accepted.data['passed'])
+        self.assertEqual(accepted.data['chance_number'], 2)
+        status = learner.get(f'/api/courses/{self.course.id}/certificate-status/')
+        self.assertTrue(status.data['final']['passed'])
+        self.assertTrue(status.data['eligible'])
+
+    def test_quiz_three_rejected_chances_exhaust_further_attempts(self):
+        question = self._monitored_final()
+        learner = self.login('proc-learner@test.local')
+        for chance in (1, 2, 3):
+            rejected = self._submit_quiz_with_risk(learner, question, high_risk=True)
+            self.assertEqual(rejected.status_code, 200, rejected.data)
+            self.assertEqual(rejected.data['chance_number'], chance)
+            self.assertEqual(rejected.data['monitoring']['chances_remaining'], 3 - chance)
+        self.assertEqual(QuizAttempt.objects.filter(learner=self.learner, quiz=self.quiz, result_accepted=False).count(), 3)
+        blocked = learner.post('/api/proctoring/', {
+            'quiz': self.quiz.id, 'consent_given': True}, format='json')
+        self.assertEqual(blocked.status_code, 400)
+
+    def _submit_contest_with_risk(self, client, high_risk=True):
+        started = client.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(started.status_code, 201, started.data)
+        if high_risk:
+            client.post(f"/api/proctoring/{started.data['id']}/events/", {
+                'events': [{'event_type': 'MULTIPLE_FACES'}] * 3}, format='json')
+        return client.post(f'/api/contests/{self.contest.id}/submit/', {
+            'answers': {'q1': 'b'}}, format='json')
+
+    def test_contest_rejected_excluded_from_leaderboard_and_points_then_retry_accepted(self):
+        learner = self.login('proc-learner@test.local')
+        points_before = User.objects.get(pk=self.learner.pk).points
+        rejected = self._submit_contest_with_risk(learner, high_risk=True)
+        self.assertEqual(rejected.status_code, 200, rejected.data)
+        self.assertFalse(rejected.data['result_accepted'])
+        self.assertEqual(User.objects.get(pk=self.learner.pk).points, points_before)
+        leaderboard = learner.get(f'/api/contests/{self.contest.id}/leaderboard/')
+        self.assertEqual(leaderboard.status_code, 200, leaderboard.data)
+        rows = leaderboard.data.get('results', leaderboard.data) if isinstance(leaderboard.data, dict) else leaderboard.data
+        self.assertNotIn(self.learner.full_name, [row.get('learner') for row in rows])
+
+        accepted = self._submit_contest_with_risk(learner, high_risk=False)
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertTrue(accepted.data['result_accepted'])
+        self.assertEqual(accepted.data['chance_number'], 2)
+        self.assertEqual(User.objects.get(pk=self.learner.pk).points, points_before + 1)
+        leaderboard = learner.get(f'/api/contests/{self.contest.id}/leaderboard/')
+        rows = leaderboard.data.get('results', leaderboard.data) if isinstance(leaderboard.data, dict) else leaderboard.data
+        self.assertIn(self.learner.full_name, [row.get('learner') for row in rows])
+
+    def test_contest_three_rejected_chances_exhaust_further_attempts(self):
+        learner = self.login('proc-learner@test.local')
+        for chance in (1, 2, 3):
+            rejected = self._submit_contest_with_risk(learner, high_risk=True)
+            self.assertEqual(rejected.status_code, 200, rejected.data)
+            self.assertEqual(rejected.data['chance_number'], chance)
+        blocked = learner.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(blocked.status_code, 400)
+        self.assertFalse(ContestAttempt.objects.filter(contest=self.contest, learner=self.learner, result_accepted=True).exists())
