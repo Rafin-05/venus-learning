@@ -145,6 +145,47 @@ COURSE_POOL = [
     ('Geometry in Practice', 'Mathematics', 'geometry', 'Shapes, angles and measurement, with problems from everyday life.'),
 ]
 
+# Relevant thumbnail per COURSE_POOL title (collected 2026-12-09; Pexels photos).
+# Kept instructor-seed art stays .webp; everything else is a .jpg in /seed/courses/.
+COURSE_THUMBNAILS = {
+    'Academic Writing Skills': '/seed/courses/academic-writing-skills.jpg',
+    'Accounting Fundamentals': '/seed/courses/accounting-fundamentals.webp',
+    'Algebra Foundations': '/seed/courses/algebra-foundations.jpg',
+    'Bangla Literature Essentials': '/seed/courses/bangla-literature-essentials.jpg',
+    'Business Communication': '/seed/courses/business-communication.jpg',
+    'C Programming Essentials': '/seed/courses/c-programming-essentials.jpg',
+    'Calculus for Beginners': '/seed/courses/calculus-for-beginners.jpg',
+    'Colour and Typography': '/seed/courses/colour-and-typography.jpg',
+    'Creative Writing Workshop': '/seed/courses/creative-writing-workshop.jpg',
+    'Data Structures in Python': '/seed/courses/data-structures-in-python.jpg',
+    'Data Visualisation with Python': '/seed/courses/data-visualisation-with-python.jpg',
+    'Deep Learning Foundations': '/seed/courses/deep-learning-foundations.webp',
+    'Design Systems in Practice': '/seed/courses/design-systems-in-practice.jpg',
+    'Digital Marketing Basics': '/seed/courses/digital-marketing-basics.jpg',
+    'Discrete Mathematics': '/seed/courses/discrete-mathematics.jpg',
+    'E-commerce for Beginners': '/seed/courses/e-commerce-for-beginners.jpg',
+    'English Grammar in Use': '/seed/courses/english-grammar-in-use.jpg',
+    'English for Job Interviews': '/seed/courses/english-for-job-interviews.jpg',
+    'Entrepreneurship 101': '/seed/courses/entrepreneurship-101.jpg',
+    'Figma for Beginners': '/seed/courses/figma-for-beginners.jpg',
+    'Geometry in Practice': '/seed/courses/geometry-in-practice.jpg',
+    'Graphic Design Basics': '/seed/courses/graphic-design-basics.jpg',
+    'Introduction to Data Analysis': '/seed/courses/introduction-to-data-analysis.jpg',
+    'Java Programming Basics': '/seed/courses/java-programming-basics.jpg',
+    'JavaScript for the Web': '/seed/courses/javascript-for-the-web.jpg',
+    'Linear Algebra Essentials': '/seed/courses/linear-algebra-essentials.jpg',
+    'Machine Learning Basics': '/seed/courses/machine-learning-basics.jpg',
+    'Probability and Statistics': '/seed/courses/probability-and-statistics.jpg',
+    'Project Management Essentials': '/seed/courses/project-management-essentials.jpg',
+    'Python Foundations': '/seed/courses/python-foundations.jpg',
+    'SQL for Data Analysis': '/seed/courses/sql-for-data-analysis.jpg',
+    'Spoken English for Beginners': '/seed/courses/spoken-english-for-beginners.jpg',
+    'Statistics for Data Science': '/seed/courses/statistics-for-data-science.jpg',
+    'UI Design Fundamentals': '/seed/courses/ui-design-fundamentals.jpg',
+    'User Experience Research': '/seed/courses/user-experience-research.jpg',
+    'Web Development with HTML and CSS': '/seed/courses/web-development-with-html-and-css.jpg',
+}
+
 CATEGORY_CONTENT = {
     'Programming': {
         'outcomes': ['Write clear, working programs from scratch', 'Break a problem into small, testable pieces', 'Find and fix errors with a systematic approach'],
@@ -423,9 +464,15 @@ class Command(BaseCommand):
                         'description': description, 'category': category,
                         'level': rng.choice(['beginner', 'intermediate', 'advanced']),
                         'status': 'approved', 'is_free': True,
+                        'thumbnail': COURSE_THUMBNAILS[title],
                         'outcomes': content['outcomes'],
                         'target_audience': f'Beginners and intermediate learners interested in {topic}.',
                     })
+                # get_or_create does not refresh existing rows: re-seeding
+                # still updates the thumbnail to the relevant one.
+                if course.thumbnail != COURSE_THUMBNAILS[title]:
+                    course.thumbnail = COURSE_THUMBNAILS[title]
+                    course.save(update_fields=['thumbnail'])
                 courses.append(course)
         courses.sort(key=lambda course: course.id)
 
