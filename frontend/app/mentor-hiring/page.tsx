@@ -196,14 +196,13 @@ export default function MentorHiring() {
             <p><b>Wallet cost: {money(bookingTotal(mentor))}</b> <span className="muted">({money(mentor.hourly_rate)} × {form.duration}h — paid from your Finance balance only after the session)</span></p>
             <div className="actions"><button className="btn btn-primary" disabled={busy}>Confirm request</button><button type="button" className="btn btn-ghost" onClick={() => setSelectedMentor(null)}>Back to mentors</button></div>
           </form></section>; })()}
-        <div className="cards">
-          {mentors.filter(mentor => mentor.user !== user?.id).map(mentor => <article className="course-card" key={mentor.id}><div className="course-body">
+        <div className="cards mentor-cards">
+          {mentors.filter(mentor => mentor.user !== user?.id).map(mentor => <article className="course-card mentor-card" key={mentor.id}><div className="course-body mentor-card-body">
             <div className="mentor-card-head"><MentorAvatar mentor={mentor} large/><span className="tag">{money(mentor.hourly_rate)} / hour</span></div>
-            <h3>{mentor.mentor_name}</h3>
-            <p><Link href={`/instructors/${mentor.user}`} className="text-link">View full profile →</Link></p>
-            <p><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
-            <p><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
-            {user?.role === 'learner' && <button className="btn btn-primary" onClick={() => setSelectedMentor(mentor)}>Request</button>}
+            <h3 className="mentor-card-name">{mentor.mentor_name}</h3>
+            <p className="mentor-card-detail"><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
+            <p className="mentor-card-detail"><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
+            <div className="mentor-card-actions"><Link href={`/instructors/${mentor.user}`} className="btn btn-ghost">View profile</Link>{user?.role === 'learner' && <button className="btn btn-primary" onClick={() => setSelectedMentor(mentor)}>Request</button>}</div>
           </div></article>)}
         </div>
         {!mentors.length && <LearnerEmpty>No mentors are available yet.</LearnerEmpty>}
