@@ -1,7 +1,6 @@
 import io
 import uuid
 import warnings
-from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.http import FileResponse, Http404
@@ -98,7 +97,14 @@ class AssetUploadView(APIView):
             with transaction.atomic():
                 asset.file.save(uuid.uuid4().hex, file, save=False)
                 asset.save()
-                url = f'{settings.FRONTEND_URL}/api/uploads/{asset.id}/content/'
+                # Store a same-origin relative URL. The previous absolute
+                # URL baked FRONTEND_URL into the value, so an avatar broke
+                # whenever the page origin differed from it (127.0.0.1 vs
+                # localhost, a LAN address, or a live site): the browser
+                # refused the cross-origin http image under the page CSP. A
+                # relative URL always loads from the same origin that
+                # served the page.
+                url = f'/api/uploads/{asset.id}/content/'
                 if purpose == 'avatar':
                     request.user.profile_pic = url
                     request.user.save(update_fields=['profile_pic'])

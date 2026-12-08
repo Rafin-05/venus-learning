@@ -9,6 +9,7 @@ import SuccessMessage from '../../components/SuccessMessage';
 import FocusBadge from '../../components/FocusBadge';
 import AssetUpload from '../../components/AssetUpload';
 import {api, patch, post, type InstructorProfile, type ProfileSummary, type User} from '../../lib/api';
+import {avatarSource, nameInitials} from '../../lib/avatar';
 import {LearnerError, LearnerLoading, LearnerEmpty} from '../../components/LearnerStates';
 
 function localTime(value: string) {
@@ -26,6 +27,8 @@ export default function Profile() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarSrc = avatarSource(user?.profile_pic);
 
   useEffect(() => {
     Promise.all([api<User>('/profile/'), api<ProfileSummary>('/profile/summary/')])
@@ -76,7 +79,7 @@ export default function Profile() {
       <DashboardHero title={`Congratulations, ${user.full_name.split(/\s+/)[0]}!`} value={heroValue} valueLabel={heroLabel} note={heroNote} ctaLabel={heroCta.label} ctaHref={heroCta.href} />
       <section className="panel form-panel">
         <div className="profile-head">
-          <div className="avatar large">{user.profile_pic ? <img src={user.profile_pic} alt="Your profile" style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : form.full_name.slice(0, 2).toUpperCase()}</div>
+          <div className="avatar large">{avatarSrc && !avatarFailed ? <img src={avatarSrc} alt="Your profile" onError={() => setAvatarFailed(true)} style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : nameInitials(form.full_name)}</div>
           <div>
             <h2>{user.full_name}</h2>
             {user.title && <p><b>{user.title}</b></p>}
@@ -85,8 +88,8 @@ export default function Profile() {
             {user.expertise && <p className="muted">Expertise: {user.expertise}</p>}
           </div>
         </div>
-        <AssetUpload purpose="avatar" onUploaded={url => setUser({...user, profile_pic: url})} />
-        <p className="muted">Upload a square photo. It is shown on your profile, your courses and, for instructors, your public instructor page.</p>
+        <AssetUpload purpose="avatar" onUploaded={url => { setAvatarFailed(false); setUser({...user, profile_pic: url}); }} />
+        <p className="muted">Upload a square photo. It is shown on your profile, your courses, in the hero on your learner dashboard and, for instructors, your public instructor page.</p>
       </section>
 
       <div className="statgrid profile-stats">

@@ -45,10 +45,10 @@ export default function JudgeOverview() {
     {!stats && !error ? <VenusLoading label="Loading judge overview…"/> : <div className="portal-dashboard">
       <DashboardHero title={pendingCourses > 0 ? `Congratulations — ${pendingCourses} item${pendingCourses === 1 ? '' : 's'} waiting for you.` : 'All caught up — nothing waiting for you.'} value={`${pendingCourses}`} valueLabel="courses awaiting your decision" note={`${coursesReviewed} course decision${coursesReviewed === 1 ? '' : 's'} recorded · ${hackathonsAwaiting} hackathon${hackathonsAwaiting === 1 ? '' : 's'} to judge · ${resultsSubmitted} result${resultsSubmitted === 1 ? '' : 's'} sent to Admin.`} ctaLabel="Open queue" ctaHref="/judge/courses" />
       <div className="portal-kpis">
-        <div className="portal-kpi is-cyan"><span className="portal-kpi-icon"><ClipboardList aria-hidden="true" size={27}/></span><div><small>Pending courses</small><b>{pendingCourses}</b><p>Awaiting your decision</p></div></div>
-        <div className="portal-kpi is-emerald"><span className="portal-kpi-icon"><BookCheck aria-hidden="true" size={27}/></span><div><small>Courses reviewed</small><b>{coursesReviewed}</b><p>Your recorded decisions</p></div></div>
-        <div className="portal-kpi is-amber"><span className="portal-kpi-icon"><Trophy aria-hidden="true" size={27}/></span><div><small>Hackathons to judge</small><b>{hackathonsAwaiting}</b><p>Ended, result not sent</p></div></div>
-        <div className="portal-kpi is-rose"><span className="portal-kpi-icon"><Send aria-hidden="true" size={27}/></span><div><small>Results sent to admin</small><b>{resultsSubmitted}</b><p>Admin publishes final results</p></div></div>
+        <div className="portal-kpi is-cyan"><small>Pending courses</small><div className="portal-kpi-row"><span className="portal-kpi-icon"><ClipboardList aria-hidden="true" size={27}/></span><div className="portal-kpi-value"><b>{pendingCourses}</b><p>Awaiting your decision</p></div></div></div>
+        <div className="portal-kpi is-emerald"><small>Courses reviewed</small><div className="portal-kpi-row"><span className="portal-kpi-icon"><BookCheck aria-hidden="true" size={27}/></span><div className="portal-kpi-value"><b>{coursesReviewed}</b><p>Your recorded decisions</p></div></div></div>
+        <div className="portal-kpi is-amber"><small>Hackathons to judge</small><div className="portal-kpi-row"><span className="portal-kpi-icon"><Trophy aria-hidden="true" size={27}/></span><div className="portal-kpi-value"><b>{hackathonsAwaiting}</b><p>Ended, result not sent</p></div></div></div>
+        <div className="portal-kpi is-rose"><small>Results sent to admin</small><div className="portal-kpi-row"><span className="portal-kpi-icon"><Send aria-hidden="true" size={27}/></span><div className="portal-kpi-value"><b>{resultsSubmitted}</b><p>Admin publishes final results</p></div></div></div>
       </div>
 
       <div className="portal-dashboard-grid is-even">

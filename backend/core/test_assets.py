@@ -47,6 +47,25 @@ class AssetWorkflowTests(APITestCase):
         self.assertEqual(result['Content-Type'], 'image/png')
         b''.join(result.streaming_content)
 
+    def test_avatar_url_is_relative_and_displays_anonymously(self):
+        # Regression test for an avatar that uploaded fine but never
+        # displayed: the stored URL used to bake FRONTEND_URL into an
+        # absolute URL (broken whenever the page origin differed), and the
+        # image response carried the document `sandbox` CSP. Uploads now
+        # store a same-origin relative URL and image responses omit it.
+        self.client.force_authenticate(self.user)
+        response = self.client.post('/api/uploads/', {'purpose': 'avatar', 'file': self.image()})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['url'], f"/api/uploads/{response.data['id']}/content/")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.profile_pic, response.data['url'])
+        self.client.force_authenticate(None)
+        result = self.client.get(response.data['url'])
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result['Content-Type'], 'image/png')
+        self.assertNotIn('sandbox', result.get('Content-Security-Policy', ''))
+        b''.join(result.streaming_content)
+
     def test_metadata_is_removed(self):
         self.client.force_authenticate(self.user)
         response = self.client.post('/api/uploads/', {'purpose':'avatar', 'file':self.image(metadata=True)})

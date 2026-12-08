@@ -3,6 +3,7 @@ import {use, useEffect, useState} from 'react';
 import Link from 'next/link';
 import PortalShell from '../../../components/PortalShell';
 import {api, type InstructorProfile} from '../../../lib/api';
+import {avatarSource, nameInitials} from '../../../lib/avatar';
 import {LearnerError, LearnerLoading, LearnerEmpty} from '../../../components/LearnerStates';
 
 export default function InstructorProfilePage({params}: {params: Promise<{id: string}>}) {
@@ -19,6 +20,8 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
   }, [id]);
 
   const instructor = data?.user;
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarSrc = instructor ? avatarSource(instructor.profile_pic) : '';
   const courses = data?.courses || [];
   const mentor = data?.mentor_profile;
 
@@ -26,7 +29,7 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
     {loading ? <LearnerLoading label="Loading instructor profile…" /> : error || !data || !instructor ? <LearnerError message={error || 'This instructor profile is not available.'} retry={() => window.location.reload()} /> : <>
       <section className="panel form-panel">
         <div className="profile-head">
-          <div className="avatar large">{instructor.profile_pic ? <img src={instructor.profile_pic} alt={instructor.full_name} style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : instructor.full_name.slice(0, 2).toUpperCase()}</div>
+          <div className="avatar large">{avatarSrc && !avatarFailed ? <img src={avatarSrc} alt={instructor.full_name} onError={() => setAvatarFailed(true)} style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} /> : nameInitials(instructor.full_name)}</div>
           <div>
             <h2>{instructor.full_name}</h2>
             {instructor.title && <p><b>{instructor.title}</b></p>}
