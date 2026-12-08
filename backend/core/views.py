@@ -1594,11 +1594,19 @@ class ContestViewSet(viewsets.ModelViewSet):
         if not contest.questions:
             raise ValidationError('The contest has no questions.')
         answers = validated_answers(request.data.get('answers'), contest.questions)
+        active_proctor = ProctoredExamSession.objects.filter(
+            learner=request.user, contest=contest, status='active'
+        ).order_by('-started_at', '-id').first()
+        if not active_proctor:
+            raise PermissionDenied('The contest must be taken with camera monitoring.')
         score = sum(answers.get(str(question['id'])) == question['correct_answer'] for question in contest.questions)
         try:
             with transaction.atomic():
                 User.objects.select_for_update().get(pk=request.user.pk)
                 attempt = ContestAttempt.objects.create(contest=contest, learner=request.user, score=score, total=len(contest.questions), percentage=score*100/len(contest.questions), answers=answers)
+                if active_proctor.contest_attempt_id is None:
+                    active_proctor.contest_attempt = attempt
+                    active_proctor.save(update_fields=['contest_attempt'])
                 User.objects.filter(pk=request.user.pk).update(points=F('points') + score)
         except IntegrityError:
             return Response({'detail': 'This contest has already been submitted.'}, status=409)

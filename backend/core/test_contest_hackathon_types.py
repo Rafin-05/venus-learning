@@ -170,6 +170,8 @@ class ContestHackathonTypeTests(APITestCase):
         response = self.client.get(f'/api/contests/{self.contest.id}/hackathon-submissions/')
         self.assertEqual(response.status_code, 400)
 
+        started = self.client.post('/api/proctoring/', {'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(started.status_code, 201, started.data)
         response = self.client.post(f'/api/contests/{self.contest.id}/submit/', {'answers': {'q1': 'b'}}, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['score'], 1)
@@ -177,6 +179,8 @@ class ContestHackathonTypeTests(APITestCase):
 
     def test_admin_publishes_contest_but_hackathon_needs_judge_result_first(self):
         self.client.force_authenticate(self.learner)
+        started = self.client.post('/api/proctoring/', {'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(started.status_code, 201, started.data)
         response = self.client.post(f'/api/contests/{self.contest.id}/submit/', {'answers': {'q1': 'b'}}, format='json')
         self.assertEqual(response.status_code, 200)
         response = self.client.post(f'/api/contests/{self.hackathon.id}/hackathon-submissions/', self.project(), format='json')

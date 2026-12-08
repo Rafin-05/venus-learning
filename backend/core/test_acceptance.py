@@ -311,6 +311,10 @@ class ContestAndAuthTests(AcceptanceBase):
         self.assertEqual(self.client.get(f"/api/contests/{c.id}/leaderboard/").status_code, 200)
         c2 = self.contest()
         body = {"answers": {"q1": "a"}}
+        self.assertEqual(
+            self.post("/api/proctoring/", {"contest": c2.id, "consent_given": True}, user=self.learner).status_code,
+            201,
+        )
         first = self.post(f"/api/contests/{c2.id}/submit/", body, user=self.learner)
         second = self.post(f"/api/contests/{c2.id}/submit/", body, user=self.learner)
         self.assertIn(first.status_code, (200, 201)); self.assertEqual(second.status_code, 409)
