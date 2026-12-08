@@ -732,6 +732,29 @@ body::after{opacity:.32}
 .portal-kpi b.is-money{font-size:clamp(26px,2.2vw,36px);white-space:nowrap}
 .portal-kpi p{margin:9px 0 0;color:#cbd5e1;font-size:14px;line-height:1.4}
 .portal-kpi p a{color:#fbbf24;font-weight:800}
+/* Learner KPI cards — clean number only, equal size. The detail that used
+   to sit under each number now lives behind a small boxed "i" button
+   that opens a popup. */
+.portal-kpi>div{flex:1}
+.portal-kpi-info{position:absolute;top:14px;right:14px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.06);color:#dbeafe;font-family:Georgia,serif;font-size:15px;font-style:italic;font-weight:700;line-height:1;cursor:pointer}
+.portal-kpi-info:hover,.portal-kpi-info:focus-visible{background:rgba(167,139,250,.35);color:#fff;outline:none}
+.kpi-info-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(7,11,26,.72)}
+.kpi-info-modal{position:relative;width:min(420px,100%);padding:28px;border:1px solid rgba(167,139,250,.28);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.kpi-info-modal h3{margin:0 0 10px;font-size:20px}
+.kpi-info-modal p{margin:0;color:#cbd5e1;font-size:15px;line-height:1.55}
+.kpi-info-modal .text-link{display:inline-block;margin-top:12px}
+.kpi-info-close{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.06);color:#dbeafe;cursor:pointer}
+.kpi-info-close:hover,.kpi-info-close:focus-visible{background:rgba(167,139,250,.35);color:#fff;outline:none}
+/* Learning progress legend — stacked under the donut, one column per
+   stage, dot + full label on one line and the count below it, so no
+   label is clipped or underlined. Scoped to the learner panel only. */
+.portal-donut-stacked{flex-direction:column;align-items:flex-start}
+.portal-donut-stacked .portal-legend{width:100%}
+.portal-legend-stacked{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.portal-legend-stacked li{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.portal-legend-label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
+.portal-legend-dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.portal-legend-stacked b{margin:0;color:var(--text);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
 .portal-dashboard-grid{display:grid;gap:18px;align-items:start}
 .portal-dashboard-grid.is-wide-left{grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr)}
 .portal-dashboard-grid.is-even{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -805,16 +828,21 @@ body::after{opacity:.32}
 /* Stat-tile spark bars — tiny real-data bars under a KPI value. */
 .portal-kpi-spark{display:flex;align-items:flex-end;gap:4px;height:28px;margin-top:12px}
 .portal-kpi-spark i{flex:0 0 8px;height:50%;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.35))}
-/* Vertical bar report — the Revenue Report panel, one bar per value. */
+/* Vertical bar report — the Revenue Report panel, one bar per value.
+   Polished (2026-12-08): violet top accent, taller bars with a glow and
+   a hover lift, bolder value labels, same data — one bar per course. */
+.report-bars-panel{position:relative;overflow:hidden}
+.report-bars-panel:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#8b5cf6,#d946ef,#f59e0b)}
 .report-bars-panel{min-width:0}
 .report-bars-total{text-align:right}
 .report-bars-total b{display:block;font-size:clamp(24px,2.2vw,30px);line-height:1;font-variant-numeric:tabular-nums}
 .report-bars-total small{color:var(--muted);font-size:12px;font-weight:700}
-.report-bars{display:flex;align-items:flex-end;gap:10px;min-height:190px;padding:18px 4px 0}
+.report-bars{display:flex;align-items:flex-end;gap:10px;min-height:210px;padding:22px 4px 0}
 .report-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
-.report-bar>b{font-size:13px;font-variant-numeric:tabular-nums}
-.report-bar-track{flex:1;display:flex;align-items:flex-end;width:100%;max-width:34px;height:130px}
-.report-bar-track i{display:block;width:100%;border-radius:6px 6px 3px 3px;transition:height .3s ease}
+.report-bar>b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.report-bar-track{flex:1;display:flex;align-items:flex-end;width:100%;max-width:36px;height:148px}
+.report-bar-track i{display:block;width:100%;border-radius:8px 8px 3px 3px;box-shadow:0 8px 20px rgba(124,58,237,.35);transition:height .3s ease,filter .2s ease}
+.report-bar:hover .report-bar-track i{filter:brightness(1.2)}
 .report-bar-track i.is-violet{background:linear-gradient(180deg,#a78bfa,#7c3aed)}
 .report-bar-track i.is-emerald{background:linear-gradient(180deg,#34d399,#059669)}
 .report-bar-track i.is-amber{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
