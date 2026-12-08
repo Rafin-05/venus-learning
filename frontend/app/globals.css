@@ -676,13 +676,25 @@ body::after{opacity:.32}
 .instructor-donut>div{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:#11142f;text-align:center}
 .instructor-donut b{font-size:24px;line-height:1}
 .instructor-donut small{margin-top:4px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
-.instructor-progress-legend{display:grid;gap:13px;margin:0;padding:0;list-style:none;color:var(--muted)}
-.instructor-progress-legend li{display:flex;align-items:center;gap:9px}
-.instructor-progress-legend li span{width:11px;height:11px;border-radius:50%}
+/* Learner-progress legend (instructor): stacked, one line, clickable —
+   same pattern as the learner portal legend. The old generic rule
+   `.instructor-progress-legend li span` sized EVERY span in a row to
+   11px, which would squeeze a label the same way 13e739f fixed for
+   `.portal-legend`; only the dot span is 11px now, the label flexes
+   full-width on one line with ellipsis if ever squeezed. */
+.instructor-progress-legend{display:grid;gap:10px;flex:1;min-width:0;margin:0;padding:0;list-style:none;color:var(--muted)}
+.instructor-progress-legend li{display:block;min-width:0}
+.instructor-progress-row{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+.instructor-progress-row:hover{background:rgba(255,255,255,.05)}
+.instructor-progress-row:focus-visible{outline:2px solid rgba(167,139,250,.7);outline-offset:2px}
+.instructor-progress-row.is-selected{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.14);color:var(--text)}
+.instructor-progress-row b{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
+.instructor-progress-label{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:13px;font-weight:700}
+.instructor-progress-dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
 .instructor-progress-legend .is-completed{background:#10b981}
 .instructor-progress-legend .is-progress{background:#f59e0b}
 .instructor-progress-legend .is-not-started{background:#64748b}
-.instructor-progress-legend b{margin-left:auto;color:var(--text)}
+.instructor-progress-detail{margin:12px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
 .instructor-activity{display:grid;margin:0;padding:0;list-style:none}
 .instructor-activity li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:11px;align-items:center;padding:11px 0;border-top:1px solid rgba(255,255,255,.08)}
 .instructor-activity li:first-child{border-top:0;padding-top:2px}
@@ -742,8 +754,8 @@ body::after{opacity:.32}
 /* Learner KPI cards — clean number only, equal size. The detail that used
    to sit under each number now lives behind a small boxed "i" button
    that opens a popup. */
-.portal-kpi-info{position:absolute;top:14px;right:14px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.06);color:#dbeafe;font-family:Georgia,serif;font-size:15px;font-style:italic;font-weight:700;line-height:1;cursor:pointer}
-.portal-kpi-info:hover,.portal-kpi-info:focus-visible{background:rgba(167,139,250,.35);color:#fff;outline:none}
+.portal-kpi-info,.instructor-kpi-info{position:absolute;top:14px;right:14px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.06);color:#dbeafe;font-family:Georgia,serif;font-size:15px;font-style:italic;font-weight:700;line-height:1;cursor:pointer}
+.portal-kpi-info:hover,.portal-kpi-info:focus-visible,.instructor-kpi-info:hover,.instructor-kpi-info:focus-visible{background:rgba(167,139,250,.35);color:#fff;outline:none}
 .kpi-info-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(7,11,26,.72)}
 .kpi-info-modal{position:relative;width:min(420px,100%);padding:28px;border:1px solid rgba(167,139,250,.28);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.5)}
 .kpi-info-modal h3{margin:0 0 10px;font-size:20px}
