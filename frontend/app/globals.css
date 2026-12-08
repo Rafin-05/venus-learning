@@ -974,17 +974,29 @@ html[data-theme="light"] body{background:#f8f7fc}
 html[data-theme="light"] body::before,html[data-theme="light"] body::after{display:none}
 
 /* Theme toggle symbol (sun / moon) in the floating pill nav. */
-.theme-toggle{flex:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--glass-line);border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+.theme-toggle{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--glass-line);border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
 .theme-toggle:hover{color:var(--text);background:rgba(255,255,255,.12);border-color:var(--accent)}
 .theme-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 html[data-theme="light"] .theme-toggle{background:rgba(124,58,237,.07)}
 html[data-theme="light"] .theme-toggle:hover{background:rgba(124,58,237,.13)}
+/* Theme toggle sits at the far right end of the nav, beside Sign in /
+   Sign out — a distinct corner option, separated from the auth controls
+   by a thin divider, in both themes. It stays visible on mobile (it is a
+   button, not a nav link, so the <=780px link-hiding rule does not hide
+   it) and shrinks slightly at <=560px so it never crowds Sign out, Log in
+   or the search magnifier. */
+.navlinks .theme-toggle{margin-left:12px}
+.navlinks .theme-toggle::before{content:'';position:absolute;left:-9px;top:50%;transform:translateY(-50%);width:1px;height:24px;background:var(--glass-line)}
+@media(max-width:560px){.navlinks .theme-toggle{margin-left:8px}.theme-toggle{width:34px;height:34px}.navlinks .theme-toggle::before{left:-6px;height:20px}}
 
 /* Navigation — white glass pill, same shape and violet active pill. */
 html[data-theme="light"] .nav{background:rgba(255,255,255,.88);border-color:var(--glass-line);box-shadow:0 10px 28px rgba(34,26,53,.10)}
 html[data-theme="light"] .navlinks>a{color:var(--muted)}
 html[data-theme="light"] .navlinks>a:hover{color:var(--text);background:rgba(124,58,237,.08)}
 html[data-theme="light"] .navlinks>a[aria-current="page"]{color:#fff}
+/* Same guard for the top nav: hovering its filled violet active pill in
+   light mode must keep the pill and white text, not a pale wash. */
+html[data-theme="light"] .navlinks>a[aria-current="page"]:hover,html[data-theme="light"] .navlinks>a[aria-current="page"]:focus-visible{background:linear-gradient(135deg,#7c3aed,#8b5cf6);color:#fff;box-shadow:0 8px 24px rgba(124,58,237,.48),inset 0 -3px 0 rgba(255,255,255,.55)}
 
 /* Panels and cards — white, one soft offset shadow, violet-tinted edge. */
 html[data-theme="light"] .course-card,html[data-theme="light"] .panel,html[data-theme="light"] .learning-card,html[data-theme="light"] .contest-card,html[data-theme="light"] .contest-hero,html[data-theme="light"] .welcome-strip,html[data-theme="light"] .finance-band,html[data-theme="light"] .stat,html[data-theme="light"] .auth,html[data-theme="light"] .video-progress,html[data-theme="light"] .video-placeholder,html[data-theme="light"] .table{background:#ffffff;border-color:var(--line);box-shadow:0 12px 30px rgba(34,26,53,.08)}
@@ -999,10 +1011,17 @@ html[data-theme="light"] .panel.certificate{color:#1a2b3c;background-color:#f4ef
 /* Sidebar — white glass, violet-soft hover, filled violet active pill. */
 html[data-theme="light"] .side{background:rgba(255,255,255,.92);border-color:var(--line);box-shadow:0 14px 32px rgba(34,26,53,.08)}
 html[data-theme="light"] .side a{color:var(--muted)}
-html[data-theme="light"] .side a:hover,html[data-theme="light"] .side a:focus-visible{background:rgba(124,58,237,.08);color:var(--text)}
+html[data-theme="light"] .side a:hover,html[data-theme="light"] .side a:focus-visible{background:rgba(124,58,237,.14);color:var(--text)}
 html[data-theme="light"] .side-ic{background:#f1edf9;color:#5b5470}
-html[data-theme="light"] .side a:hover .side-ic,html[data-theme="light"] .side a:focus-visible .side-ic{background:rgba(124,58,237,.18);color:#4c1d95}
+html[data-theme="light"] .side a:hover .side-ic,html[data-theme="light"] .side a:focus-visible .side-ic{background:rgba(124,58,237,.22);color:#4c1d95}
 html[data-theme="light"] .side a.active,html[data-theme="light"] .portal .side a.active{color:#fff}
+/* Light theme: hovering the already-active side-menu item must NOT strip
+   its filled violet pill. The light hover rule above outranks the active
+   gradient, so without this the label stayed white (#fff from the active
+   rule) on a near-white pale wash — unreadable. Keep the violet pill,
+   white label and translucent-white icon chip on active+hover/focus. */
+html[data-theme="light"] .portal .side a.active:hover,html[data-theme="light"] .portal .side a.active:focus-visible{background:linear-gradient(90deg,#7c3aed,#8b5cf6);color:#fff;box-shadow:0 10px 26px rgba(124,58,237,.42)}
+html[data-theme="light"] .portal .side a.active:hover .side-ic,html[data-theme="light"] .portal .side a.active:focus-visible .side-ic{background:rgba(255,255,255,.20);color:#fff}
 
 /* Hero — the dark Milky Way photo is replaced by the bright generated
    students photo (public/venus-light-hero.webp), with a light wash so
