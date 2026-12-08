@@ -15,7 +15,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Avg, F, Q
+from django.db.models import Avg, Count, Exists, F, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -29,7 +29,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .asset_models import UploadedAsset
-from .mentor_models import MentorProfile, MentorSession
+from .mentor_models import MentorProfile, MentorSession, Wallet
 from .mentor_serializers import MentorProfileSerializer, MentorSessionSerializer
 from .models import *
 from .proctor_models import ProctoredExamSession
@@ -1776,7 +1776,112 @@ class DashboardView(APIView):
         if judge(user):
             return Response({'pending_courses': Course.objects.filter(status='pending').count(), 'courses_reviewed': CourseReview.objects.filter(reviewer=user, decision__in=('approved', 'rejected', 'changes_requested')).count(), 'hackathons_awaiting_judging': Contest.objects.filter(event_type='hackathon', ends_at__lte=timezone.now(), result_published=False, judge_result_submitted_at__isnull=True).count(), 'hackathon_results_submitted': Contest.objects.filter(judge_result_submitted_by=user).count()})
         if approved(user):
-            return Response({'courses': Course.objects.filter(instructor=user).count(), 'students': Enrollment.objects.filter(course__instructor=user).values('learner').distinct().count(), 'lessons': Lesson.objects.filter(unit__course__instructor=user).count(), 'reviews': Rating.objects.filter(course__instructor=user).count()})
+            courses = Course.objects.filter(instructor=user)
+            enrollments = Enrollment.objects.filter(course__instructor=user)
+            ratings = Rating.objects.filter(course__instructor=user)
+            enrollment_count = enrollments.count()
+            completed_count = enrollments.filter(completed_at__isnull=False).count()
+            progressed = enrollments.filter(completed_at__isnull=True).annotate(
+                has_progress=Exists(LessonProgress.objects.filter(
+                    enrollment=OuterRef('pk'),
+                ).filter(Q(progress__gt=0) | Q(completed_at__isnull=False)))
+            )
+            in_progress_count = progressed.filter(has_progress=True).count()
+
+            now = timezone.localtime(timezone.now())
+            trend = []
+            for offset in range(5, -1, -1):
+                month_index = now.year * 12 + now.month - 1 - offset
+                year, month = divmod(month_index, 12)
+                month += 1
+                trend.append({
+                    'month': f'{year:04d}-{month:02d}',
+                    'enrollments': enrollments.filter(
+                        enrolled_at__year=year, enrolled_at__month=month,
+                    ).count(),
+                })
+
+            enrollment_by_course = {
+                row['course_id']: row for row in enrollments.values('course_id').annotate(
+                    total=Count('id'),
+                    completed=Count('id', filter=Q(completed_at__isnull=False)),
+                )
+            }
+            rating_by_course = {
+                row['course_id']: row for row in ratings.values('course_id').annotate(
+                    average=Avg('rating'), total=Count('id'),
+                )
+            }
+            course_performance = []
+            for course in courses:
+                enrollment = enrollment_by_course.get(course.id, {})
+                rating = rating_by_course.get(course.id, {})
+                total = enrollment.get('total', 0)
+                completed = enrollment.get('completed', 0)
+                course_performance.append({
+                    'id': course.id,
+                    'title': course.title,
+                    'enrollments': total,
+                    'completed': completed,
+                    'completion_rate': round(completed * 100 / total, 1) if total else 0,
+                    'average_rating': round(rating['average'], 2) if rating.get('average') is not None else None,
+                    'reviews': rating.get('total', 0),
+                })
+            course_performance.sort(
+                key=lambda item: (-item['enrollments'], item['title'].lower(), item['id'])
+            )
+
+            activity = []
+            for enrollment in enrollments.select_related('learner', 'course').order_by('-enrolled_at', '-id')[:6]:
+                activity.append({
+                    'type': 'enrollment',
+                    'learner_name': enrollment.learner.full_name,
+                    'course_title': enrollment.course.title,
+                    'detail': 'enrolled in',
+                    'created_at': enrollment.enrolled_at,
+                })
+            for rating in ratings.select_related('learner', 'course').order_by('-created_at', '-id')[:6]:
+                activity.append({
+                    'type': 'rating',
+                    'learner_name': rating.learner.full_name,
+                    'course_title': rating.course.title,
+                    'detail': f'rated {rating.rating}/5',
+                    'created_at': rating.created_at,
+                })
+            quiz_attempts = QuizAttempt.objects.filter(
+                quiz__course__instructor=user,
+            ).select_related('learner', 'quiz', 'quiz__course').order_by('-created_at', '-id')[:6]
+            for attempt in quiz_attempts:
+                activity.append({
+                    'type': 'quiz',
+                    'learner_name': attempt.learner.full_name,
+                    'course_title': attempt.quiz.course.title,
+                    'detail': f'submitted “{attempt.quiz.title}” ({attempt.percentage}%)',
+                    'created_at': attempt.created_at,
+                })
+            activity.sort(key=lambda item: item['created_at'], reverse=True)
+
+            wallet = Wallet.objects.filter(user=user).first()
+            average_rating = ratings.aggregate(value=Avg('rating'))['value']
+            return Response({
+                'courses': courses.count(),
+                'students': enrollments.values('learner').distinct().count(),
+                'lessons': Lesson.objects.filter(unit__course__instructor=user).count(),
+                'reviews': ratings.count(),
+                'enrollments': enrollment_count,
+                'completed_enrollments': completed_count,
+                'completion_rate': round(completed_count * 100 / enrollment_count, 1) if enrollment_count else 0,
+                'average_rating': round(average_rating, 2) if average_rating is not None else None,
+                'wallet_balance': str(wallet.balance) if wallet else '0.00',
+                'enrollment_trend': trend,
+                'learner_progress': {
+                    'completed': completed_count,
+                    'in_progress': in_progress_count,
+                    'not_started': enrollment_count - completed_count - in_progress_count,
+                },
+                'course_performance': course_performance[:6],
+                'recent_activity': activity[:6],
+            })
         return Response({'enrollments': Enrollment.objects.filter(learner=user).count(), 'certificates': Certificate.objects.filter(learner=user).count(), 'points': user.points, 'streak': user.current_streak})
 
 
