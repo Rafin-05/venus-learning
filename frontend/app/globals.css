@@ -759,15 +759,15 @@ body::after{opacity:.32}
    real number in the detail line below. Scoped to the learner panel
    only. */
 .portal-donut-stacked{flex-direction:column;align-items:flex-start}
-.portal-donut-stacked .portal-legend{width:100%}
+.portal-donut-stacked .portal-legend{width:100%;min-width:0}
 .portal-legend.portal-legend-stacked{display:grid;gap:10px;grid-template-columns:1fr}
-.portal-legend.portal-legend-stacked li{display:block}
-.portal-legend-row{display:flex;align-items:center;gap:9px;width:100%;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+.portal-legend.portal-legend-stacked li{display:block;min-width:0}
+.portal-legend-row{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;text-align:left}
 .portal-legend-row:hover{background:rgba(255,255,255,.05)}
 .portal-legend-row:focus-visible{outline:2px solid rgba(167,139,250,.7);outline-offset:2px}
 .portal-legend-row.is-selected{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.14);color:var(--text)}
-.portal-legend-row b{margin-left:auto;color:var(--text);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
-.portal-legend-label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:none}
+.portal-legend-row b{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
+.portal-legend-label{display:flex;align-items:center;gap:8px;flex:1 1 auto;width:auto;height:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:13px;font-weight:700;text-decoration:none}
 .portal-legend-dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
 .portal-legend-detail{margin:12px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
 .portal-dashboard-grid{display:grid;gap:18px;align-items:start}
@@ -776,6 +776,8 @@ body::after{opacity:.32}
 .portal-dashboard-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .portal-panel{min-width:0}
 .portal-panel .panel-head p{margin:4px 0 0}
+.portal-panel .panel-head>div{min-width:0}
+.portal-panel .panel-head svg{flex:0 0 auto}
 .portal-bars{display:grid;gap:16px}
 .portal-bar-row{display:grid;grid-template-columns:minmax(118px,.9fr) minmax(110px,1.35fr) auto;gap:13px;align-items:center}
 .portal-bar-row b,.portal-bar-row small{display:block}
@@ -791,14 +793,19 @@ body::after{opacity:.32}
 .portal-bar-row.is-slate{--bar-accent:linear-gradient(90deg,#64748b,#94a3b8)}
 .portal-donut-layout{display:flex;align-items:center;gap:24px}
 .portal-donut{display:grid;place-items:center;flex:0 0 148px;width:148px;height:148px;border-radius:50%}
-.portal-donut>div{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:#11142f;text-align:center;padding:8px}
+.portal-donut>div{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:#11142f;text-align:center;padding:10px}
 .portal-donut b{font-size:24px;line-height:1}
-.portal-donut small{margin-top:4px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.portal-donut small{margin-top:4px;max-width:88px;color:var(--muted);font-size:10px;line-height:1.4;text-transform:uppercase;letter-spacing:.05em}
 .portal-legend{display:grid;gap:13px;flex:1;margin:0;padding:0;list-style:none;color:var(--muted)}
 .portal-legend li{display:flex;align-items:center;gap:9px}
-.portal-legend li span{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.portal-legend li>span{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
 .portal-legend .is-emerald{background:#10b981}.portal-legend .is-amber{background:#f59e0b}.portal-legend .is-slate{background:#64748b}.portal-legend .is-cyan{background:#06b6d4}.portal-legend .is-rose{background:#f43f5e}
 .portal-legend b{margin-left:auto;color:var(--text)}
+/* Learning progress overlap fix (2026-12-08): the generic dot rule
+   above targets direct-child dots only now, but this override makes
+   the learner legend label immune to it — it is text, not a dot. */
+.portal-legend-row .portal-legend-label{flex:1 1 auto;width:auto;height:auto;min-width:0;white-space:nowrap}
+.portal-legend-row .portal-legend-dot{flex:0 0 auto}
 .portal-queue-note{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.03)}
 .portal-queue-note p{margin:0;color:var(--muted)}
 .portal-queue-note .btn{white-space:nowrap}
