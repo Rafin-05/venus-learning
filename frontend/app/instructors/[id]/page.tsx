@@ -1,8 +1,8 @@
 'use client';
-import {use, useEffect, useState} from 'react';
+import {FormEvent, use, useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import PortalShell from '../../../components/PortalShell';
-import {api, type InstructorProfile} from '../../../lib/api';
+import {api, post, type InstructorProfile} from '../../../lib/api';
 import {avatarSource, nameInitials} from '../../../lib/avatar';
 import {LearnerError, LearnerLoading, LearnerEmpty} from '../../../components/LearnerStates';
 
@@ -11,13 +11,31 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
   const [data, setData] = useState<InstructorProfile | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [ratingForms, setRatingForms] = useState<Record<number, {rating: string; comment: string}>>({});
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingNotice, setRatingNotice] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true); setError('');
     api<InstructorProfile>(`/instructors/${id}/`)
       .then(setData)
       .catch(err => setError(err instanceof Error ? err.message : 'Could not load this instructor.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function submitRating(event: FormEvent, sessionId: number) {
+    event.preventDefault();
+    const form = ratingForms[sessionId] || {rating: '5', comment: ''};
+    setRatingBusy(true); setError(''); setRatingNotice('');
+    try {
+      await post('/mentor-hiring/ratings/', {session: sessionId, rating: Number(form.rating), comment: form.comment});
+      setRatingNotice('Thanks — your rating was recorded.');
+      load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Your rating could not be saved.'); }
+    finally { setRatingBusy(false); }
+  }
 
   const instructor = data?.user;
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -35,6 +53,11 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
             {instructor.title && <p><b>{instructor.title}</b></p>}
             {instructor.bio && <p>{instructor.bio}</p>}
             {!mentor && instructor.expertise && <><h3>Expertise</h3><p>{instructor.expertise}</p></>}
+            {mentor && <div className="mentor-profile-facts">
+              <p><b>Session rate:</b> {mentor.hourly_rate} Tk per hour · {mentor.is_available ? 'Available' : 'Not available'}</p>
+              <p><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || instructor.expertise || 'Not listed yet.'}</p>
+              <p><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
+            </div>}
           </div>
         </div>
       </section>
@@ -46,6 +69,21 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
         <div className="stat"><span>Mentor sessions done</span><b>{data.sessions_completed}</b><small>Completed sessions</small></div>
       </div>
 
+      {mentor && <section className="panel">
+        <div className="panel-head"><h2>Mentor ratings</h2><span className="tag">{data.mentor_average_rating ? `${Number(data.mentor_average_rating).toFixed(1)} / 5` : 'No ratings yet'}</span></div>
+        <p className="muted">{data.mentor_reviews ? `${data.mentor_reviews} rating${data.mentor_reviews === 1 ? '' : 's'} from learners after completed mentor sessions` : 'No learner has rated a mentor session yet.'}</p>
+        {(data.mentor_ratings || []).map(item => <div className="activity-row" key={item.id}><i>★</i><span><b>{item.student_name}</b> — {item.rating} / 5<small>{item.topic ? `${item.topic} · ` : ''}{new Date(item.created_at).toLocaleDateString(undefined, {dateStyle: 'medium'})}{item.comment ? ` — “${item.comment}”` : ''}</small></span></div>)}
+        {ratingNotice && <p role="status"><b>{ratingNotice}</b></p>}
+        {(data.rateable_sessions || []).map(session => { const form = ratingForms[session.id] || {rating: '5', comment: ''}; return <form key={session.id} onSubmit={event => submitRating(event, session.id)}>
+          <p><b>Rate your completed session: {session.topic}</b></p>
+          <div className="form-grid">
+            <div className="field"><label>Rating</label><select value={form.rating} onChange={e => setRatingForms({...ratingForms, [session.id]: {...form, rating: e.target.value}})}><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Poor</option><option value="1">1 — Very poor</option></select></div>
+            <div className="field"><label>Comment (optional)</label><input value={form.comment} onChange={e => setRatingForms({...ratingForms, [session.id]: {...form, comment: e.target.value}})} /></div>
+          </div>
+          <button className="btn btn-soft" disabled={ratingBusy}>Submit rating</button>
+        </form>; })}
+      </section>}
+
       <div className="dashboard-columns">
         <div className="panel">
           <div className="panel-head"><h2>Courses taught</h2></div>
@@ -55,12 +93,7 @@ export default function InstructorProfilePage({params}: {params: Promise<{id: st
         <div className="panel">
           <div className="panel-head"><h2>Mentor sessions</h2><Link href="/mentor-hiring">Mentor hiring</Link></div>
           {mentor ? <>
-            <p><b>{mentor.hourly_rate} Tk</b> per hour · {mentor.is_available ? 'Available' : 'Not available'}</p>
-            <h3>Expertise</h3>
-            <p>{mentor.topics || mentor.mentor_expertise || instructor.expertise || 'Not listed yet.'}</p>
-            {mentor.topics && (mentor.mentor_expertise || instructor.expertise) && (mentor.mentor_expertise || instructor.expertise) !== mentor.topics && <p className="muted">{mentor.mentor_expertise || instructor.expertise}</p>}
-            <h3>Education &amp; qualifications</h3>
-            <p>{mentor.qualifications || 'Not listed yet.'}</p>
+            <p className="muted">{mentor.is_available ? 'Available for sessions' : 'Not available right now'}</p>
             <Link href="/mentor-hiring" className="btn btn-primary">Book a mentor session</Link>
           </> : <p className="muted">This instructor does not offer mentor sessions yet.</p>}
         </div>
