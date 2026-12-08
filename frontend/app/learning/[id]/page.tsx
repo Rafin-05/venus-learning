@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {useParams} from 'next/navigation';
+import {useParams, useSearchParams} from 'next/navigation';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {api, all, list, patch, post, endFocusSession, heartbeatFocusSession, startFocusSession, type FocusBadge, type FocusSession} from '../../../lib/api';
 import {LearnerError, LearnerEmpty, LearnerLoading} from '../../../components/LearnerStates';
@@ -9,7 +9,7 @@ import AssetUpload from '../../../components/AssetUpload';
 
 type Lesson = {id:number; title:string; description?:string; content:string; position:number; video_url?:string; provider?:string; provider_video_id?:string; document_url?:string; lesson_type:string; coding_language?:string; coding_boilerplate?:string; progress?:number; duration_seconds?:number|null; is_preview?:boolean; is_required?:boolean; watch_percentage?:number; resume_position_seconds?:number};
 type Unit = {id:number; title:string; position:number; lessons:Lesson[]};
-type Course = {id:number; title:string; description:string; units?:Unit[]};
+type Course = {id:number; title:string; description:string; instructor?:number | {id:number}; units?:Unit[]};
 type Question = {id:number; question:string; option_a:string; option_b:string; option_c?:string; option_d?:string};
 type Quiz = {id:number; title:string; is_final:boolean; monitor_exam?:boolean|null; is_monitored?:boolean; require_fullscreen?:boolean; pass_percentage:number; time_limit_minutes?:number|null; attempts_allowed?:number|null; questions:Question[]};
 const message = (error:unknown) => error instanceof Error ? error.message : 'The request could not be completed.';
@@ -28,6 +28,10 @@ declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => vo
 
 export default function Learning() {
   const {id} = useParams<{id:string}>();
+  const searchParams = useSearchParams();
+  const previewRequested = searchParams.get('preview') === '1';
+  const [previewAllowed,setPreviewAllowed] = useState(false);
+  const preview = previewRequested && previewAllowed;
   const [course,setCourse] = useState<Course|null>(null);
   const [units,setUnits] = useState<Unit[]>([]);
   const [selectedId,setSelectedId] = useState<number|null>(null);
@@ -68,19 +72,26 @@ export default function Learning() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [curriculum,lessonResponse,quizResponse,resourceResponse,assignmentResponse,attemptResponse] = await Promise.all([
-        api(`/courses/${id}/curriculum/`), all(`/lessons/?course=${id}`), all(`/quizzes/?course=${id}`), all(`/resources/?course=${id}`), all(`/assignments/?course=${id}`), all(`/quiz-attempts/?course=${id}`)
+      const [curriculum,lessonResponse,quizResponse,resourceResponse,assignmentResponse,attemptResponse,me] = await Promise.all([
+        api(`/courses/${id}/curriculum/`), all(`/lessons/?course=${id}`), all(`/quizzes/?course=${id}`), all(`/resources/?course=${id}`), all(`/assignments/?course=${id}`),
+        previewRequested ? Promise.resolve([]) : all(`/quiz-attempts/?course=${id}`),
+        previewRequested ? api('/auth/me/').catch(() => null) : Promise.resolve(null)
       ]);
       const currentCourse = curriculum.course || curriculum;
+      if (previewRequested) {
+        const allowed = Boolean(me && (me.role === 'admin' || me.is_staff || (me.role === 'instructor' && Number(typeof currentCourse.instructor === 'object' ? currentCourse.instructor?.id : currentCourse.instructor) === Number(me.id))));
+        setPreviewAllowed(allowed);
+        if (!allowed) throw new Error('Learner view preview is available only to this course’s instructor or an admin.');
+      }
       const actualLessons:Lesson[] = list(lessonResponse);
       const byId = new Map(actualLessons.map(lesson => [lesson.id,lesson]));
       const currentUnits:Unit[] = (curriculum.units || currentCourse.units || []).map((unit:Unit) => ({...unit,lessons:(unit.lessons || []).map(lesson => byId.get(lesson.id)).filter(Boolean)}));
       setCourse(currentCourse); setUnits(currentUnits); setQuizzes(list(quizResponse)); setResources(list(resourceResponse)); setAssignments(list(assignmentResponse)); setAttempts(list(attemptResponse));
       const saved:Record<number,number> = {};
-      actualLessons.forEach(lesson => {saved[lesson.id] = Number(lesson.progress || 0);});
+      actualLessons.forEach(lesson => {saved[lesson.id] = previewRequested ? 0 : Number(lesson.progress || 0);});
       setProgress(saved); setSelectedId(current => current || actualLessons[0]?.id || null);
     } catch (err) {setError(message(err));} finally {setLoading(false);}
-  },[id]);
+  },[id, previewRequested]);
   useEffect(() => {void load();},[load]);
   useEffect(() => {setCode(selected?.coding_boilerplate || '');setLanguage(({python:'71',javascript:'63',java:'62',cpp:'54','c++':'54',c:'50',go:'60',rust:'73'} as Record<string,string>)[String(selected?.coding_language || '').toLowerCase()] || selected?.coding_language || '71');setRunnerResult('');setNotice('');},[selectedId, selected?.coding_boilerplate, selected?.coding_language]);
 
@@ -90,12 +101,13 @@ export default function Learning() {
   // at the course threshold. Paused time is not counted, and replayed
   // seconds are not double-counted.
   const sendProgress = useCallback(async (lessonId:number, extra:Record<string,number|undefined>) => {
+    if (preview) return null;
     try {
       const result = await patch<{progress:number;watch_percentage:number}>(`/lessons/${lessonId}/progress/`, extra);
       setProgress(old => ({...old,[lessonId]:result.progress}));
       return result;
     } catch { return null; }
-  }, []);
+  }, [preview]);
 
   // Deep Focus: 30 or 60 minutes of video watching without switching
   // tabs. The timer only counts while the video is playing, carries
@@ -112,6 +124,7 @@ export default function Learning() {
     try { void fetch(`/api/focus-sessions/${sessionId}/end/`, {method:'POST', keepalive:true, credentials:'same-origin', headers:{'Content-Type':'application/json','X-CSRFToken':token}, body: JSON.stringify({reason:'interrupted'})}); } catch { /* the page is going away */ }
   }, []);
   async function startFocus(target:number) {
+    if (preview) return;
     setFocusError(''); setFocusNotice('');
     try {
       const session = await startFocusSession(target as 30 | 60);
@@ -261,6 +274,11 @@ export default function Learning() {
 
   async function complete() {
     if (!selected || selected.lesson_type === 'coding') return;
+    if (preview) {
+      const index = lessons.findIndex(lesson => lesson.id === selected.id);
+      if (lessons[index+1]) setSelectedId(lessons[index+1].id);
+      return;
+    }
     setSaving(true);setNotice('');
     try {
       if (selected.lesson_type === 'video') {
@@ -280,6 +298,7 @@ export default function Learning() {
   }
 
   async function submitAssignment(assignment:any) {
+    if (preview) { setNotice('Preview only — assignment submission is disabled.'); return; }
     const text = (assignmentText[assignment.id] || '').trim();
     const asset = assignmentAsset[assignment.id] || '';
     if (assignment.accepted_types === 'file' && !asset) { setNotice('This assignment requires a file upload.'); return; }
@@ -294,6 +313,7 @@ export default function Learning() {
     } catch (err) { setNotice(message(err)); } finally { setSaving(false); }
   }
   async function runCode() {
+    if (preview) { setNotice('Preview only — code execution/submission is disabled.'); return; }
     if (!selected) return;setSaving(true);setRunnerResult('');
     try {
       const result = await post(`/lessons/${selected.id}/run/`,{code,language_id:Number(language)});
@@ -304,6 +324,7 @@ export default function Learning() {
     } catch (err) {setRunnerResult(message(err));} finally {setSaving(false);}
   }
   async function submitQuiz(quiz:Quiz) {
+    if (preview) { setNotice('Preview only — quiz submission is disabled.'); return; }
     setSaving(true);setNotice('');
     try {const result = await post(`/quizzes/${quiz.id}/submit/`,{answers:answers[quiz.id] || {}});setResults(old => ({...old,[quiz.id]:result}));all(`/quiz-attempts/?course=${id}`).then(rows => setAttempts(list(rows))).catch(()=>{});}
     catch (err) {setNotice(message(err));} finally {setSaving(false);}
@@ -327,15 +348,16 @@ export default function Learning() {
   // one required lesson exists and is complete.
   const finalUnlocked = finalExam !== null && finalPool.length > 0 && finalDone === finalPool.length;
   return <main className="learn-page">
-    <div className="learn-top"><Link href={`/courses/${id}`}>← Course overview</Link><span>{course.title}</span><b>{Object.values(progress).filter(value => value === 100).length} / {lessons.length} complete</b></div>
+    {preview && <p className="preview-banner" role="status"><strong>Instructor Learner view.</strong> You are seeing the complete enrolled-learner course experience in read-only preview. Videos and documents open normally; no enrollment, progress, attempt, assignment, or certificate record is created.</p>}
+    <div className="learn-top">{preview ? <Link href="/instructor/courses">← My courses</Link> : <Link href={`/courses/${id}`}>← Course overview</Link>}<span>{course.title}</span><b>{preview ? 'Preview · read-only' : `${Object.values(progress).filter(value => value === 100).length} / ${lessons.length} complete`}</b></div>
     <div className={focusSession ? 'learn-layout focusing' : 'learn-layout'}>{!focusSession && <aside className="lesson-nav"><h3>Course contents</h3>
-      {units.map(unit => <div key={unit.id}><p className="muted">{unit.title}</p>{unit.lessons.map((lesson,number) => <button className={selectedId === lesson.id ? 'selected' : ''} onClick={() => setSelectedId(lesson.id)} key={lesson.id}><i>{progress[lesson.id] === 100 ? '✓' : number+1}</i>{lesson.title}<small>{progress[lesson.id] === 100 ? 'Complete' : lesson.lesson_type}</small></button>)}</div>)}
-      <p><Link href="/certificates">Your certificates →</Link></p>
+      {units.map(unit => <div key={unit.id}><p className="muted">{unit.title}</p>{unit.lessons.map((lesson,number) => <button className={selectedId === lesson.id ? 'selected' : ''} onClick={() => setSelectedId(lesson.id)} key={lesson.id}><i>{progress[lesson.id] === 100 ? '✓' : number+1}</i>{lesson.title}<small>{!preview && progress[lesson.id] === 100 ? 'Complete' : lesson.lesson_type}</small></button>)}</div>)}
+      {!preview && <p><Link href="/certificates">Your certificates →</Link></p>}
     </aside>}<article className="lesson-content">{selected ? <>
       <span className="tag">Lesson {index+1} · {selected.lesson_type}</span><h1>{selected.title}</h1>
       {selected.content && <p className="lead" style={{whiteSpace:'pre-wrap'}}>{selected.content}</p>}
       {embed ? <div key={`player-wrap-${selected.id}`}><iframe id={`lesson-player-${selected.id}`} title={selected.title} src={embed} allow="fullscreen; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" style={{width:'100%',aspectRatio:'16 / 9',border:0,borderRadius:14}} allowFullScreen/><div className="video-progress"><div className="video-progress-head"><span>Video progress</span><b>{videoPct}% watched</b></div><div className="video-progress-track" role="progressbar" aria-valuenow={videoPct} aria-valuemin={0} aria-valuemax={100} aria-label="Video progress"><i className="video-progress-fill" style={{width:`${Math.max(videoPct, videoPct > 0 ? 2 : 0)}%`}} /><i className="video-progress-goal" /></div><p className="video-progress-text">{videoDuration ? <span>Resumes where you left off · </span> : null}Complete at {activePlayback?.completion_threshold ?? 90}% watched.</p></div></div> : selected.lesson_type === 'video' && safeLink(selected.video_url) && <p><a href={safeLink(selected.video_url)} target="_blank" rel="noopener noreferrer" className="text-link">Open lesson video ↗</a></p>}
-      {selected.lesson_type === 'video' && <section className="panel" style={{padding:16,marginTop:16}}>
+      {!preview && selected.lesson_type === 'video' && <section className="panel" style={{padding:16,marginTop:16}}>
         {focusSession ? <>
           <div className="panel-head"><h2>Deep Focus · {focusSession.target_minutes}-minute session</h2><b style={{whiteSpace:'nowrap'}}>{formatRemaining(focusRemaining)} left</b></div>
           <p className="muted">Stay on this tab until the timer ends — the timer only counts while the video is playing and carries across lessons. Switching tabs, minimizing or closing ends the session with no badge.</p>
@@ -348,8 +370,8 @@ export default function Learning() {
       </section>}
       {focusNotice && <p role="status" className="muted">{focusNotice}</p>}
       {safeLink(selected.document_url) && <p><a href={safeLink(selected.document_url)} target="_blank" rel="noopener noreferrer" className="text-link">Open lesson document ↗</a></p>}
-      {selected.lesson_type === 'coding' ? <section className="panel" style={{padding:20,marginTop:20}}><h2>Practice this lesson</h2><div className="field"><label htmlFor="coding-language">Execution language</label><select id="coding-language" value={language} onChange={event => setLanguage(event.target.value)}><option value="71">Python 3</option><option value="63">JavaScript</option><option value="54">C++</option><option value="62">Java</option><option value="50">C</option><option value="60">Go</option><option value="73">Rust</option></select></div><div className="field"><label htmlFor="lesson-code">Source code</label><textarea id="lesson-code" rows={14} spellCheck={false} value={code} onChange={event => setCode(event.target.value)} style={{fontFamily:'monospace'}} maxLength={100000}/></div><button className="btn btn-primary" disabled={saving || !code.trim()} onClick={runCode}>{saving ? 'Running…' : 'Run and check solution'}</button><p className="muted">An isolated execution service must be configured. A server error never counts as a passed solution.</p>{runnerResult && <pre className="code-output" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{runnerResult}</pre>}</section> : <div className="lesson-actions"><button className="btn btn-soft" disabled={index <= 0} onClick={() => setSelectedId(lessons[index-1].id)}>← Previous</button><button className="btn btn-primary" disabled={saving} onClick={complete}>{saving ? 'Saving…' : 'Mark complete & continue →'}</button></div>}
-      <p className="muted">Video progress is tracked from playback — paused time is not counted. Coding completion is awarded by the server after a passing execution.</p>
+      {selected.lesson_type === 'coding' ? <section className="panel" style={{padding:20,marginTop:20}}><h2>Practice this lesson</h2><div className="field"><label htmlFor="coding-language">Execution language</label><select id="coding-language" disabled={preview} value={language} onChange={event => setLanguage(event.target.value)}><option value="71">Python 3</option><option value="63">JavaScript</option><option value="54">C++</option><option value="62">Java</option><option value="50">C</option><option value="60">Go</option><option value="73">Rust</option></select></div><div className="field"><label htmlFor="lesson-code">Source code</label><textarea id="lesson-code" readOnly={preview} rows={14} spellCheck={false} value={code} onChange={event => setCode(event.target.value)} style={{fontFamily:'monospace'}} maxLength={100000}/></div><button className="btn btn-primary" disabled={preview || saving || !code.trim()} onClick={runCode}>{preview ? 'Preview only — execution disabled' : saving ? 'Running…' : 'Run and check solution'}</button><p className="muted">An isolated execution service must be configured. A server error never counts as a passed solution.</p>{runnerResult && <pre className="code-output" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{runnerResult}</pre>}</section> : <div className="lesson-actions"><button className="btn btn-soft" disabled={index <= 0} onClick={() => setSelectedId(lessons[index-1].id)}>← Previous</button><button className="btn btn-primary" disabled={saving} onClick={complete}>{preview ? 'Next lesson →' : saving ? 'Saving…' : 'Mark complete & continue →'}</button></div>}
+      {preview ? <p className="muted">Preview only: watching this video does not save progress.</p> : <p className="muted">Video progress is tracked from playback — paused time is not counted. Coding completion is awarded by the server after a passing execution.</p>}
     </> : <LearnerEmpty>No lessons are available yet.</LearnerEmpty>}
     {notice && <p role="status" className="form-error">{notice}</p>}
     {regularQuizzes.map(quiz => {
@@ -357,7 +379,10 @@ export default function Learning() {
       return <section className="panel quiz-panel" style={{padding:24,marginTop:28}} key={quiz.id}>
         <h2>{quiz.title}</h2>
         <p className="muted">Pass mark: {quiz.pass_percentage}%{quiz.time_limit_minutes ? ` · ${quiz.time_limit_minutes} min limit` : ''}{quiz.attempts_allowed ? ` · ${quiz.attempts_allowed} attempt(s)` : ''}. Answers are graded by the server.</p>
-        {monitored ? (
+        {preview ? <>
+          <p className="muted">Preview only — learners {monitored ? 'take this quiz with AI camera monitoring after acknowledging the risk criteria popup' : 'answer below and submit'}; submission is disabled here.</p>
+          {quiz.questions?.map(question => <fieldset key={question.id} disabled style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" disabled name={`preview-quiz-${quiz.id}-question-${question.id}`} value={option}/> {text}</label> : null;})}</fieldset>)}
+        </> : monitored ? (
           <Link className="btn btn-primary" href={`/exams/${quiz.id}/proctored`}>Take monitored quiz →</Link>
         ) : <>
           {quiz.questions?.map(question => <fieldset key={question.id} style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" name={`quiz-${quiz.id}-question-${question.id}`} value={option} checked={answers[quiz.id]?.[String(question.id)] === option} onChange={() => setAnswers(old => ({...old,[quiz.id]:{...old[quiz.id],[String(question.id)]:option}}))}/> {text}</label> : null;})}</fieldset>)}
@@ -367,8 +392,8 @@ export default function Learning() {
       </section>;
     })}
     {resources.length > 0 && <section className="panel" style={{padding:24,marginTop:28}}><h2>Learning resources</h2>{resources.filter(r => !r.lesson || r.lesson === selected?.id).map(r => <p key={r.id}><a href={r.download_url} target="_blank" rel="noopener noreferrer" className="text-link">{r.title}</a>{r.description ? ` — ${r.description}` : ''}</p>)}</section>}
-    {assignments.length > 0 && assignments.map(a => <section className="panel" style={{padding:24,marginTop:28}} key={a.id}><h2>{a.title}</h2><p>{a.instructions}</p><p className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''} · {a.accepted_types === 'file' ? 'file upload' : a.accepted_types === 'text' ? 'text response' : 'file or text'}</p>{a.accepted_types !== 'file' && <div className="field"><label htmlFor={`asg-text-${a.id}`}>Your response</label><textarea id={`asg-text-${a.id}`} rows={4} value={assignmentText[a.id] || ''} onChange={e => setAssignmentText(old => ({...old,[a.id]:e.target.value}))}/></div>}{a.accepted_types !== 'text' && <AssetUpload purpose="document" course={Number(id)} onUploaded={url => setAssignmentAsset(old => ({...old,[a.id]:url.match(/\/uploads\/([0-9a-f-]{36})\/content\//)?.[1] || ''}))} />}{assignmentAsset[a.id] && <p className="muted">File attached.</p>}<button className="btn btn-primary" disabled={saving} onClick={() => void submitAssignment(a)}>Submit assignment</button></section>)}
-    {attempts.length > 0 && <section className="panel" style={{padding:24,marginTop:28}}><h2>Your quiz results</h2>{attempts.map(a => <div className="problem-row" key={a.id}><div><b>{a.quiz_title}</b><small className="muted">{a.score}/{a.total} ({Number(a.percentage).toFixed(1)}%) · {a.passed ? 'Passed' : 'Not passed'}</small></div><small className="muted">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</small></div>)}</section>}
+    {assignments.length > 0 && assignments.map(a => <section className="panel" style={{padding:24,marginTop:28}} key={a.id}><h2>{a.title}</h2><p>{a.instructions}</p><p className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''} · {a.accepted_types === 'file' ? 'file upload' : a.accepted_types === 'text' ? 'text response' : 'file or text'}</p>{a.accepted_types !== 'file' && <div className="field"><label htmlFor={`asg-text-${a.id}`}>Your response</label><textarea id={`asg-text-${a.id}`} disabled={preview} rows={4} value={assignmentText[a.id] || ''} onChange={e => setAssignmentText(old => ({...old,[a.id]:e.target.value}))}/></div>}{!preview && a.accepted_types !== 'text' && <AssetUpload purpose="document" course={Number(id)} onUploaded={url => setAssignmentAsset(old => ({...old,[a.id]:url.match(/\/uploads\/([0-9a-f-]{36})\/content\//)?.[1] || ''}))} />}{assignmentAsset[a.id] && <p className="muted">File attached.</p>}<button className="btn btn-primary" disabled={preview || saving} onClick={() => void submitAssignment(a)}>{preview ? 'Preview only — submission disabled' : 'Submit assignment'}</button></section>)}
+    {!preview && attempts.length > 0 && <section className="panel" style={{padding:24,marginTop:28}}><h2>Your quiz results</h2>{attempts.map(a => <div className="problem-row" key={a.id}><div><b>{a.quiz_title}</b><small className="muted">{a.score}/{a.total} ({Number(a.percentage).toFixed(1)}%) · {a.passed ? 'Passed' : 'Not passed'}</small></div><small className="muted">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</small></div>)}</section>}
     {finalExam && (() => {
       const finalMonitored = finalExam.is_monitored ?? (finalExam.monitor_exam === null || finalExam.monitor_exam === undefined ? true : finalExam.monitor_exam);
       return <section className="panel quiz-panel" style={{padding:24,marginTop:28}}>
@@ -380,7 +405,10 @@ export default function Learning() {
           {finalMonitored ? ' · Camera & AI exam monitoring required' : ''}
           {' · Passing unlocks your certificate.'}
         </p>
-        {finalUnlocked ? (
+        {preview ? <>
+          <p className="muted">Preview only — learners unlock this final exam after completing required lessons{finalMonitored ? ', acknowledge the AI monitoring criteria popup, and take it with camera monitoring. A risk score of 60 or higher is not accepted; maximum three monitored chances' : ''}. Submission is disabled here.</p>
+          {finalExam.questions?.map(question => <fieldset key={question.id} disabled style={{border:'1px solid #eadfe3',padding:16,margin:'16px 0',borderRadius:12}}><legend>{question.question}</legend>{(['a','b','c','d'] as const).map(option => {const text = question[`option_${option}`];return text ? <label key={option} style={{display:'block',margin:'10px 0'}}><input type="radio" disabled name={`preview-final-question-${question.id}`} value={option}/> {text}</label> : null;})}</fieldset>)}
+        </> : finalUnlocked ? (
           finalMonitored ? (
             <>
               <p>All required lessons are complete — you can take the monitored final exam now.</p>
