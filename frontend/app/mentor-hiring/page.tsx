@@ -9,7 +9,8 @@ import {all, api, patch, post, type User} from '../../lib/api';
 import {avatarSource, nameInitials} from '../../lib/avatar';
 import {LearnerEmpty, LearnerLoading} from '../../components/LearnerStates';
 
-type MentorProfile = {id: number; user: number; mentor_name: string; mentor_email: string; mentor_picture?: string; mentor_title?: string; mentor_bio?: string; mentor_expertise?: string; qualifications: string; topics: string; hourly_rate: string; is_available: boolean};
+type MentorSessionRating = {student_name: string; rating: number; comment: string; topic: string; created_at: string};
+type MentorProfile = {id: number; user: number; mentor_name: string; mentor_email: string; mentor_picture?: string; mentor_title?: string; mentor_bio?: string; mentor_expertise?: string; qualifications: string; topics: string; hourly_rate: string; is_available: boolean; mentor_average_rating?: number | null; mentor_rating_count?: number; mentor_ratings?: MentorSessionRating[]};
 type Offer = {id: number; session_request: number; mentor: number; mentor_name: string; hourly_rate: string; pricing_type: string; agreed_amount: string | null; proposed_time: string; message: string; status: string};
 type SessionRequest = {id: number; student: number; student_name: string; topic: string; problem: string; tried: string; preferred_duration_hours: number; preferred_times: string[]; status: string; offers: Offer[]; created_at: string};
 type Booking = {id: number; student: number; student_name: string; mentor: number; mentor_name: string; topic: string; duration_hours: number; hourly_rate: string; pricing_type: string; agreed_amount: string | null; total_fee: string; scheduled_at: string; started_at: string | null; ended_at: string | null; elapsed_minutes: number | null; meet_link: string; status: string; payment_status: string; rating: {rating: number; comment: string} | null};
@@ -19,6 +20,16 @@ const localTime = (value: string) => new Date(value).toLocaleString(undefined, {
 const toIso = (value: string) => new Date(value).toISOString();
 // Today's date in the learner's local time (YYYY-MM-DD) — the earliest bookable date.
 const todayDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function MentorSessionRatingSummary({mentor, detailed = false}: {mentor: MentorProfile; detailed?: boolean}) {
+  const count = mentor.mentor_rating_count || 0;
+  const average = mentor.mentor_average_rating;
+  return <div>
+    <p className="mentor-card-detail"><b>Mentor session rating:</b> {count && average !== null && average !== undefined ? `★ ${Number(average).toFixed(1)} / 5 (${count} completed-session rating${count === 1 ? '' : 's'})` : 'No completed-session ratings yet.'}</p>
+    <p className="muted">From learners who completed a mentor session — separate from course ratings.</p>
+    {detailed && mentor.mentor_ratings?.length ? <div><h3>Session feedback</h3>{mentor.mentor_ratings.map((rating, index) => <p key={`${rating.student_name}-${rating.created_at}-${index}`}><b>{rating.student_name}</b> · ★ {rating.rating} / 5{rating.topic ? ` · ${rating.topic}` : ''}{rating.comment ? <><br/>“{rating.comment}”</> : null}</p>)}</div> : null}
+  </div>;
+}
 
 function MentorAvatar({mentor, large = false}: {mentor: MentorProfile; large?: boolean}) {
   const [failed, setFailed] = useState(false);
@@ -186,6 +197,7 @@ export default function MentorHiring() {
           <p><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
           <p><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
           <p className="muted">{mentor.is_available ? 'Available for sessions' : 'Not available right now'}</p>
+          <MentorSessionRatingSummary mentor={mentor} detailed/>
           <form onSubmit={event => book(event, mentor)}>
             <div className="field"><label>Topic you need help with</label><input required value={form.topic} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, topic: e.target.value}})}/></div>
             <div className="field"><label>Duration</label><select value={form.duration} onChange={e => setBookingForms({...bookingForms, [mentor.id]: {...form, duration: e.target.value}})}><option value="1">1 hour</option><option value="2">2 hours</option></select></div>
@@ -202,6 +214,7 @@ export default function MentorHiring() {
             <h3 className="mentor-card-name">{mentor.mentor_name}</h3>
             <p className="mentor-card-detail"><b>Education &amp; qualifications:</b> {mentor.qualifications || 'Not listed yet.'}</p>
             <p className="mentor-card-detail"><b>Expertise:</b> {mentor.topics || mentor.mentor_expertise || 'Not listed yet.'}</p>
+            <MentorSessionRatingSummary mentor={mentor}/>
             <div className="mentor-card-actions"><Link href={`/instructors/${mentor.user}`} className="btn btn-ghost">View profile</Link>{user?.role === 'learner' && <button className="btn btn-primary" onClick={() => setSelectedMentor(mentor)}>Request</button>}</div>
           </div></article>)}
         </div>
