@@ -95,7 +95,7 @@ class FocusSession(models.Model):
     learner=models.ForeignKey(User,on_delete=models.CASCADE,related_name='focus_sessions'); target_minutes=models.PositiveSmallIntegerField(choices=TARGETS); started_at=models.DateTimeField(auto_now_add=True); ended_at=models.DateTimeField(null=True,blank=True); focused_seconds=models.PositiveIntegerField(default=0); status=models.CharField(max_length=20,choices=STATUSES,default='active')
     class Meta: ordering=['-started_at','-id']
 class Quiz(models.Model):
-    course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='quizzes'); lesson=models.ForeignKey(Lesson,on_delete=models.SET_NULL,null=True,blank=True,related_name='quizzes'); title=models.CharField(max_length=200); owner=models.ForeignKey(User,on_delete=models.CASCADE); pass_percentage=models.PositiveSmallIntegerField(default=70)
+    course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='quizzes'); unit=models.ForeignKey(Unit,on_delete=models.SET_NULL,null=True,blank=True,related_name='quizzes'); lesson=models.ForeignKey(Lesson,on_delete=models.SET_NULL,null=True,blank=True,related_name='quizzes'); title=models.CharField(max_length=200); owner=models.ForeignKey(User,on_delete=models.CASCADE); pass_percentage=models.PositiveSmallIntegerField(default=70)
     time_limit_minutes=models.PositiveIntegerField(null=True,blank=True); attempts_allowed=models.PositiveIntegerField(null=True,blank=True); shuffle_questions=models.BooleanField(default=False); shuffle_options=models.BooleanField(default=False); show_answers=models.CharField(max_length=20,default='after_review',choices=(('immediate','Immediately'),('after_review','After review'),('never','Never')))
     # Final exam: at most one per course. It sits after all lessons, gates the
     # certificate, and defaults to camera/AI exam monitoring unless explicitly
@@ -116,6 +116,12 @@ class Quiz(models.Model):
         # forbid regular quizzes. The API enforces the same rule in
         # QuizSerializer.validate(); clean() covers admin/forms.
         super().clean()
+        if self.unit_id and self.course_id and self.unit.course_id != self.course_id:
+            raise DjangoValidationError({'unit': 'The unit must belong to this quiz\'s course.'})
+        if self.lesson_id and self.unit_id and self.lesson.unit_id != self.unit_id:
+            raise DjangoValidationError({'lesson': 'The lesson must belong to this quiz\'s unit.'})
+        if self.is_final and (self.unit_id or self.lesson_id):
+            raise DjangoValidationError({'is_final': 'The final exam belongs to the whole course, not a unit or lesson.'})
         if self.is_final and self.course_id:
             clash = Quiz.objects.filter(course_id=self.course_id, is_final=True)
             if self.pk:

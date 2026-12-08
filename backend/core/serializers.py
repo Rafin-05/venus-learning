@@ -421,7 +421,7 @@ class QuizSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Quiz
-        fields = ('id', 'course', 'lesson', 'title', 'is_final', 'monitor_exam', 'is_monitored', 'require_fullscreen', 'pass_percentage', 'time_limit_minutes', 'attempts_allowed', 'shuffle_questions', 'shuffle_options', 'show_answers', 'questions', 'owner')
+        fields = ('id', 'course', 'unit', 'lesson', 'title', 'is_final', 'monitor_exam', 'is_monitored', 'require_fullscreen', 'pass_percentage', 'time_limit_minutes', 'attempts_allowed', 'shuffle_questions', 'shuffle_options', 'show_answers', 'questions', 'owner')
         read_only_fields = ('id', 'owner', 'is_monitored')
 
     def validate_time_limit_minutes(self, value):
@@ -435,15 +435,22 @@ class QuizSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        # One final exam per course (same rule as Quiz.clean(); see models.py
-        # for why there is no conditional UniqueConstraint). On partial
-        # updates, fall back to the stored course / is_final values.
+        # Rational course hierarchy: regular quizzes may belong to one unit
+        # (and optionally one lesson in that unit); the single final exam
+        # belongs to the whole course only. On partial updates, fall back
+        # to stored values.
         attrs = super().validate(attrs)
-        is_final = attrs.get('is_final', self.instance.is_final if self.instance else False)
-        if not is_final:
-            return attrs
         course = attrs.get('course', self.instance.course if self.instance else None)
-        if course is None:
+        unit = attrs.get('unit', self.instance.unit if self.instance else None)
+        lesson = attrs.get('lesson', self.instance.lesson if self.instance else None)
+        is_final = attrs.get('is_final', self.instance.is_final if self.instance else False)
+        if unit is not None and course is not None and unit.course_id != course.id:
+            raise serializers.ValidationError({'unit': 'The unit must belong to this quiz\'s course.'})
+        if lesson is not None and unit is not None and lesson.unit_id != unit.id:
+            raise serializers.ValidationError({'lesson': 'The lesson must belong to this quiz\'s unit.'})
+        if is_final and (unit is not None or lesson is not None):
+            raise serializers.ValidationError({'is_final': 'The final exam belongs to the whole course, not a unit or lesson.'})
+        if not is_final or course is None:
             return attrs
         clash = Quiz.objects.filter(course=course, is_final=True)
         if self.instance is not None:

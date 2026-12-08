@@ -87,6 +87,7 @@ export default function CourseEditor() {
   const [history, setHistory] = useState<any[]>([]);
   const [attempts, setAttempts] = useState<any[]>([]);
   const [quizzes, setQuizzes] = useState<ExamQuizItem[]>([]);
+  const [examOpenRequest, setExamOpenRequest] = useState<{ kind: 'final' | 'quiz'; seq: number; unitId?: number; quizId?: number } | null>(null);
   const [resources, setResources] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [resourceForm, setResourceForm] = useState({ title: '', description: '', lesson: '', external_url: '', asset: '' });
@@ -369,6 +370,21 @@ export default function CourseEditor() {
 
   if (loading && !c) return <PortalShell title="Course editor" role="Instructor"><VenusLoading label="Loading curriculum…"/></PortalShell>;
   const allLessons = c?.units.flatMap(u => u.lessons) || [];
+  const existingFinal = quizzes.find(q => q.is_final);
+  const unitQuizzes = (unitId: number) => quizzes.filter(q => !q.is_final && q.unit === unitId);
+  const unassignedQuizzes = quizzes.filter(q => !q.is_final && !q.unit);
+  const quizCount = quizzes.filter(q => !q.is_final).length;
+  const builderChecks = [Boolean(c?.units.length), allLessons.length > 0, quizCount > 0, Boolean(existingFinal)];
+  const builderProgress = Math.round((builderChecks.filter(Boolean).length / builderChecks.length) * 100);
+  const nextStep = !c?.units.length
+    ? 'Add your first unit in the Build Course panel.'
+    : allLessons.length === 0
+      ? 'Add a lesson inside Unit 1.'
+      : quizCount === 0
+        ? 'Add a quiz inside the unit it checks.'
+        : !existingFinal
+          ? 'Add the one course final exam, or leave it out if this course does not need one.'
+          : 'Course structure is complete: units, lessons, unit quizzes, and one final exam.';
   return <PortalShell title={c?.title || 'Course editor'} role="Instructor">
     <div className="panel">
       <h2>Course details</h2>
@@ -400,27 +416,68 @@ export default function CourseEditor() {
       {history.length > 0 && <div style={{ marginTop: 16 }}><h3>Review history</h3>{history.map((h: any) => <p key={h.id} className="muted">{h.decision.replaceAll('_', ' ')} · {h.reviewer_name || (h.decision === 'submitted' ? 'Instructor' : 'Judge')}{h.notes ? ` — ${h.notes}` : ''} · {h.created_at ? new Date(h.created_at).toLocaleString() : ''}</p>)}</div>}
     </div>
 
-    <div className="panel">
-      <div className="panel-head"><div><h2>Curriculum</h2><p className="muted">Sections and learning items in order. Video, document and coding lessons live in a section; quizzes and assignments are separate items managed below. Add a unit below, then add its lessons right inside it.</p></div></div>
-      {c?.units.map(u => <div className="panel" key={u.id}>
-        <div className="panel-head"><div><h3>{u.position + 1}. {u.title}</h3><small className="muted">{u.lessons.length} lessons</small></div>
-          <span><button className="btn btn-soft" onClick={() => { setEditUnit(u.id); setUnitTitle(u.title); }}>Rename</button><button className="btn btn-soft" disabled={!u.position || busy} onClick={() => void move(u, -1)}>↑</button><button className="btn btn-soft" disabled={u.position === c.units.length - 1 || busy} onClick={() => void move(u, 1)}>↓</button><button className="btn btn-soft" onClick={() => void remove(`/units/${u.id}/`)}>Delete</button></span>
+    <div className="course-builder">
+      <div className="course-builder-head">
+        <div><h3>Course builder</h3><p>Follow the vertical path: lessons and quizzes live <b>inside their unit</b>. The final exam is separate — <b>one for the whole course</b>, after all units.</p></div>
+        <div className="course-builder-progress" aria-label="Course builder progress"><div className="course-builder-progress-ring" style={{ '--builder-progress': builderProgress + '%' } as any}><div><b>{builderProgress}%</b></div></div><small>Course structure</small></div>
+      </div>
+      <div className="course-builder-layout">
+        <div className="course-builder-path">
+          {(!c?.units.length) && <div className="course-builder-unit"><div className="course-builder-empty"><b>Start with Unit 1.</b><br />Add a unit in the Build Course panel, then add its lessons and quizzes inside it.</div></div>}
+          {c?.units.map((u, unitIndex) => {
+            const quizzesInUnit = unitQuizzes(u.id);
+            return <section className="course-builder-unit" key={u.id}>
+              <div className="course-builder-unit-head">
+                <div><span className="course-builder-badge">Unit {unitIndex + 1}</span><h3 style={{ marginTop: 10 }}>{u.title}</h3><p>{u.lessons.length} lesson(s) · {quizzesInUnit.length} quiz(zes) in this unit</p></div>
+                <span className="course-builder-item-actions"><button className="btn btn-soft" onClick={() => { setEditUnit(u.id); setUnitTitle(u.title); }}>Rename</button><button className="btn btn-soft" disabled={!u.position || busy} onClick={() => void move(u, -1)}>↑</button><button className="btn btn-soft" disabled={u.position === c.units.length - 1 || busy} onClick={() => void move(u, 1)}>↓</button><button className="btn btn-soft" onClick={() => void remove(`/units/${u.id}/`)}>Delete</button></span>
+              </div>
+              {u.lessons.length === 0 && quizzesInUnit.length === 0
+                ? <div className="course-builder-empty">This unit is empty. Add a lesson first, then add a quiz here to check this unit.</div>
+                : <div className="course-builder-items">
+                    {u.lessons.map(x => <div className="course-builder-item is-lesson" key={`lesson-${x.id}`}><div><b>Lesson {x.position + 1}: {x.title}</b><small>{x.lesson_type}{x.is_preview ? ' · free preview' : ''}{x.is_required === false ? ' · optional' : ''}{x.provider_video_id ? ` · YouTube ${x.provider_video_id}` : ''}</small></div><span className="course-builder-item-actions"><button className="btn btn-soft" onClick={() => openLessonForm(u, x)}>Edit</button><button className="btn btn-soft" onClick={() => void remove(`/lessons/${x.id}/`)}>Delete</button></span></div>)}
+                    {quizzesInUnit.map(q => <div className="course-builder-item is-quiz" key={`quiz-${q.id}`}><div><b>Unit quiz: {q.title}</b><small>{q.questions?.length || 0} question(s) · pass {q.pass_percentage}%{q.lesson ? ' · linked to a lesson in this unit' : ' · whole-unit quiz'}</small></div><span className="course-builder-item-actions"><button className="btn btn-soft" onClick={() => setExamOpenRequest({ kind: 'quiz', seq: Date.now(), quizId: q.id })}>Edit quiz</button></span></div>)}
+                  </div>}
+              <div className="course-builder-unit-actions">
+                <button type="button" className="course-builder-action is-lesson" onClick={() => openLessonForm(u)}><span><b>+ Add Lesson</b><small>Inside Unit {unitIndex + 1}</small></span></button>
+                <button type="button" className="course-builder-action is-quiz" onClick={() => setExamOpenRequest({ kind: 'quiz', seq: Date.now(), unitId: u.id })}><span><b>+ Add Quiz</b><small>Checks Unit {unitIndex + 1}</small></span></button>
+              </div>
+              {lessonFormUnit === u.id && renderLessonForm(u)}
+            </section>;
+          })}
+          <section className="course-builder-final">
+            <div className="course-builder-final-head">
+              <div><span className="course-builder-badge">Course level · one only</span><h3 style={{ marginTop: 10 }}>{existingFinal ? existingFinal.title : 'Final Exam'}</h3><p>{existingFinal ? 'This is the course’s only final exam. Edit it here; another cannot be added.' : 'Optional. Add one final exam for the whole course after the units.'}</p></div>
+              <button type="button" className="course-builder-action is-final" style={{ width: 'auto' }} onClick={() => setExamOpenRequest({ kind: 'final', seq: Date.now(), quizId: existingFinal?.id })}><span><b>{existingFinal ? 'Edit Final Exam' : '+ Add Final Exam'}</b><small>{existingFinal ? 'One per course' : 'Course level only'}</small></span></button>
+            </div>
+          </section>
+          {unassignedQuizzes.length > 0 && <section className="course-builder-supplementary"><h3>Quizzes not assigned to a unit</h3><p className="muted">These older quizzes are shown here so nothing is hidden. Edit each one and choose its unit.</p><div className="course-builder-items">{unassignedQuizzes.map(q => <div className="course-builder-item is-quiz" key={q.id}><div><b>{q.title}</b><small>Not assigned to a unit yet</small></div><span className="course-builder-item-actions"><button className="btn btn-soft" onClick={() => setExamOpenRequest({ kind: 'quiz', seq: Date.now(), quizId: q.id })}>Assign / edit</button></span></div>)}</div></section>}
         </div>
-        {u.lessons.map(x => <div className="problem-row" key={x.id}><div><b>{x.position + 1}. {x.title}</b><small className="muted">{x.lesson_type}{x.is_preview ? ' · free preview' : ''}{x.is_required === false ? ' · optional' : ''}{x.provider_video_id ? ` · YouTube ${x.provider_video_id}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => openLessonForm(u, x)}>Edit</button><button className="btn btn-soft" onClick={() => void remove(`/lessons/${x.id}/`)}>Delete</button></span></div>)}
-        {lessonFormUnit === u.id ? renderLessonForm(u) : <button className="btn btn-soft" onClick={() => openLessonForm(u)}>+ Add lesson</button>}
-      </div>)}
-      <form onSubmit={saveUnit} style={{ marginTop: 16 }}>
-        <div className="field"><label htmlFor="unit-title">{editUnit ? 'Rename unit' : 'New unit'}</label><input id="unit-title" value={unitTitle} onChange={e => setUnitTitle(e.target.value)} placeholder="Unit title" /></div>
-        <button className="btn btn-primary" disabled={busy}>{editUnit ? 'Save unit' : 'Add unit'}</button>{' '}
-        {editUnit && <button type="button" className="btn btn-soft" onClick={() => { setEditUnit(null); setUnitTitle(''); }}>Cancel</button>}
-      </form>
+        <aside className="course-builder-side">
+          <div><h3>Build Course</h3><p>Add units here. Lessons and quizzes are added inside their unit on the path.</p></div>
+          <div className="course-builder-next"><b>Next recommended step</b><span>{nextStep}</span></div>
+          <ul className="course-builder-checklist">
+            <li>{c?.units.length ? '✓' : '○'} <span><b>Units</b> — {c?.units.length || 0} added</span></li>
+            <li>{allLessons.length ? '✓' : '○'} <span><b>Lessons inside units</b> — {allLessons.length} added</span></li>
+            <li>{quizCount ? '✓' : '○'} <span><b>Quizzes inside units</b> — {quizCount} added</span></li>
+            <li>{existingFinal ? '✓' : '○'} <span><b>One course final exam</b> — {existingFinal ? 'added' : 'not added (optional)'}</span></li>
+          </ul>
+          <form onSubmit={saveUnit}>
+            <div className="field"><label htmlFor="unit-title">{editUnit ? 'Rename unit' : 'New unit title'}</label><input id="unit-title" value={unitTitle} onChange={e => setUnitTitle(e.target.value)} placeholder="e.g. Getting started" /></div>
+            <button className="course-builder-action is-unit" disabled={busy}><span><b>{editUnit ? 'Save Unit' : '+ Add Unit'}</b><small>{editUnit ? 'Update this unit title' : 'Then add its lessons and quizzes inside it'}</small></span></button>
+            {editUnit && <button type="button" className="btn btn-soft" style={{ marginTop: 10 }} onClick={() => { setEditUnit(null); setUnitTitle(''); }}>Cancel rename</button>}
+          </form>
+          <p className="muted">Tip: finish one unit’s lessons, add its quiz, then move to the next unit.</p>
+        </aside>
+      </div>
     </div>
 
     <CourseExamPanel
       courseId={courseId}
       quizzes={quizzes}
-      lessons={allLessons.map(x => ({ id: x.id, title: x.title }))}
+      lessons={c?.units.flatMap(u => u.lessons.map(x => ({ id: x.id, title: `${u.title}: ${x.title}`, unit: u.id }))) || []}
+      units={c?.units || []}
       onReload={load}
+      openRequest={examOpenRequest}
     />
 
     <div className="panel"><h2>Learning resources</h2><p className="muted">PDF and other files for the course, or attached to one lesson. Only enrolled learners can download them.</p>
@@ -436,7 +493,7 @@ export default function CourseEditor() {
       </form>
     </div>
 
-    <div className="panel"><h2>Assignments</h2><p className="muted">Homework with due dates and file or text submissions. Quizzes are managed on the <a href="/instructor/quizzes">quiz page</a> and can be linked to a lesson there.</p>
+    <div className="panel"><h2>Assignments</h2><p className="muted">Homework with due dates and file or text submissions. Regular quizzes are added inside their unit in the course builder above; assignments remain course-level items.</p>
       {assignments.length === 0 ? <p className="muted">No assignments yet.</p> : assignments.map((a: any) => <div className="panel" key={a.id}>
         <div className="panel-head"><div><h3>{a.title}</h3><small className="muted">{a.max_points} points · {a.accepted_types}{a.is_required ? ' · required' : ''}{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</small></div>
           <span><button className="btn btn-soft" onClick={() => void loadSubs(a.id)}>Submissions</button><button className="btn btn-soft" onClick={() => void remove(`/assignments/${a.id}/`)}>Delete</button></span>
