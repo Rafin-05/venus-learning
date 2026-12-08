@@ -2,11 +2,23 @@
 import {FormEvent, useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
+import {Eye, EyeOff, GraduationCap, LockKeyhole, Mail, Presentation, Scale, ShieldCheck} from 'lucide-react';
 import {api, post, User} from '../lib/api';
 
 type Role = 'learner' | 'instructor' | 'judge' | 'admin';
 
-const LABEL: Record<Role, string> = {learner: 'Learner', instructor: 'Instructor', judge: 'Judge', admin: 'Admin'};
+const DESTINATION: Record<Role, string> = {
+  learner: '/dashboard',
+  instructor: '/instructor',
+  judge: '/judge',
+  admin: '/admin',
+};
+
+const ROLE_TABS = [
+  {role: 'learner', label: 'Learner', Icon: GraduationCap},
+  {role: 'instructor', label: 'Instructor', Icon: Presentation},
+  {role: 'judge', label: 'Judge', Icon: Scale},
+] as const;
 
 // A return target is only honoured when it is a same-site path, so a
 // crafted ?next= link can never send a signed-in user to another site.
@@ -16,18 +28,12 @@ export function safeNext(value: string | null): string | null {
   return value;
 }
 
-export default function RoleLoginForm({role, eyebrow, title, subtitle, destination, otherHref, otherRole}: {
-  role: Role;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  destination: string;
-  otherHref: string;
-  otherRole: Role;
-}) {
+export default function RoleLoginForm({role: initialRole = 'learner'}: {role?: Role}) {
   const router = useRouter();
+  const [role, setRole] = useState<Role>(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState<string | null>(null);
@@ -43,14 +49,10 @@ export default function RoleLoginForm({role, eyebrow, title, subtitle, destinati
     try {
       await post('/auth/login/', {email, password});
       const user = await api<User>('/auth/me/');
-      if (user.role !== role) {
-        // Wrong portal: sign the account straight back out so it does not
-        // stay signed in here, then point at the right portal.
-        try { await post('/auth/logout/', {}); } catch { /* Already signed out or unreachable; the error below still applies. */ }
-        setError(`This portal is for ${LABEL[role]}s only. That account is a ${user.role}. Please use the ${LABEL[otherRole]} sign-in instead.`);
-        return;
-      }
-      router.push(next || destination);
+      // One sign-in form for everyone: the tabs show the intended portal,
+      // but the account itself decides the workspace, so signing in with
+      // the "wrong" tab selected still lands in the right place.
+      router.push(next || DESTINATION[user.role as Role] || '/dashboard');
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in.');
@@ -59,27 +61,97 @@ export default function RoleLoginForm({role, eyebrow, title, subtitle, destinati
     }
   }
 
-  const otherHrefWithNext = next ? `${otherHref}?next=${encodeURIComponent(next)}` : otherHref;
+  const adminHref = next ? `/login/admin?next=${encodeURIComponent(next)}` : '/login/admin';
+  const learnerHref = next ? `/login/learner?next=${encodeURIComponent(next)}` : '/login/learner';
 
   return (
-    <main className="auth-wrap">
-      <form className="auth" onSubmit={submit}>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
-        <p className="muted">{subtitle}</p>
+    <main className="auth-wrap sign-in-wrap">
+      <form className="auth sign-in-card" onSubmit={submit}>
+        <div className="sign-in-planet" aria-hidden="true"><span /></div>
+        <h1>Sign in to Venus Learning</h1>
+        <p className="sign-in-subtitle">Continue to your workspace</p>
+
+        {role === 'admin' ? (
+          <p className="sign-in-admin-pill"><ShieldCheck size={16} aria-hidden="true" /> Admin portal</p>
+        ) : (
+          <div className="sign-in-tabs" role="tablist" aria-label="Sign in as">
+            {ROLE_TABS.map(({role: tabRole, label, Icon}) => (
+              <button
+                key={tabRole}
+                type="button"
+                role="tab"
+                aria-selected={role === tabRole}
+                className={role === tabRole ? 'active' : ''}
+                onClick={() => setRole(tabRole)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="field">
+
+        <div className="field sign-in-field">
           <label htmlFor="role-login-email">Email</label>
-          <input id="role-login-email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} />
+          <div className="sign-in-input">
+            <Mail size={18} aria-hidden="true" />
+            <input
+              id="role-login-email"
+              type="email"
+              autoComplete="username"
+              placeholder="you@example.com"
+              required
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+            />
+          </div>
         </div>
-        <div className="field">
+
+        <div className="field sign-in-field">
           <label htmlFor="role-login-password">Password</label>
-          <input id="role-login-password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />
+          <div className="sign-in-password-row">
+            <div className="sign-in-input">
+              <LockKeyhole size={18} aria-hidden="true" />
+              <input
+                id="role-login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Your password"
+                required
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+              />
+              <button
+                type="button"
+                className="sign-in-eye"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword(value => !value)}
+              >
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
+            <Link className="sign-in-forgot" href="/reset">Forgot password?</Link>
+          </div>
         </div>
-        <p><Link href="/reset">Forgot password?</Link></p>
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <p>Not a {LABEL[role].toLowerCase()}? <Link href={otherHrefWithNext}>Sign in as {LABEL[otherRole].toLowerCase()}</Link></p>
-        <p>New to Venus Learning? <Link href="/register">Create an account</Link></p>
+
+        <button className="btn btn-primary sign-in-submit" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+
+        <p className="sign-in-create">
+          Don’t have an account?
+          <Link href="/register">Create an account</Link>
+        </p>
+
+        {role === 'admin' ? (
+          <p className="sign-in-admin"><Link href={learnerHref}>Back to learner sign in</Link></p>
+        ) : (
+          <p className="sign-in-admin">
+            <Link href={adminHref}><LockKeyhole size={14} aria-hidden="true" /> Admin sign in</Link>
+          </p>
+        )}
       </form>
     </main>
   );
