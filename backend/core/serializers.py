@@ -25,6 +25,18 @@ def safe_url(value):
     return value
 
 
+def safe_url_or_upload_path(value):
+    """Allow an absolute HTTP(S) URL or a same-origin uploaded-asset path.
+
+    Uploads are stored as relative ``/api/uploads/<id>/content/`` URLs so
+    they load from the page origin (see assets.py); validators for fields
+    that can hold an uploaded file must accept that form too.
+    """
+    if value and value.startswith('/api/uploads/') and '//' not in value and '\\' not in value:
+        return value
+    return safe_url(value)
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -32,7 +44,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'email', 'role', 'current_streak', 'points', 'is_verified', 'instructor_approved', 'is_active')
 
     def validate_profile_pic(self, value):
-        return safe_url(value)
+        return safe_url_or_upload_path(value)
 
 
 class StaffUserSerializer(UserSerializer):
@@ -166,7 +178,7 @@ class CourseSerializer(serializers.ModelSerializer):
         return data
 
     def validate_thumbnail(self, value):
-        return safe_url(value)
+        return safe_url_or_upload_path(value)
 
     def validate_promo_video_url(self, value):
         return safe_url(value)
@@ -616,7 +628,7 @@ class ContestSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'owner', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status')
 
     def validate_poster_url(self, value):
-        return safe_url(value)
+        return safe_url_or_upload_path(value)
 
     def validate_result_url(self, value):
         return safe_url(value)

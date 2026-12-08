@@ -1,10 +1,15 @@
+'use client';
+import {useState} from 'react';
 import Link from 'next/link';
 import {Award} from 'lucide-react';
+import {avatarSource, nameInitials} from '../lib/avatar';
 
 /* Congratulations / welcome card from the eCommerce dashboard reference:
    a dark panel, a gold medal medallion, one big real headline value and a
    single action. The value must always be a real Venus number passed in by
    the page — never a shop figure from the reference image. */
+export type DashboardHeroAvatar = {src?: string | null; name: string; href?: string};
+
 type Props = {
   title: string;
   value: string;
@@ -12,9 +17,15 @@ type Props = {
   note: string;
   ctaLabel: string;
   ctaHref: string;
+  // When given, the gold medal medallion is replaced by the person's
+  // profile picture (learner dashboard hero). Other dashboards omit it
+  // and keep the medal.
+  avatar?: DashboardHeroAvatar;
 };
 
-export default function DashboardHero({title, value, valueLabel, note, ctaLabel, ctaHref}: Props) {
+export default function DashboardHero({title, value, valueLabel, note, ctaLabel, ctaHref, avatar}: Props) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const src = avatar ? avatarSource(avatar.src) : '';
   return <section className="dash-hero" aria-label={title}>
     <div className="dash-hero-copy">
       <h2>{title}</h2>
@@ -22,6 +33,14 @@ export default function DashboardHero({title, value, valueLabel, note, ctaLabel,
       <p className="muted dash-hero-note">{note}</p>
       <Link className="btn btn-primary dash-hero-cta" href={ctaHref}>{ctaLabel}</Link>
     </div>
-    <span className="dash-hero-medal" aria-hidden="true"><Award size={44} /></span>
+    {avatar ? (
+      <Link href={avatar.href ?? '/profile'} className="dash-hero-avatar" title="Change your profile picture" aria-label="View your profile — change your profile picture" style={{flex: '0 0 auto', display: 'grid', placeItems: 'center', width: 96, height: 96, borderRadius: '50%', overflow: 'hidden', boxShadow: '0 14px 30px rgba(0,0,0,.35), inset 0 0 0 5px rgba(255,255,255,.25)'}}>
+        {src && !imageFailed
+          ? <img src={src} alt="" onError={() => setImageFailed(true)} style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} />
+          : <span className="avatar" aria-hidden="true" style={{width: 96, height: 96, fontSize: 26}}>{nameInitials(avatar.name)}</span>}
+      </Link>
+    ) : (
+      <span className="dash-hero-medal" aria-hidden="true"><Award size={44} /></span>
+    )}
   </section>;
 }

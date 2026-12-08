@@ -6,6 +6,7 @@ import PortalShell from '../../components/PortalShell';
 import AssetUpload from '../../components/AssetUpload';
 import SuccessMessage from '../../components/SuccessMessage';
 import {all, api, patch, post, type User} from '../../lib/api';
+import {avatarSource, nameInitials} from '../../lib/avatar';
 import {LearnerEmpty, LearnerLoading} from '../../components/LearnerStates';
 
 type MentorProfile = {id: number; user: number; mentor_name: string; mentor_email: string; mentor_picture?: string; mentor_title?: string; mentor_bio?: string; mentor_expertise?: string; qualifications: string; topics: string; hourly_rate: string; is_available: boolean};
@@ -20,10 +21,12 @@ const toIso = (value: string) => new Date(value).toISOString();
 const todayDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 function MentorAvatar({mentor, large = false}: {mentor: MentorProfile; large?: boolean}) {
+  const [failed, setFailed] = useState(false);
+  const src = avatarSource(mentor.mentor_picture);
   return <div className={`avatar${large ? ' large' : ''} mentor-avatar`}>
-    {mentor.mentor_picture
-      ? <img src={mentor.mentor_picture} alt={`${mentor.mentor_name} profile picture`}/>
-      : mentor.mentor_name.slice(0, 2).toUpperCase()}
+    {src && !failed
+      ? <img src={src} alt={`${mentor.mentor_name} profile picture`} onError={() => setFailed(true)} />
+      : nameInitials(mentor.mentor_name)}
   </div>;
 }
 
@@ -31,6 +34,7 @@ export default function MentorHiring() {
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<'browse' | 'requests' | 'sessions' | 'incoming' | 'profile'>('browse');
   const [selectedMentor, setSelectedMentor] = useState<MentorProfile | null>(null);
+  const [ownAvatarFailed, setOwnAvatarFailed] = useState(false);
   const [mentors, setMentors] = useState<MentorProfile[]>([]);
   const [requests, setRequests] = useState<SessionRequest[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -155,6 +159,7 @@ export default function MentorHiring() {
   }
 
   function pictureUploaded(url: string) {
+    setOwnAvatarFailed(false);
     setUser(current => current ? {...current, profile_pic: url} : current);
     setMyProfile(current => current ? {...current, mentor_picture: url} : current);
     setMentors(current => current.map(mentor => mentor.user === user?.id ? {...mentor, mentor_picture: url} : mentor));
@@ -208,9 +213,7 @@ export default function MentorHiring() {
         <div className="panel-head"><h2>{myProfile ? 'Your mentor profile' : 'Create your mentor profile'}</h2></div>
         <div className="mentor-profile-picture">
           <div className="avatar large mentor-avatar">
-            {(myProfile?.mentor_picture || user?.profile_pic)
-              ? <img src={myProfile?.mentor_picture || user?.profile_pic} alt="Your profile picture"/>
-              : (user?.full_name || 'Mentor').slice(0, 2).toUpperCase()}
+            {(() => { const src = avatarSource(myProfile?.mentor_picture || user?.profile_pic); return src && !ownAvatarFailed ? <img src={src} alt="Your profile picture" onError={() => setOwnAvatarFailed(true)} /> : nameInitials(user?.full_name || 'Mentor'); })()}
           </div>
           <div>
             <h3>Profile picture</h3>
