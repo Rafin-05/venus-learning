@@ -306,6 +306,18 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
 .panel-head h2{font-family:'Playfair Display',Georgia,serif;font-size:22px;margin:0;font-weight:700}
 .panel-head a:not(.btn){color:var(--accent);font-weight:600;font-size:13px}
+/* Learner reviews — one card per review: avatar + name + stars on a
+   single header row, review text on its own line below. The header row
+   never wraps mid-name: the name truncates, the stars stay pinned right. */
+.reviews-panel{display:flex;flex-direction:column;gap:16px}
+.reviews-panel>p{margin:0}
+.review-card{padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.review-head{display:flex;align-items:center;gap:12px;min-width:0}
+.review-avatar{font-size:16px}
+.review-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:15px}
+.review-stars{flex:none;display:inline-flex;align-items:center;gap:6px;letter-spacing:2px;font-size:15px;white-space:nowrap}
+.review-rating-number{color:var(--muted);font-size:13px;letter-spacing:0}
+.review-text{margin:12px 0 0;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
 .dashboard-columns{display:grid;grid-template-columns:1.3fr .7fr;gap:20px;margin-top:20px}
 .progress-course{display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
 .mini-cover{width:80px;height:80px;border-radius:10px;background-size:cover;background-position:center;flex:none;object-fit:cover}
