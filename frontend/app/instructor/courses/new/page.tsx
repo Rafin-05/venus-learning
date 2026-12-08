@@ -11,8 +11,9 @@ import { api, list, post } from '../../../../lib/api';
 //
 // Step 1 — Course basics: thumbnail upload first, then title, description,
 //   category (dropdown of every category in the platform, loaded from
-//   GET /categories/ — an admin adds more at /admin/categories), level,
-//   access duration, and free-or-paid (Paid is disabled until payment collection is built). "Next"
+//   GET /categories/ — an admin adds more at /admin/categories), and
+//   free-or-paid (Paid is selectable; payment collection is still not
+//   built, so paid courses cannot be enrolled in yet). "Next"
 //   creates the course with the same POST /courses/ payload as before.
 //   Nothing is sent to an admin here.
 // Step 2 — Curriculum: the instructor creates units first. Lessons only
@@ -43,11 +44,8 @@ export default function NewCourse() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
   const [f, setF] = useState({
-    title: '', subtitle: '', description: '', category: '', subcategory: '',
-    level: '', language: 'en', thumbnail: '', promo_video_url: '',
-    outcomesText: '', target_audience: '', prerequisites: '',
+    title: '', description: '', category: '', thumbnail: '',
     is_free: true, price: '0.00', enrollment_open: true,
-    access_duration_days: '', completion_threshold: 90,
   });
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
@@ -69,7 +67,6 @@ export default function NewCourse() {
 
   const existingFinal = quizzes.find(q => q.is_final);
   const allCurrLessons = units.flatMap(u => u.lessons.map(l => ({ id: l.id, title: `${u.title}: ${l.title}` })));
-  const outcomes = f.outcomesText.split('\n').map(s => s.trim()).filter(Boolean);
   const lessonCount = units.reduce((n, u) => n + u.lessons.length, 0);
   const canSubmit = units.length > 0 && lessonCount > 0;
 
@@ -97,18 +94,14 @@ export default function NewCourse() {
     if (!f.title.trim() || !f.description.trim()) { setError('Title and description are required.'); return; }
     if (categories.length > 0 && !f.category) { setError('Choose a category.'); return; }
     if (!f.is_free && Number(f.price) <= 0) { setError('A paid course needs a price above 0.'); return; }
-    if (f.completion_threshold < 1 || f.completion_threshold > 100) { setError('Completion threshold must be between 1 and 100.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       const body = {
-        title: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(),
-        category: f.category.trim(), subcategory: f.subcategory.trim(), level: f.level || '',
-        language: f.language || 'en', thumbnail: f.thumbnail, promo_video_url: f.promo_video_url.trim(),
-        outcomes, target_audience: f.target_audience.trim(), prerequisites: f.prerequisites.trim(),
+        title: f.title.trim(), description: f.description.trim(),
+        category: f.category.trim(),
         is_free: f.is_free, price: f.is_free ? '0.00' : f.price,
         enrollment_open: f.enrollment_open,
-        access_duration_days: f.access_duration_days === '' ? null : Number(f.access_duration_days),
-        completion_threshold: f.completion_threshold,
+        thumbnail: f.thumbnail,
       };
       const c: any = await post('/courses/', body);
       setCreated({ id: c.id, title: c.title, status: c.status });
@@ -258,31 +251,19 @@ export default function NewCourse() {
           {categoriesFailed && <small className="muted">Could not load the category list — type the category instead, or ask an admin to add categories at /admin/categories.</small>}
           {!categoriesFailed && categories.length === 0 && <small className="muted">No categories yet — ask an admin to add some, or type one here.</small>}
         </div>
-        <div className="field"><label htmlFor="level">Level</label><select id="level" value={f.level} onChange={e => setF({ ...f, level: e.target.value })}><option value="">Choose a level</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
-        <div className="field"><label htmlFor="access">Access duration (days, blank = no expiry)</label><input id="access" type="number" min="1" value={f.access_duration_days} onChange={e => setF({ ...f, access_duration_days: e.target.value })} /></div>
         <div className="field"><label htmlFor="paid">Will this course be paid or free?</label>
           <select id="paid" value={f.is_free ? 'free' : 'paid'} onChange={e => setF({ ...f, is_free: e.target.value === 'free' })}>
-            <option value="free">Free</option><option value="paid" disabled>Paid — coming soon</option>
+            <option value="free">Free</option><option value="paid">Paid</option>
           </select>
         </div>
         {!f.is_free && <div className="field"><label htmlFor="price">Price *</label><input id="price" type="number" min="0" step="0.01" required value={f.price} onChange={e => setF({ ...f, price: e.target.value })} /><small className="muted">Payment collection is not built yet — paid courses cannot be enrolled in until a payment method is added.</small></div>}
-
-        <h3>Optional details</h3>
-        <div className="field"><label htmlFor="subtitle">Subtitle</label><input id="subtitle" value={f.subtitle} onChange={e => setF({ ...f, subtitle: e.target.value })} /></div>
-        <div className="field"><label htmlFor="subcategory">Subcategory</label><input id="subcategory" value={f.subcategory} onChange={e => setF({ ...f, subcategory: e.target.value })} /></div>
-        <div className="field"><label htmlFor="outcomes">What learners will learn (one per line)</label><textarea id="outcomes" rows={4} value={f.outcomesText} onChange={e => setF({ ...f, outcomesText: e.target.value })} placeholder={'Write a Python program\nUse lists and loops'} /></div>
-        <div className="field"><label htmlFor="audience">Target audience</label><textarea id="audience" rows={2} value={f.target_audience} onChange={e => setF({ ...f, target_audience: e.target.value })} /></div>
-        <div className="field"><label htmlFor="prereq">Prerequisites</label><textarea id="prereq" rows={2} value={f.prerequisites} onChange={e => setF({ ...f, prerequisites: e.target.value })} /></div>
-        <div className="field"><label htmlFor="promo">Promotional video (optional, YouTube link)</label><input id="promo" type="url" placeholder="https://www.youtube.com/watch?v=…" value={f.promo_video_url} onChange={e => setF({ ...f, promo_video_url: e.target.value })} /></div>
-        <div className="field"><label htmlFor="language">Language</label><input id="language" value={f.language} onChange={e => setF({ ...f, language: e.target.value })} /></div>
         <div className="field"><label><input type="checkbox" checked={f.enrollment_open} onChange={e => setF({ ...f, enrollment_open: e.target.checked })} /> Enrollment open</label></div>
-        <div className="field"><label htmlFor="threshold">Video completion threshold (%)</label><input id="threshold" type="number" min="1" max="100" required value={f.completion_threshold} onChange={e => setF({ ...f, completion_threshold: Number(e.target.value) })} /><small className="muted">A video lesson counts as complete once this much has been watched. Default 90%.</small></div>
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : 'Next: add units & lessons →'}</button>
       </form>}
 
       {step === 1 && created && <div>
         <h3>Step 1 — Course basics</h3>
-        <p><b>{created.title}</b> — {f.category || 'No category'} · {f.level || 'No level'} · {f.is_free ? 'Free' : `Paid (${f.price})`} · access {f.access_duration_days ? `${f.access_duration_days} days` : 'no expiry'}</p>
+        <p><b>{created.title}</b> — {f.category || 'No category'} · {f.is_free ? 'Free' : `Paid (${f.price})`}</p>
         <p className="muted">{f.description}</p>
         <p className="muted">Basics are edited on the course editor, not here — the create form is only shown before the course exists.</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
