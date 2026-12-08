@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from .proctor_models import ProctoredExamSession, ProctorEvent
+from .proctor_models import (FLAG_THRESHOLD, ProctoredExamSession, ProctorEvent,
+                             monitored_chance_limit, monitored_chances_used,
+                             risk_reasons)
 
 
 class ProctorEventSerializer(serializers.ModelSerializer):
@@ -17,6 +19,11 @@ class ProctoredExamSessionSerializer(serializers.ModelSerializer):
     contest_title = serializers.SerializerMethodField()
     risk_band = serializers.CharField(source="band", read_only=True)
     event_count = serializers.SerializerMethodField()
+    result_accepted = serializers.SerializerMethodField()
+    reasons = serializers.SerializerMethodField()
+    chances_used = serializers.SerializerMethodField()
+    chances_remaining = serializers.SerializerMethodField()
+    max_chances = serializers.SerializerMethodField()
     # Method fields (not a nested related field): the viewset prefetches
     # events, and a prefetched related manager would serve a stale cached
     # list right after new events are ingested. Fresh querysets here keep
@@ -30,7 +37,8 @@ class ProctoredExamSessionSerializer(serializers.ModelSerializer):
             "course_title", "contest", "contest_title", "quiz_attempt",
             "contest_attempt", "status", "consent_given",
             "consent_at", "started_at", "ended_at", "risk_score", "risk_band",
-            "event_count", "events", "review_note", "reviewed_by", "reviewed_at",
+            "event_count", "events", "result_accepted", "reasons",
+            "chances_used", "chances_remaining", "max_chances",
         )
         read_only_fields = fields
 
@@ -45,6 +53,30 @@ class ProctoredExamSessionSerializer(serializers.ModelSerializer):
 
     def get_event_count(self, instance):
         return ProctorEvent.objects.filter(session=instance).count()
+
+    def get_result_accepted(self, instance):
+        if instance.status == "active":
+            return None
+        return instance.risk_score < FLAG_THRESHOLD
+
+    def get_reasons(self, instance):
+        return risk_reasons(instance)
+
+    def _chance_limit(self, instance):
+        return monitored_chance_limit(instance.quiz if instance.quiz_id else None)
+
+    def get_chances_used(self, instance):
+        return monitored_chances_used(
+            instance.learner_id,
+            quiz_id=instance.quiz_id or None,
+            contest_id=instance.contest_id or None,
+        )
+
+    def get_chances_remaining(self, instance):
+        return max(0, self._chance_limit(instance) - self.get_chances_used(instance))
+
+    def get_max_chances(self, instance):
+        return self._chance_limit(instance)
 
     def get_events(self, instance):
         events = ProctorEvent.objects.filter(session=instance).order_by("-created_at", "-id")

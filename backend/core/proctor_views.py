@@ -2,12 +2,14 @@
 
 Endpoints (all under /api/proctoring/, session-authenticated):
 - POST   /                      start a session (learner, enrolled, consent required)
-- GET    /                      list sessions (own for learners; own courses for
-                                instructors; all for staff/admin)
+- GET    /                      list sessions (own for learners; all for staff/admin)
 - GET    /<id>/                 session detail with its event timeline
 - POST   /<id>/events/          batch-ingest alert events (own active session only)
 - POST   /<id>/end/             end a session (own session only)
-- POST   /<id>/review/          mark reviewed (course instructor or staff only)
+
+There is no instructor/judge monitoring queue or manual review endpoint:
+the system accepts a submitted result below risk 60 and rejects it at
+60+, with at most three monitored chances.
 
 No video is accepted or stored by any endpoint here.
 """
@@ -20,7 +22,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .mentor_views import staff
-from .models import ContestAttempt, Enrollment
+from .models import ContestAttempt, Enrollment, QuizAttempt
 from .permissions import Verified
 from .proctor_models import (
     EVENT_SEVERITY,
@@ -28,6 +30,8 @@ from .proctor_models import (
     FLAG_THRESHOLD,
     ProctoredExamSession,
     ProctorEvent,
+    monitored_chance_limit,
+    monitored_chances_used,
 )
 from .proctor_serializers import (
     ProctoredExamSessionSerializer,
@@ -49,8 +53,8 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         ).prefetch_related("events").order_by("-started_at", "-id")
         if staff(user):
             return queryset
-        if user.role == "instructor":
-            return queryset.filter(quiz__course__instructor=user)
+        # Instructor/judge portals have no monitoring queue. They only see
+        # sessions where they are the learner (normally none).
         return queryset.filter(learner=user)
 
     def get_serializer_class(self):
@@ -68,6 +72,15 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         if quiz is not None:
             if not Enrollment.objects.filter(learner=user, course=quiz.course).exists():
                 raise PermissionDenied("Enrollment is required.")
+            if quiz.attempts_allowed is not None and QuizAttempt.objects.filter(
+                    learner=user, quiz=quiz).count() >= quiz.attempts_allowed:
+                raise ValidationError("No attempts remain for this exam.")
+            chances_used = monitored_chances_used(user.id, quiz_id=quiz.id)
+            if chances_used >= monitored_chance_limit(quiz):
+                raise ValidationError(
+                    "No monitored chances remain for this exam. "
+                    f"You have used {chances_used} of {monitored_chance_limit(quiz)} chances."
+                )
             stale_sessions = ProctoredExamSession.objects.filter(
                 learner=user, quiz=quiz, status="active"
             )
@@ -77,8 +90,15 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
                 raise ValidationError("Only MCQ contests use monitored participation.")
             if not contest.starts_at <= now < contest.ends_at:
                 raise ValidationError("The contest is not active.")
-            if ContestAttempt.objects.filter(contest=contest, learner=user).exists():
+            if ContestAttempt.objects.filter(
+                    contest=contest, learner=user, result_accepted=True).exists():
                 raise ValidationError("This contest has already been submitted.")
+            chances_used = monitored_chances_used(user.id, contest_id=contest.id)
+            if chances_used >= monitored_chance_limit():
+                raise ValidationError(
+                    "No monitored chances remain for this contest. "
+                    f"You have used {chances_used} of {monitored_chance_limit()} chances."
+                )
             stale_sessions = ProctoredExamSession.objects.filter(
                 learner=user, contest=contest, status="active"
             )
@@ -86,9 +106,10 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         # If an earlier browser tab was closed or refreshed before ending,
         # close that orphaned session rather than locking the learner out.
         for stale in stale_sessions:
+            stale.recompute_risk_score()
             stale.ended_at = now
             stale.status = "flagged" if stale.risk_score >= FLAG_THRESHOLD else "completed"
-            stale.save(update_fields=["ended_at", "status"])
+            stale.save(update_fields=["ended_at", "status", "risk_score"])
         serializer.save(learner=user, consent_at=now, **save_kwargs)
 
     def create(self, request, *args, **kwargs):
@@ -143,33 +164,15 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         if session.learner_id != request.user.id:
             raise PermissionDenied("You can only end your own session.")
         if session.status != "active":
-            raise ValidationError("This session is no longer active.")
+            # Submission freezes/ends the session server-side; the browser's
+            # follow-up end call is therefore idempotent.
+            return Response(ProctoredExamSessionSerializer(session).data)
+        session.recompute_risk_score()
         session.ended_at = timezone.now()
-        # Flag for instructor review at 60+; this never changes the quiz result.
+        # Automatic decision only: 60+ is not accepted. There is no manual
+        # instructor/judge review step.
         session.status = "flagged" if session.risk_score >= FLAG_THRESHOLD else "completed"
-        session.save(update_fields=["ended_at", "status"])
-        return Response(ProctoredExamSessionSerializer(session).data)
-
-    @action(detail=True, methods=["post"])
-    def review(self, request, pk=None):
-        session = self.get_object()
-        user = request.user
-        is_course_instructor = (
-            user.role == "instructor"
-            and session.quiz_id is not None
-            and session.quiz.course.instructor_id == user.id
-        )
-        if not (staff(user) or is_course_instructor):
-            raise PermissionDenied(
-                "Only the course instructor or an administrator can review this session."
-            )
-        if session.status == "active":
-            raise ValidationError("End the session before reviewing it.")
-        session.status = "reviewed"
-        session.review_note = str(request.data.get("review_note") or "")[:500]
-        session.reviewed_by = user
-        session.reviewed_at = timezone.now()
-        session.save(update_fields=["status", "review_note", "reviewed_by", "reviewed_at"])
+        session.save(update_fields=["ended_at", "status", "risk_score"])
         return Response(ProctoredExamSessionSerializer(session).data)
 
 
@@ -177,8 +180,4 @@ def proctor_session_or_404(session_id, user):
     """Helper for reuse by other views: same scoping as the viewset."""
     if staff(user):
         return get_object_or_404(ProctoredExamSession, pk=session_id)
-    if user.role == "instructor":
-        return get_object_or_404(
-            ProctoredExamSession, pk=session_id, quiz__course__instructor=user
-        )
     return get_object_or_404(ProctoredExamSession, pk=session_id, learner=user)

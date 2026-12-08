@@ -6,8 +6,8 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .mentor_models import MentorProfile, MentorSession, SessionRequest, Wallet, WalletTransaction
-from .models import User
+from .mentor_models import MentorProfile, MentorSession, SessionRating, SessionRequest, Wallet, WalletTransaction
+from .models import Course, Rating, User
 
 
 class MentorHiringTests(TestCase):
@@ -114,3 +114,47 @@ class MentorHiringTests(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.data['rating'], 5)
         self.assertEqual(r.data['mentor'], self.mentor.id)
+
+    def test_mentor_rating_uses_only_completed_participant_session_ratings(self):
+        course = Course.objects.create(title='Course', description='Desc', instructor=self.mentor, status='approved')
+        Rating.objects.create(course=course, learner=self.learner, rating=1, review='Course rating must not affect mentor rating.')
+        completed = self.completed_session()
+        learner = self.login('mentor-learner@test.local')
+        created = learner.post('/api/mentor-hiring/ratings/', {
+            'session': completed.id, 'rating': 5, 'comment': 'Excellent mentor session.'}, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+
+        other = User.objects.create_user('mentor-other@test.local', 'SafePass123!', full_name='Other', is_verified=True)
+        # Invalid historical rows must be excluded from the aggregate.
+        another_completed = self.completed_session()
+        SessionRating.objects.create(session=another_completed, student=other, mentor=self.mentor, rating=1, comment='Not participant')
+        incomplete = MentorSession.objects.create(
+            student=self.learner, mentor=self.mentor, mentor_profile=self.profile,
+            topic='Incomplete', duration_hours=1, hourly_rate=Decimal('1500.00'),
+            total_fee=Decimal('1500.00'), scheduled_at=timezone.now() + timedelta(days=1),
+            status='confirmed')
+        SessionRating.objects.create(session=incomplete, student=self.learner, mentor=self.mentor, rating=1, comment='Not completed')
+
+        rows = learner.get('/api/mentor-hiring/mentors/')
+        self.assertEqual(rows.status_code, 200, rows.data)
+        profile = next(row for row in rows.data['results'] if row['id'] == self.profile.id)
+        self.assertEqual(profile['mentor_average_rating'], 5.0)
+        self.assertEqual(profile['mentor_rating_count'], 1)
+        self.assertEqual(profile['mentor_ratings'][0]['comment'], 'Excellent mentor session.')
+
+        # Only the participating learner can create/update/delete.
+        other_client = self.login('mentor-other@test.local')
+        self.assertEqual(other_client.post('/api/mentor-hiring/ratings/', {
+            'session': completed.id, 'rating': 1}, format='json').status_code, 400)
+        rating_id = created.data['id']
+        self.assertEqual(other_client.patch(f'/api/mentor-hiring/ratings/{rating_id}/', {
+            'rating': 1}, format='json').status_code, 404)
+        self.assertEqual(other_client.delete(f'/api/mentor-hiring/ratings/{rating_id}/').status_code, 404)
+        moved = learner.patch(f'/api/mentor-hiring/ratings/{rating_id}/', {
+            'session': incomplete.id, 'rating': 4}, format='json')
+        self.assertEqual(moved.status_code, 400)
+        updated = learner.patch(f'/api/mentor-hiring/ratings/{rating_id}/', {
+            'rating': 4, 'comment': 'Updated feedback.'}, format='json')
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.assertEqual(updated.data['session'], completed.id)
+        self.assertEqual(updated.data['rating'], 4)

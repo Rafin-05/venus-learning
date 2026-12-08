@@ -150,6 +150,10 @@ class Question(models.Model):
     quiz=models.ForeignKey(Quiz,on_delete=models.CASCADE,related_name='questions'); question=models.TextField(); option_a=models.CharField(max_length=500); option_b=models.CharField(max_length=500); option_c=models.CharField(max_length=500,blank=True); option_d=models.CharField(max_length=500,blank=True); correct_answer=models.CharField(max_length=1,choices=[(x,x) for x in 'abcd'])
 class QuizAttempt(models.Model):
     learner=models.ForeignKey(User,on_delete=models.CASCADE); quiz=models.ForeignKey(Quiz,on_delete=models.CASCADE); score=models.PositiveIntegerField(); total=models.PositiveIntegerField(default=0); percentage=models.DecimalField(max_digits=5,decimal_places=2,default=0); passed=models.BooleanField(default=False); answers=models.JSONField(default=dict); created_at=models.DateTimeField(auto_now_add=True)
+    # Automatic AI-monitoring decision. Unmonitored/legacy attempts are
+    # accepted by default; a monitored attempt at risk >=60 is stored for
+    # the learner's score/reasons popup but never counts as a result.
+    result_accepted=models.BooleanField(default=True); risk_score=models.PositiveSmallIntegerField(null=True,blank=True); chance_number=models.PositiveSmallIntegerField(null=True,blank=True)
 class Contest(models.Model):
     EVENT_TYPES=(('contest','Contest'),('hackathon','Hackathon'))
     event_type=models.CharField(max_length=20,choices=EVENT_TYPES,default='contest')
@@ -159,7 +163,11 @@ class Contest(models.Model):
     judge_result_announcement=models.TextField(blank=True); judge_result_submitted_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='submitted_hackathon_results'); judge_result_submitted_at=models.DateTimeField(null=True,blank=True); result_published_by=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='published_event_results'); result_published_at=models.DateTimeField(null=True,blank=True)
 class ContestAttempt(models.Model):
     contest=models.ForeignKey(Contest,on_delete=models.CASCADE); learner=models.ForeignKey(User,on_delete=models.CASCADE); score=models.PositiveIntegerField(); total=models.PositiveIntegerField(default=0); percentage=models.DecimalField(max_digits=5,decimal_places=2,default=0); answers=models.JSONField(default=dict); created_at=models.DateTimeField(auto_now_add=True)
-    class Meta: constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_contest_attempt')]
+    # See QuizAttempt: rejected monitored chances are kept for the
+    # learner's risk popup, excluded from leaderboard/points, and do not
+    # block a retry while chances remain. One accepted attempt is enforced
+    # transactionally in ContestViewSet.submit (MySQL has no partial unique).
+    result_accepted=models.BooleanField(default=True); risk_score=models.PositiveSmallIntegerField(null=True,blank=True); chance_number=models.PositiveSmallIntegerField(null=True,blank=True)
 class HackathonSubmission(models.Model):
     STATUSES=(('submitted','Submitted'),)
     contest=models.ForeignKey(Contest,on_delete=models.CASCADE,related_name='hackathon_submissions'); learner=models.ForeignKey(User,on_delete=models.CASCADE,related_name='hackathon_submissions')

@@ -16,10 +16,10 @@ What this v1 deliberately does NOT do:
   at a book or phone beside the screen) is reported as a LOOKING_AWAY
   event (weight 5, low severity). Landmarks, images and video never
   leave the browser.
-- The score NEVER auto-fails, auto-submits, or changes a quiz result.
-  It is a review flag for the course instructor only: 0-29 Low,
-  30-59 Medium, 60+ High. A session that ends at 60+ is marked
-  "flagged" so an instructor can review the event timeline.
+- The system decides automatically (no instructor/judge review queue):
+  0-29 Low, 30-59 Medium, 60-100 High. A submitted result at 60+ is not
+  accepted; the learner sees the score and reasons and may retry while
+  chances remain, up to three monitored chances in total.
 """
 
 from django.conf import settings
@@ -41,7 +41,7 @@ EVENT_TYPES = (
 
 # Deterministic weights used for the risk score. The score is the sum of
 # the weights of every event in the session, capped at 100. Documented
-# here and in the PR so instructors can see exactly how it is computed.
+# here so learners see exactly how it is computed in the pre-exam popup.
 EVENT_WEIGHTS = {
     "NO_FACE": 15,
     "MULTIPLE_FACES": 20,
@@ -65,6 +65,8 @@ EVENT_SEVERITY = {
 LOW_MAX = 29
 MEDIUM_MAX = 59
 FLAG_THRESHOLD = 60
+MAX_MONITORED_CHANCES = 3
+EVENT_LABELS = dict(EVENT_TYPES)
 
 
 def risk_band(score):
@@ -80,7 +82,7 @@ class ProctoredExamSession(models.Model):
     STATUS_CHOICES = (
         ("active", "Active"),
         ("completed", "Completed"),
-        ("flagged", "Flagged for review"),
+        ("flagged", "Result not accepted (risk 60+)"),
         ("reviewed", "Reviewed"),
     )
 
@@ -122,8 +124,8 @@ class ProctoredExamSession(models.Model):
     consent_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
-    # Deterministic weighted sum of event weights, capped at 100. Never
-    # changes a quiz result; see the module docstring.
+    # Deterministic weighted sum of event weights, capped at 100. At 60+
+    # the linked submitted result is automatically not accepted.
     risk_score = models.PositiveSmallIntegerField(default=0)
     review_note = models.TextField(blank=True)
     reviewed_by = models.ForeignKey(
@@ -187,3 +189,80 @@ class ProctorEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type} in session {self.session_id} ({self.severity})"
+
+
+def monitored_chances_used(learner_id, *, quiz_id=None, contest_id=None):
+    """Monitored chances already consumed for one quiz/contest.
+
+    A submitted monitored attempt consumes a chance. So does an ended
+    flagged session with no linked attempt, otherwise a learner could
+    abandon a session after reaching 60+ and restart without limit.
+    Low/medium abandoned sessions with no submission do not consume one.
+    """
+    from django.apps import apps
+
+    if bool(quiz_id) == bool(contest_id):
+        raise ValueError('Provide exactly one of quiz_id or contest_id.')
+    if quiz_id:
+        attempt_model = apps.get_model('core', 'QuizAttempt')
+        attempts = attempt_model.objects.filter(
+            learner_id=learner_id, quiz_id=quiz_id, risk_score__isnull=False)
+        unlinked_flagged = ProctoredExamSession.objects.filter(
+            learner_id=learner_id, quiz_id=quiz_id, status='flagged',
+            quiz_attempt__isnull=True)
+    else:
+        attempt_model = apps.get_model('core', 'ContestAttempt')
+        attempts = attempt_model.objects.filter(
+            learner_id=learner_id, contest_id=contest_id, risk_score__isnull=False)
+        unlinked_flagged = ProctoredExamSession.objects.filter(
+            learner_id=learner_id, contest_id=contest_id, status='flagged',
+            contest_attempt__isnull=True)
+    return attempts.count() + unlinked_flagged.count()
+
+
+def monitored_chance_limit(quiz=None):
+    """Three monitored chances, or the quiz's lower configured limit."""
+    if quiz is not None and quiz.attempts_allowed:
+        return min(MAX_MONITORED_CHANCES, quiz.attempts_allowed)
+    return MAX_MONITORED_CHANCES
+
+
+def risk_reasons(session):
+    """Aggregated learner-facing reasons behind a session's risk score."""
+    counts = {}
+    for event_type in ProctorEvent.objects.filter(session=session).values_list(
+            'event_type', flat=True):
+        counts[event_type] = counts.get(event_type, 0) + 1
+    return [
+        {
+            'event_type': event_type,
+            'label': EVENT_LABELS.get(event_type, event_type),
+            'count': count,
+            'points_each': EVENT_WEIGHTS.get(event_type, 0),
+            'points': count * EVENT_WEIGHTS.get(event_type, 0),
+        }
+        for event_type, count in sorted(
+            counts.items(), key=lambda item: (-item[1] * EVENT_WEIGHTS.get(item[0], 0), item[0]))
+    ]
+
+
+def risk_summary(session, *, chances_used=None, chance_limit=None):
+    if chance_limit is None:
+        chance_limit = monitored_chance_limit(session.quiz if session.quiz_id else None)
+    if chances_used is None:
+        chances_used = monitored_chances_used(
+            session.learner_id,
+            quiz_id=session.quiz_id or None,
+            contest_id=session.contest_id or None,
+        )
+    return {
+        'session': session.id,
+        'risk_score': session.risk_score,
+        'risk_band': risk_band(session.risk_score),
+        'threshold': FLAG_THRESHOLD,
+        'result_accepted': session.risk_score < FLAG_THRESHOLD,
+        'reasons': risk_reasons(session),
+        'chances_used': chances_used,
+        'chances_remaining': max(0, chance_limit - chances_used),
+        'max_chances': chance_limit,
+    }

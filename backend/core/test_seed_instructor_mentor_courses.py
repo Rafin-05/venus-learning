@@ -8,7 +8,7 @@ from .models import (Certificate, Contest, ContestAttempt, Course, DailyActivity
                      Enrollment,
                      FocusSession, HackathonSubmission, Lesson, LessonProgress,
                      Rating, User)
-from .mentor_models import MentorProfile
+from .mentor_models import MentorProfile, MentorSession, SessionRating
 from .seed_instructor_data import (COURSES, EVENTS, INSTRUCTORS, JUDGE, LEARNERS,
                                        LESSON_VIDEOS)
 
@@ -111,14 +111,14 @@ class SeedInstructorMentorCoursesTests(TestCase):
         self.seed()
         events = Contest.objects.filter(title__in=[e['title'] for e in EVENTS])
         self.assertEqual(events.filter(event_type='contest').count(), 3)
-        self.assertEqual(events.filter(event_type='hackathon').count(), 3)
+        self.assertEqual(events.filter(event_type='hackathon').count(), 4)
         for event in events:
             self.assertTrue(event.poster_url.startswith('/seed/events/'))
             self.assertTrue(event.description)
             self.assertTrue(event.participation_details)
             self.assertIn('BDT', event.prize)
             self.assertEqual(len(event.prizes), 3)
-        self.assertEqual(len({e.poster_url for e in events}), 6)
+        self.assertEqual(len({e.poster_url for e in events}), 7)
         contests = events.filter(event_type='contest')
         self.assertTrue(all(len(c.questions) == 5 for c in contests))
         self.assertEqual(ContestAttempt.objects.filter(contest__in=contests).count(), 18)
@@ -134,6 +134,13 @@ class SeedInstructorMentorCoursesTests(TestCase):
             self.assertIn('PDF/project document:', submission.description)
             self.assertIsNone(submission.judge_score)
             self.assertIsNone(submission.judge_rank)
+        smart_campus = Contest.objects.get(title='Smart Campus Solutions Hackathon')
+        self.assertLess(smart_campus.ends_at, timezone.now())
+        self.assertFalse(smart_campus.result_published)
+        self.assertIsNone(smart_campus.judge_result_submitted_at)
+        self.assertEqual(HackathonSubmission.objects.filter(contest=smart_campus).count(), 10)
+        self.assertTrue(all(row.judge_score is None and row.judge_rank is None
+                            for row in HackathonSubmission.objects.filter(contest=smart_campus)))
         active = Contest.objects.get(title='AI for Learning Hackathon')
         self.assertLessEqual(active.starts_at, timezone.now())
         self.assertGreater(active.ends_at, timezone.now())
@@ -147,6 +154,21 @@ class SeedInstructorMentorCoursesTests(TestCase):
         response = client.get(f'/api/contests/{ended.id}/hackathon-submissions/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 10)
+        response = client.get(f'/api/contests/{smart_campus.id}/hackathon-submissions/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 10)
+        listed = client.get('/api/contests/')
+        smart_row = next(row for row in listed.data['results'] if row['id'] == smart_campus.id)
+        self.assertEqual(smart_row['judging_status'], 'awaiting_judging')
+        self.assertEqual(smart_row['submission_count'], 10)
+        self.assertEqual(smart_row['evaluated_submission_count'], 0)
+
+        mentor_sessions = MentorSession.objects.filter(topic__startswith='Seed mentor session:')
+        self.assertEqual(mentor_sessions.count(), 11)
+        self.assertTrue(all(row.status == 'completed' for row in mentor_sessions))
+        session_ratings = SessionRating.objects.filter(session__in=mentor_sessions)
+        self.assertEqual(session_ratings.count(), 11)
+        self.assertTrue(all(row.student_id == row.session.student_id and row.mentor_id == row.session.mentor_id and row.comment for row in session_ratings))
 
     def test_seed_is_idempotent_and_replace_courses_is_opt_in(self):
         learner = User.objects.create_user(
@@ -201,6 +223,8 @@ class SeedInstructorMentorCoursesTests(TestCase):
             'focus30': FocusSession.objects.filter(
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=30, status='completed').count(),
+            'mentor_sessions': MentorSession.objects.filter(topic__startswith='Seed mentor session:').count(),
+            'mentor_session_ratings': SessionRating.objects.filter(session__topic__startswith='Seed mentor session:').count(),
             'focus60': FocusSession.objects.filter(
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=60, status='completed').count(),

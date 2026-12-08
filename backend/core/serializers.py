@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from .models import *
+from .proctor_models import risk_summary
 from .video import extract_youtube_id, is_youtube_url
 
 
@@ -636,11 +637,14 @@ class ProblemSerializer(serializers.ModelSerializer):
 class ContestSerializer(serializers.ModelSerializer):
     questions = serializers.JSONField()
     status = serializers.SerializerMethodField()
+    judging_status = serializers.SerializerMethodField()
+    evaluated_submission_count = serializers.SerializerMethodField()
+    submission_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Contest
-        fields = ('id', 'event_type', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'result_published', 'result_announcement', 'result_url', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status')
-        read_only_fields = ('id', 'owner', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status')
+        fields = ('id', 'event_type', 'title', 'description', 'poster_url', 'participation_details', 'starts_at', 'ends_at', 'prize', 'prizes', 'owner', 'questions', 'result_published', 'result_announcement', 'result_url', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status', 'judging_status', 'evaluated_submission_count', 'submission_count')
+        read_only_fields = ('id', 'owner', 'judge_result_announcement', 'judge_result_submitted_by', 'judge_result_submitted_at', 'result_published_by', 'result_published_at', 'status', 'judging_status', 'evaluated_submission_count', 'submission_count')
 
     def validate_poster_url(self, value):
         return safe_url_or_upload_path(value)
@@ -651,6 +655,36 @@ class ContestSerializer(serializers.ModelSerializer):
     def get_status(self, contest):
         now = timezone.now()
         return 'upcoming' if now < contest.starts_at else 'ended' if now >= contest.ends_at else 'active'
+
+    def _judging_visible(self, contest):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return contest.event_type == 'hackathon' and user is not None and user.is_authenticated and (user.is_staff or user.role in ('admin', 'judge'))
+
+    def get_submission_count(self, contest):
+        return contest.hackathon_submissions.count() if self._judging_visible(contest) else None
+
+    def get_evaluated_submission_count(self, contest):
+        if not self._judging_visible(contest):
+            return None
+        return contest.hackathon_submissions.filter(judge_score__isnull=False, judge_rank__isnull=False).count()
+
+    def get_judging_status(self, contest):
+        if not self._judging_visible(contest):
+            return None
+        if contest.result_published:
+            return 'published'
+        if contest.judge_result_submitted_at:
+            return 'sent_to_admin'
+        if timezone.now() < contest.ends_at:
+            return 'not_ended'
+        total = contest.hackathon_submissions.count()
+        evaluated = contest.hackathon_submissions.filter(judge_score__isnull=False, judge_rank__isnull=False).count()
+        if total and evaluated == total:
+            return 'scores_saved'
+        if evaluated:
+            return 'partially_evaluated'
+        return 'awaiting_judging'
 
     def validate_prizes(self, value):
         if not isinstance(value, list) or len(value) > 100:
@@ -733,18 +767,28 @@ ContestWriteSerializer = ContestSerializer
 class AttemptSerializer(serializers.ModelSerializer):
     quiz_title = serializers.CharField(source='quiz.title', read_only=True)
     learner_name = serializers.CharField(source='learner.full_name', read_only=True, default='')
+    monitoring = serializers.SerializerMethodField()
 
     class Meta:
         model = QuizAttempt
-        fields = ('id', 'quiz', 'quiz_title', 'learner', 'learner_name', 'score', 'total', 'percentage', 'passed', 'created_at')
+        fields = ('id', 'quiz', 'quiz_title', 'learner', 'learner_name', 'score', 'total', 'percentage', 'passed', 'result_accepted', 'risk_score', 'chance_number', 'monitoring', 'created_at')
+
+    def get_monitoring(self, instance):
+        session = instance.proctored_sessions.order_by('-started_at', '-id').first()
+        return risk_summary(session) if session else None
 
 
 class ContestAttemptSerializer(serializers.ModelSerializer):
     contest_title = serializers.CharField(source='contest.title', read_only=True)
+    monitoring = serializers.SerializerMethodField()
 
     class Meta:
         model = ContestAttempt
-        fields = ('id', 'contest', 'contest_title', 'score', 'total', 'percentage', 'created_at')
+        fields = ('id', 'contest', 'contest_title', 'score', 'total', 'percentage', 'result_accepted', 'risk_score', 'chance_number', 'monitoring', 'created_at')
+
+    def get_monitoring(self, instance):
+        session = instance.proctored_sessions.order_by('-started_at', '-id').first()
+        return risk_summary(session) if session else None
 
 
 class HackathonSubmissionSerializer(serializers.ModelSerializer):
