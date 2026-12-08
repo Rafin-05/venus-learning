@@ -29,7 +29,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .asset_models import UploadedAsset
-from .mentor_models import MentorProfile, MentorSession, Wallet
+from .mentor_models import MentorProfile, MentorSession, Wallet, WalletTransaction
+from .mentor_views import locked_wallet
 from .mentor_serializers import MentorProfileSerializer, MentorSessionSerializer
 from .models import *
 from .proctor_models import ProctoredExamSession
@@ -494,11 +495,41 @@ class CourseViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('Learners can enroll in approved courses only.')
         if not course.enrollment_open:
             raise PermissionDenied('Enrollment for this course is closed.')
-        if not course.is_free:
-            raise PermissionDenied('This is a paid course. Payment is not available in this build yet, so enrollment is not open.')
         enrollment = Enrollment.objects.filter(learner=request.user, course=course).first()
         if request.method == 'GET':
             return Response(EnrollmentSerializer(enrollment).data if enrollment else {})
+        if enrollment:
+            return Response(EnrollmentSerializer(enrollment).data)
+        if not course.is_free:
+            # Paid course: pay the course price from the learner's Finance
+            # balance, exactly like a mentor session is paid from the
+            # balance (mentor_views.pay). The full price is credited to the
+            # course instructor; the 10% platform deduction is taken only
+            # when the instructor withdraws, as in finance_services. The
+            # deduction and the enrolment happen in one transaction, so a
+            # failed payment never creates an enrolment and a failed
+            # enrolment never takes the money.
+            price = course.price
+            with transaction.atomic():
+                learner_wallet = locked_wallet(request.user)
+                if learner_wallet.balance < price:
+                    raise ValidationError(
+                        f'Your Finance balance (Tk {learner_wallet.balance}) is lower than this course price (Tk {price}). Top up your balance first, then try again.')
+                instructor_wallet = locked_wallet(course.instructor)
+                learner_wallet.balance -= price
+                learner_wallet.save(update_fields=['balance', 'updated_at'])
+                instructor_wallet.balance += price
+                instructor_wallet.save(update_fields=['balance', 'updated_at'])
+                WalletTransaction.objects.create(
+                    wallet=learner_wallet, user=request.user, kind='course_purchase', status='paid',
+                    amount=-price, fee_amount=price, credited_amount=price,
+                    note=f'Course purchase: "{course.title}" (Tk {price}).')
+                WalletTransaction.objects.create(
+                    wallet=instructor_wallet, user=course.instructor, kind='mentor_credit', status='credited',
+                    amount=price, fee_amount=price, credited_amount=price,
+                    note=f'Course earning for "{course.title}" — full price credited.')
+                enrollment = Enrollment.objects.create(learner=request.user, course=course)
+            return Response(EnrollmentSerializer(enrollment).data, status=201)
         enrollment, created = Enrollment.objects.get_or_create(learner=request.user, course=course)
         return Response(EnrollmentSerializer(enrollment).data, status=201 if created else 200)
 

@@ -534,6 +534,28 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:18px}
 .portal .side a.active{background:rgba(167,139,250,.20);color:var(--text);box-shadow:inset 3px 0 0 #a78bfa,0 0 18px rgba(167,139,250,.25)}
 /* Greeting — DM Sans portal title, violet eyebrow like everywhere else. */
 .portal .page-title h1{font-family:'DM Sans',sans-serif;font-size:34px;letter-spacing:-.01em}
+/* Page-title highlight (whole-site frontend polish, no theme change):
+   every page title — portal titles, Explore / course detail heroes and
+   section headings — gets the same treatment from the system's own
+   tokens: the eyebrow becomes a violet pill, and the title carries a
+   short orange–gold–mint rule, the same gradient as the progress fill.
+   No new colour, font or theme; the titles were plain text before. */
+.page-title .eyebrow,.detail-hero .eyebrow{display:inline-block;background:var(--accent-soft);border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:6px 12px;color:var(--accent-hover)}
+.page-title h1,.detail-hero h1,.section-head h2{position:relative;padding-bottom:14px}
+.page-title h1::after,.detail-hero h1::after,.section-head h2::after{content:'';display:block;width:64px;height:4px;margin-top:12px;border-radius:999px;background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399)}
+.section-head h2::after{width:48px}
+.lesson-content h1{position:relative;padding-bottom:14px}
+.lesson-content h1::after{content:'';display:block;width:64px;height:4px;margin-top:12px;border-radius:999px;background:linear-gradient(90deg,#ff7a45,#f5c86b 45%,#34d399)}
+/* Panel headings get the same short violet rule, so a page's sections
+   read as part of the same highlighted system as its title. */
+.panel-head h2{position:relative;padding-bottom:10px}
+.panel-head h2::after{content:'';display:block;width:36px;height:3px;margin-top:8px;border-radius:999px;background:var(--accent)}
+/* Finance balance highlight: the existing total balance (already shown,
+   not a new display) is the page's focal point — violet-tinted glass,
+   an accent border and glow, and the amount in the system's violet. */
+.finance-band{position:relative;border-color:rgba(167,139,250,.45);background:linear-gradient(135deg,rgba(167,139,250,.16),rgba(255,255,255,.045) 55%);box-shadow:0 18px 40px rgba(0,0,0,.4),0 0 44px rgba(139,92,246,.14)}
+.finance-band .eyebrow{display:inline-block;background:var(--accent-soft);border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:6px 12px;color:var(--accent-hover)}
+.finance-amount{color:var(--accent-hover)}
 /* Panels — DM Sans headings inside portals (base .panel is global). */
 .portal .panel-head h2{font-family:'DM Sans',sans-serif}
 .portal .learning-card h2,.portal .contest-hero h2,.portal .contest-detail-body h2,.portal .profile-head h2,.portal .certificate-empty h2,.portal .contest-number{font-family:'DM Sans',sans-serif}

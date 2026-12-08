@@ -1,6 +1,7 @@
 'use client';
 
 import {FormEvent, useCallback, useEffect, useState} from 'react';
+import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import PortalShell from '../../components/PortalShell';
 import SuccessMessage from '../../components/SuccessMessage';
@@ -10,7 +11,7 @@ import {LearnerEmpty, LearnerError, LearnerLoading} from '../../components/Learn
 type Method = {value: string; label: string};
 
 type Summary = {
-  balance: string; role: string; can_withdraw: boolean; payment_methods: Method[];
+  balance: string; role: string; can_withdraw: boolean; payment_methods: Method[]; withdrawal_methods?: Method[];
   pending_top_ups: number; approved_top_ups: string; pending_withdrawals: number; paid_withdrawals: string; paid_withdrawals_received: string;
 };
 
@@ -95,7 +96,11 @@ export default function FinancePage() {
   }
 
   const methods = summary?.payment_methods ?? [{value: 'bkash', label: 'bKash'}, {value: 'nagad', label: 'Nagad'}, {value: 'rocket', label: 'Rocket'}];
+  // Payouts go to a mobile wallet only — Card is a top-up method, never a
+  // withdrawal method, so the withdraw form uses its own list.
+  const withdrawMethods = summary?.withdrawal_methods ?? methods.filter(method => method.value !== 'card');
   const canWithdraw = summary?.can_withdraw ?? false;
+  const isCardTopUp = topUpForm.method === 'card';
 
   return <PortalShell title="Finance" eyebrow="Your money on Venus">
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -118,8 +123,8 @@ export default function FinancePage() {
 
       <div className="finance-split">
         {summary?.role === 'learner' && <section className="panel" aria-labelledby="top-up-heading">
-          <div className="panel-head"><h2 id="top-up-heading">Top up</h2><span className="tag">bKash · Nagad · Rocket</span></div>
-          <p className="muted">Send the amount from your mobile wallet first, then submit the receipt details here. Balance is credited after we match the transaction ID.</p>
+          <div className="panel-head"><h2 id="top-up-heading">Top up</h2><span className="tag">{methods.map(method => method.label).join(' · ')}</span></div>
+          <p className="muted">{isCardTopUp ? 'Pay by card first, then submit the payment reference here. Balance is credited after an admin matches the reference — enter only the last 4 digits of the card, never the full number or CVV.' : 'Send the amount from your mobile wallet first, then submit the receipt details here. Balance is credited after we match the transaction ID.'}</p>
           <form onSubmit={submitTopUp}>
             <fieldset className="finance-methods"><legend>Payment service</legend>
               {methods.map(method => <label key={method.value} className={topUpForm.method === method.value ? 'method-chip active' : 'method-chip'}>
@@ -129,32 +134,34 @@ export default function FinancePage() {
             </fieldset>
             <div className="form-grid">
               <div className="field"><label htmlFor="topup-amount">Amount sent (Tk)</label><input id="topup-amount" type="number" min="1" step="0.01" required value={topUpForm.amount} onChange={e => setTopUpForm({...topUpForm, amount: e.target.value})}/></div>
-              <div className="field"><label htmlFor="topup-account">Your {methods.find(m => m.value === topUpForm.method)?.label} number</label><input id="topup-account" inputMode="numeric" autoComplete="tel" required placeholder="01712345678" value={topUpForm.account} onChange={e => setTopUpForm({...topUpForm, account: e.target.value})}/></div>
+              <div className="field"><label htmlFor="topup-account">{isCardTopUp ? 'Last 4 digits of your card' : `Your ${methods.find(m => m.value === topUpForm.method)?.label} number`}</label><input id="topup-account" inputMode="numeric" autoComplete={isCardTopUp ? 'off' : 'tel'} required maxLength={isCardTopUp ? 4 : 11} placeholder={isCardTopUp ? '4242' : '01712345678'} value={topUpForm.account} onChange={e => setTopUpForm({...topUpForm, account: e.target.value})}/></div>
             </div>
-            <div className="field"><label htmlFor="topup-transaction">Transaction ID from the receipt</label><input id="topup-transaction" required autoComplete="off" placeholder="e.g. BKH8J2K9QW" value={topUpForm.transaction} onChange={e => setTopUpForm({...topUpForm, transaction: e.target.value})}/></div>
+            <div className="field"><label htmlFor="topup-transaction">{isCardTopUp ? 'Card payment reference ID' : 'Transaction ID from the receipt'}</label><input id="topup-transaction" required autoComplete="off" placeholder={isCardTopUp ? 'e.g. CARD9X2K7QW' : 'e.g. BKH8J2K9QW'} value={topUpForm.transaction} onChange={e => setTopUpForm({...topUpForm, transaction: e.target.value})}/></div>
             <div className="actions"><button className="btn btn-primary" disabled={busy === 'top-up'}>{busy === 'top-up' ? 'Submitting…' : 'Submit top-up'}</button></div>
           </form>
         </section>}
 
         {canWithdraw ? <section className="panel" aria-labelledby="withdraw-heading">
+          {/* Withdrawals stay mobile-wallet only for instructors too. */}
           <div className="panel-head"><h2 id="withdraw-heading">Withdraw</h2><span className="tag">Instructors only</span></div>
           <p className="muted">Your teaching earnings can be sent to your own bKash, Nagad or Rocket number. The amount is deducted when the payout is completed. A 10% platform deduction applies at payout — for example, withdrawing Tk 1,000.00 pays you Tk 900.00.</p>
           <form onSubmit={submitWithdrawal}>
             <fieldset className="finance-methods"><legend>Payout service</legend>
-              {methods.map(method => <label key={method.value} className={withdrawForm.method === method.value ? 'method-chip active' : 'method-chip'}>
+              {withdrawMethods.map(method => <label key={method.value} className={withdrawForm.method === method.value ? 'method-chip active' : 'method-chip'}>
                 <input type="radio" name="withdraw-method" value={method.value} checked={withdrawForm.method === method.value} onChange={() => setWithdrawForm({...withdrawForm, method: method.value})}/>
                 {method.label}
               </label>)}
             </fieldset>
             <div className="form-grid">
               <div className="field"><label htmlFor="withdraw-amount">Amount (Tk)</label><input id="withdraw-amount" type="number" min="1" step="0.01" required value={withdrawForm.amount} onChange={e => setWithdrawForm({...withdrawForm, amount: e.target.value})}/></div>
-              <div className="field"><label htmlFor="withdraw-account">Receiving {methods.find(m => m.value === withdrawForm.method)?.label} number</label><input id="withdraw-account" inputMode="numeric" autoComplete="tel" required placeholder="01912345678" value={withdrawForm.account} onChange={e => setWithdrawForm({...withdrawForm, account: e.target.value})}/></div>
+              <div className="field"><label htmlFor="withdraw-account">Receiving {withdrawMethods.find(m => m.value === withdrawForm.method)?.label} number</label><input id="withdraw-account" inputMode="numeric" autoComplete="tel" required placeholder="01912345678" value={withdrawForm.account} onChange={e => setWithdrawForm({...withdrawForm, account: e.target.value})}/></div>
             </div>
             <div className="actions"><button className="btn btn-primary" disabled={busy === 'withdraw'}>{busy === 'withdraw' ? 'Requesting…' : 'Request withdrawal'}</button></div>
           </form>
         </section> : <section className="panel finance-note" aria-labelledby="withdraw-note-heading">
           <div className="panel-head"><h2 id="withdraw-note-heading">Withdrawals</h2></div>
           <p>Withdrawals are for instructors who teach on Venus Learning. Your sessions with a mentor are paid from this balance after the session ends.</p>
+          <p className="muted">Need money back as a learner? You cannot withdraw directly — <Link className="text-link" href="/report-issue">submit a Learner withdrawal ticket</Link> to the admin instead, with the amount and the number the payout should go to.</p>
           <p className="muted">Teaching here? Your instructor account can request a payout to bKash, Nagad or Rocket from this page.</p>
         </section>}
       </div>
