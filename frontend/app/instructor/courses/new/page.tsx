@@ -194,7 +194,7 @@ export default function NewCourse() {
     if (!created || lessonUnit === null) return;
     if (!lesson.title.trim()) { setError('Lesson title is required.'); return; }
     if (lesson.lesson_type === 'video' && !lesson.video_url.trim()) { setError('A video lesson needs a YouTube URL.'); return; }
-    if (lesson.lesson_type === 'document' && !lesson.document_url.trim() && !lesson.content.trim()) { setError('A document lesson needs an uploaded file, a link, or text content.'); return; }
+    if (lesson.lesson_type === 'document' && !lesson.document_url.trim() && !lesson.content.trim()) { setError('A document lesson needs an uploaded file or text content.'); return; }
     const unit = units.find(u => u.id === lessonUnit);
     setBusy(true); setError(''); setNotice('');
     try {
@@ -302,8 +302,6 @@ export default function NewCourse() {
         <p className="muted">Start with the thumbnail, then the basics. The course is only created when you press Next — nothing is sent to an admin on this page.</p>
         <div className="field"><label>Thumbnail</label><AssetUpload purpose="thumbnail" onUploaded={url => setF({ ...f, thumbnail: url })} />
           {f.thumbnail && <img src={f.thumbnail} alt="Course thumbnail preview" style={{ width: '100%', maxWidth: 320, borderRadius: 12, marginTop: 8 }} />}
-          <small className="muted">Upload an image file, or paste an image link below as a fallback.</small>
-          <input type="url" placeholder="https://… (optional link fallback)" value={f.thumbnail} onChange={e => setF({ ...f, thumbnail: e.target.value })} />
         </div>
         <div className="field"><label htmlFor="title">Course title *</label><input id="title" required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></div>
         <div className="field"><label htmlFor="description">Description *</label><textarea id="description" rows={5} required value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></div>
@@ -382,8 +380,6 @@ export default function NewCourse() {
             {lesson.lesson_type === 'document' && <>
               <div className="field"><label>Document file</label><AssetUpload purpose="document" course={created.id} onUploaded={url => setLesson((x: any) => ({ ...x, document_url: url }))} />
                 {lesson.document_url && <small className="muted">Uploaded: {lesson.document_url}</small>}
-                <small className="muted">Or paste a document link below as a fallback.</small>
-                <input type="url" placeholder="https://… (optional link fallback)" value={lesson.document_url} onChange={e => setLesson({ ...lesson, document_url: e.target.value })} />
               </div>
               <div className="field"><label htmlFor="lesson-content">Text content</label><textarea id="lesson-content" rows={4} value={lesson.content} onChange={e => setLesson({ ...lesson, content: e.target.value })} /></div>
             </>}

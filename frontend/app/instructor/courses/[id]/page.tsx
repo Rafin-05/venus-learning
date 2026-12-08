@@ -344,8 +344,7 @@ export default function CourseEditor() {
         </>}
         {l.lesson_type === 'document' && <>
           <AssetUpload purpose="document" course={courseId} onUploaded={url => setL((x: any) => ({ ...x, document_url: url }))} />
-          {l.document_url ? <p className="muted">Uploaded document: <a href={l.document_url} target="_blank" rel="noopener noreferrer">Open document ↗</a> · <button type="button" className="btn btn-soft" onClick={() => setL((x: any) => ({ ...x, document_url: '' }))}>Use a link instead</button></p>
-          : <div className="field"><label htmlFor="lesson-document">Or document link (fallback)</label><input id="lesson-document" type="url" value={l.document_url} onChange={e => setL({ ...l, document_url: e.target.value })} placeholder="https://…" /></div>}
+          {l.document_url && <p className="muted">Uploaded document: <a href={l.document_url} target="_blank" rel="noopener noreferrer">Open document ↗</a> · <button type="button" className="btn btn-soft" onClick={() => setL((x: any) => ({ ...x, document_url: '' }))}>Remove document</button></p>}
         </>}
         {(l.lesson_type === 'video' || l.lesson_type === 'document' || l.lesson_type === 'coding') && <>
           <div className="field"><label htmlFor="lesson-content">Content / instructions</label><textarea id="lesson-content" rows={3} value={l.content} onChange={e => setL({ ...l, content: e.target.value })} /></div>
@@ -392,6 +391,7 @@ export default function CourseEditor() {
       {error && <div className="form-error" role="alert">{error}</div>}
       {notice && <SuccessMessage>{notice}</SuccessMessage>}
       <AssetUpload purpose="thumbnail" course={courseId} onUploaded={url => setF(x => ({ ...x, thumbnail: url }))} />
+      {f.thumbnail && <img src={f.thumbnail} alt="Course thumbnail preview" style={{ width: '100%', maxWidth: 320, borderRadius: 12, marginTop: 8 }} />}
       <form onSubmit={saveCourse}>
         <div className="field"><label htmlFor="title">Title *</label><input id="title" required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></div>
         <div className="field"><label htmlFor="subtitle">Subtitle</label><input id="subtitle" value={f.subtitle} onChange={e => setF({ ...f, subtitle: e.target.value })} /></div>
@@ -400,7 +400,6 @@ export default function CourseEditor() {
         <div className="field"><label htmlFor="subcategory">Subcategory</label><input id="subcategory" value={f.subcategory} onChange={e => setF({ ...f, subcategory: e.target.value })} /></div>
         <div className="field"><label htmlFor="level">Level</label><select id="level" value={f.level} onChange={e => setF({ ...f, level: e.target.value })}><option value="">Choose a level</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
         <div className="field"><label htmlFor="language">Language</label><input id="language" value={f.language} onChange={e => setF({ ...f, language: e.target.value })} /></div>
-        <div className="field"><label htmlFor="thumbnail">Thumbnail URL</label><input id="thumbnail" type="url" value={f.thumbnail} onChange={e => setF({ ...f, thumbnail: e.target.value })} /></div>
         <div className="field"><label htmlFor="promo">Promotional video (YouTube link)</label><input id="promo" type="url" value={f.promo_video_url} onChange={e => setF({ ...f, promo_video_url: e.target.value })} /></div>
         <div className="field"><label htmlFor="outcomes">What learners will learn (one per line)</label><textarea id="outcomes" rows={4} value={f.outcomesText} onChange={e => setF({ ...f, outcomesText: e.target.value })} /></div>
         <div className="field"><label htmlFor="audience">Target audience</label><textarea id="audience" rows={2} value={f.target_audience} onChange={e => setF({ ...f, target_audience: e.target.value })} /></div>
