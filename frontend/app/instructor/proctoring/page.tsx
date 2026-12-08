@@ -42,9 +42,9 @@ export default function ProctoringList() {
         ) : sessions.map(session => (
           <div className="problem-row" key={session.id}>
             <div>
-              <h3>{session.quiz_title}</h3>
+              <h3>{session.quiz_title || session.contest_title || 'Monitored session'}</h3>
               <small className="muted">
-                {session.learner_name} · {session.course_title} · {session.status} · {session.event_count} alerts · {new Date(session.started_at).toLocaleString()}
+                {session.learner_name} · {session.course_title || 'Contest'} · {session.status} · {session.event_count} alerts · {new Date(session.started_at).toLocaleString()}
               </small>
             </div>
             <span>
