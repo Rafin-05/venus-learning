@@ -6,7 +6,7 @@
 
 export function avatarSource(value?: string | null): string {
   if (!value) return '';
-  if (value.startsWith('/api/uploads/')) return value;
+  if (value.startsWith('/') && !value.startsWith('//')) return value;
   try {
     const parsed = new URL(value);
     if (parsed.protocol === 'https:') return value;
