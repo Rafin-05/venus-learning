@@ -164,7 +164,7 @@ class HackathonSubmission(models.Model):
         ordering=['-updated_at','-id']
         constraints=[models.UniqueConstraint(fields=['contest','learner'],name='unique_hackathon_submission')]
 class Problem(models.Model):
-    title=models.CharField(max_length=200); statement=models.TextField(); input_format=models.TextField(blank=True); output_format=models.TextField(blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); test_cases=models.JSONField(default=list)
+    title=models.CharField(max_length=200); statement=models.TextField(); input_format=models.TextField(blank=True); output_format=models.TextField(blank=True); owner=models.ForeignKey(User,on_delete=models.CASCADE); course=models.ForeignKey(Course,on_delete=models.CASCADE,null=True,blank=True,related_name='problems'); test_cases=models.JSONField(default=list)
 class Submission(models.Model):
     problem=models.ForeignKey(Problem,on_delete=models.CASCADE); learner=models.ForeignKey(User,on_delete=models.CASCADE); code=models.TextField(); language=models.CharField(max_length=30); status=models.CharField(max_length=30,default='pending'); result=models.TextField(blank=True); created_at=models.DateTimeField(auto_now_add=True)
 class Rating(models.Model):
