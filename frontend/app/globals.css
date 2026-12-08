@@ -295,8 +295,8 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 /* Portal system */
 .portal{display:grid;grid-template-columns:220px 1fr;gap:32px;padding-top:40px;padding-bottom:80px;min-height:680px}
 .side{position:sticky;top:92px}
-.side-role{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--faint);font-weight:700;padding:12px}
-.side-group-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--faint);font-weight:700;padding:16px 12px 6px}
+.side-role{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:2px 0 10px;padding:7px 11px;border:1px solid rgba(167,139,250,.55);border-radius:999px;background:rgba(139,92,246,.14);box-shadow:0 0 16px rgba(139,92,246,.16);font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#c4b5fd;font-weight:700}
+.side-group-label{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:16px 0 8px;padding:6px 10px;border:1px solid rgba(167,139,250,.45);border-radius:999px;background:rgba(139,92,246,.10);box-shadow:0 0 14px rgba(139,92,246,.12);font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#c4b5fd;font-weight:700}
 .side-exit{border-top:1px solid var(--line);margin-top:16px;padding-top:20px!important;color:var(--muted)!important}
 .side .btn-soft.side-exit{color:var(--text)!important;width:100%;margin-top:16px}
 .portal-main{min-width:0}
@@ -891,17 +891,17 @@ body::after{opacity:.32}
 .report-bars-total{text-align:right}
 .report-bars-total b{display:block;font-size:clamp(24px,2.2vw,30px);line-height:1;font-variant-numeric:tabular-nums}
 .report-bars-total small{color:var(--muted);font-size:12px;font-weight:700}
-.report-bars{display:flex;align-items:flex-end;gap:10px;min-height:210px;padding:22px 4px 0}
+.report-bars{display:flex;align-items:flex-end;gap:14px;min-height:226px;padding:24px 8px 0;background:repeating-linear-gradient(180deg,transparent 0 37px,rgba(148,163,184,.10) 37px 38px);border-radius:16px}
 .report-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .report-bar>b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
-.report-bar-track{flex:1;display:flex;align-items:flex-end;width:100%;max-width:36px;height:148px}
-.report-bar-track i{display:block;width:100%;border-radius:8px 8px 3px 3px;box-shadow:0 8px 20px rgba(124,58,237,.35);transition:height .3s ease,filter .2s ease}
+.report-bar-track{flex:0 0 156px;display:flex;align-items:flex-end;width:100%;max-width:46px;height:156px;padding:4px;border:1px solid rgba(167,139,250,.18);border-radius:14px;background:rgba(15,23,42,.42);box-shadow:inset 0 0 18px rgba(2,6,23,.35)}
+.report-bar-track i{display:block;width:100%;min-height:0;border-radius:10px 10px 6px 6px;box-shadow:0 10px 24px rgba(124,58,237,.38),inset 0 1px 0 rgba(255,255,255,.45);transition:height .3s ease,filter .2s ease}
 .report-bar:hover .report-bar-track i{filter:brightness(1.2)}
-.report-bar-track i.is-violet{background:linear-gradient(180deg,#a78bfa,#7c3aed)}
-.report-bar-track i.is-emerald{background:linear-gradient(180deg,#34d399,#059669)}
-.report-bar-track i.is-amber{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
-.report-bar-track i.is-cyan{background:linear-gradient(180deg,#38bdf8,#0891b2)}
-.report-bar-track i.is-rose{background:linear-gradient(180deg,#fb7185,#e11d48)}
+.report-bar-track i.is-violet{background:linear-gradient(180deg,#c4b5fd,#8b5cf6 55%,#6d28d9)}
+.report-bar-track i.is-emerald{background:linear-gradient(180deg,#6ee7b7,#10b981 55%,#047857)}
+.report-bar-track i.is-amber{background:linear-gradient(180deg,#fde68a,#f59e0b 55%,#d97706)}
+.report-bar-track i.is-cyan{background:linear-gradient(180deg,#7dd3fc,#06b6d4 55%,#0369a1)}
+.report-bar-track i.is-rose{background:linear-gradient(180deg,#fda4af,#f43f5e 55%,#be123c)}
 .report-bar small{color:var(--muted);font-size:11px;font-weight:700;text-align:center;overflow-wrap:anywhere}
 .report-bars-legend{display:grid;gap:8px;margin:16px 0 0;padding:14px 0 0;border-top:1px solid rgba(255,255,255,.08);list-style:none}
 .report-bars-legend li{display:flex;align-items:baseline;gap:10px;font-size:13px}
@@ -911,15 +911,20 @@ body::after{opacity:.32}
 .report-bars-footer{margin:14px 0 0}
 /* Course-status ring legend needs the violet dot the learner legend lacks. */
 .portal-legend .is-violet{background:#8b5cf6}
-/* Profile stat tiles — same stat-tile language as the dashboards. */
-.profile-stats .stat{position:relative;overflow:hidden;padding:22px;border:1px solid rgba(167,139,250,.28);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.36)}
-.profile-stats .stat-ic{display:grid;place-items:center;width:44px;height:44px;margin-bottom:12px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#d946ef);box-shadow:0 12px 28px rgba(0,0,0,.34)}
+/* Profile stat tiles — four equal tiles in one aligned row (the generic
+   statgrid is three columns, which left the fourth tile orphaned). */
+.profile-stats{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;margin-top:20px}
+.profile-stats .stat{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;min-height:168px;padding:22px;border:1px solid rgba(167,139,250,.28);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.36)}
+.profile-stats .stat-ic{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin:0 0 14px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#d946ef);box-shadow:0 12px 28px rgba(0,0,0,.34)}
 .profile-stats .stat-ic.is-cyan{background:linear-gradient(135deg,#06b6d4,#38bdf8)}
 .profile-stats .stat-ic.is-emerald{background:linear-gradient(135deg,#10b981,#34d399)}
 .profile-stats .stat-ic.is-amber{background:linear-gradient(135deg,#f59e0b,#f97316)}
 .profile-stats .stat-ic.is-rose{background:linear-gradient(135deg,#f43f5e,#fb7185)}
-.profile-stats .stat span{display:block}
-.profile-stats .stat b{font-size:clamp(26px,2.4vw,34px)}
+.profile-stats .stat>span:not(.stat-ic){display:block;min-height:20px;line-height:1.35}
+.profile-stats .stat b{display:block;margin-top:auto;padding-top:8px;font-size:clamp(26px,2.4vw,34px);line-height:1.1}
+.profile-stats .stat small{display:block;margin-top:6px;line-height:1.4}
+@media(max-width:1100px){.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.profile-stats{grid-template-columns:1fr}.profile-stats .stat{min-height:0}.profile-head{align-items:flex-start}}
 /* Completed rows now show their course thumbnail, like the in-progress rows. */
 .completed-thumb{width:64px;height:64px;border-radius:12px;background-size:cover;background-position:center;flex:0 0 auto}
 .completed-row{display:flex;align-items:center;gap:16px}
@@ -1017,6 +1022,8 @@ html[data-theme="light"] .side a:hover,html[data-theme="light"] .side a:focus-vi
 html[data-theme="light"] .side-ic{background:#f1edf9;color:#5b5470}
 html[data-theme="light"] .side a:hover .side-ic,html[data-theme="light"] .side a:focus-visible .side-ic{background:rgba(124,58,237,.22);color:#4c1d95}
 html[data-theme="light"] .side a.active,html[data-theme="light"] .portal .side a.active{color:#fff}
+html[data-theme="light"] .side-role,html[data-theme="light"] .side-group-label{border-color:rgba(124,58,237,.42);background:rgba(124,58,237,.08);color:#6d28d9;box-shadow:none}
+html[data-theme="light"] .report-bar-track{border-color:rgba(124,58,237,.20);background:rgba(124,58,237,.06);box-shadow:inset 0 0 18px rgba(124,58,237,.08)}
 /* Light theme: hovering the already-active side-menu item must NOT strip
    its filled violet pill. The light hover rule above outranks the active
    gradient, so without this the label stayed white (#fff from the active
