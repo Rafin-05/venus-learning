@@ -16,17 +16,21 @@ import { api, list, post } from '../../../../lib/api';
 //   built, so paid courses cannot be enrolled in yet). "Next"
 //   creates the course with the same POST /courses/ payload as before.
 //   Nothing is sent to an admin here.
-// Step 2 — Curriculum: the instructor creates units first. Lessons only
-//   appear after a unit exists — nothing about lessons sits on the page
-//   before that. Inside each unit there is one dropdown to add a lesson,
-//   an assignment, a quiz, or a coding problem. Lessons attach to the unit;
-//   quizzes, assignments and coding problems are course-level items in the
-//   API (none has a unit field), so they are created from inside the unit
-//   panel but listed course-wide below. The final exam is NOT in that
-//   dropdown: it is separate and optional, and lives only in its own
-//   "Final exam & exam monitoring" panel below the units — the instructor
-//   adds one there only if the course needs it, since not every course
-//   needs an exam.
+// Step 2 — Curriculum: one ordered sequence of blocks. The instructor
+//   appends blocks in order with the buttons at the bottom of the list:
+//   "Add unit", "Add quiz", "Add assignment", "Add coding exercise".
+//   Clicking "Add unit" appends a unit after the last block; clicking
+//   "Add quiz" appends a quiz after the last block — so Unit 1, then a
+//   quiz, then Unit 2 is exactly the order they were added in. A unit
+//   holds lessons only, and a lesson is only video or document —
+//   nothing else. Assignments and coding exercises are top-level blocks
+//   too (they are course-level items in the API — none has a unit
+//   field — so they are listed in the sequence, not inside a unit).
+//   Learners solve coding exercises on the Coding problems page.
+//   The final exam is NOT in the sequence: it is separate and optional,
+//   and lives only in its own "Final exam & exam monitoring" panel
+//   below the units — the instructor adds one there only if the course
+//   needs it, since not every course needs an exam.
 // Final step — Submit for judge review: only after Step 2, POST
 //   /courses/{id}/submit-review/ and land on the review-submitted
 //   confirmation page. That call is the moment the course goes to an
@@ -41,10 +45,10 @@ type ProblemItem = { id: number; title: string; statement: string; test_cases?: 
 type CurrLesson = { id: number; title: string; lesson_type: string; position: number; duration_seconds?: number | null; is_preview?: boolean; is_required?: boolean; provider_video_id?: string };
 type CurrUnit = { id: number; title: string; position: number; lessons: CurrLesson[] };
 type CreatedCourse = { id: number; title: string; status?: string };
+type Block = { kind: 'unit' | 'quiz' | 'assignment' | 'problem'; id: number };
 
-const blankLesson = () => ({ title: '', description: '', lesson_type: 'video', content: '', video_url: '', document_url: '', coding_language: 'python', coding_boilerplate: '', coding_expected_output: '', duration_seconds: '' as any, is_preview: false, is_required: true });
+const blankLesson = () => ({ title: '', description: '', lesson_type: 'video', content: '', video_url: '', document_url: '', duration_seconds: '' as any, is_preview: false, is_required: true });
 const blankProblem = () => ({ title: '', statement: '', input_format: '', output_format: '', testCasesText: '[{"input":"1 2","output":"3"}]' });
-const CODING_LANGUAGES = ['python', 'javascript', 'java', 'cpp', 'c', 'go', 'rust'];
 
 export default function NewCourse() {
   const router = useRouter();
@@ -64,9 +68,15 @@ export default function NewCourse() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Per-unit add panel: which unit the open form belongs to, and what kind.
-  const [targetUnit, setTargetUnit] = useState<number | null>(null);
-  const [addKind, setAddKind] = useState<'lesson' | 'assignment' | 'problem' | ''>('');
+  // Curriculum sequence: blocks in the order the instructor added them.
+  // Units, quizzes, assignments and coding exercises all append at the
+  // end, so Unit 1, then a quiz, then Unit 2 stays in exactly that order.
+  // The final exam is NOT a block — it lives in its own panel below.
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  // Which unit's lesson form is open (lessons live inside a unit only),
+  // and which top-level form is open (assignment / coding exercise).
+  const [lessonUnit, setLessonUnit] = useState<number | null>(null);
+  const [topKind, setTopKind] = useState<'assignment' | 'problem' | ''>('');
   const [examOpenRequest, setExamOpenRequest] = useState<{ kind: 'final' | 'quiz'; seq: number } | null>(null);
   const [unitTitle, setUnitTitle] = useState('');
   const [lesson, setLesson] = useState<any>(blankLesson());
@@ -90,8 +100,31 @@ export default function NewCourse() {
         api(`/assignments/?course=${courseId}`),
         api(`/problems/?course=${courseId}`),
       ]);
-      setUnits((curr.units || []) as CurrUnit[]);
-      setQuizzes(list(q)); setAssignments(list(a)); setProblems(list(p));
+      const nextUnits = (curr.units || []) as CurrUnit[];
+      const nextQuizzes = list(q) as QuizItem[];
+      const nextAssignments = list(a) as AssignmentItem[];
+      const nextProblems = list(p) as ProblemItem[];
+      setUnits(nextUnits);
+      setQuizzes(nextQuizzes); setAssignments(nextAssignments); setProblems(nextProblems);
+      // Reconcile the sequence with what the server now has: keep the
+      // order the instructor built, drop anything deleted, and append
+      // anything new at the end (the final exam is not a block).
+      const valid = new Set([
+        ...nextUnits.map(u => `unit:${u.id}`),
+        ...nextQuizzes.filter(x => !x.is_final).map(x => `quiz:${x.id}`),
+        ...nextAssignments.map(x => `assignment:${x.id}`),
+        ...nextProblems.map(x => `problem:${x.id}`),
+      ]);
+      setBlocks(prev => {
+        const kept = prev.filter(b => valid.has(`${b.kind}:${b.id}`));
+        const have = new Set(kept.map(b => `${b.kind}:${b.id}`));
+        const added: Block[] = [];
+        for (const u of nextUnits) if (!have.has(`unit:${u.id}`)) added.push({ kind: 'unit', id: u.id });
+        for (const x of nextQuizzes.filter(x => !x.is_final)) if (!have.has(`quiz:${x.id}`)) added.push({ kind: 'quiz', id: x.id });
+        for (const x of nextAssignments) if (!have.has(`assignment:${x.id}`)) added.push({ kind: 'assignment', id: x.id });
+        for (const x of nextProblems) if (!have.has(`problem:${x.id}`)) added.push({ kind: 'problem', id: x.id });
+        return [...kept, ...added];
+      });
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load the curriculum.'); }
   }, []);
 
@@ -127,7 +160,7 @@ export default function NewCourse() {
     try {
       await post('/units/', { course: created.id, title: unitTitle.trim(), position: units.length });
       setUnitTitle('');
-      setNotice('Unit added. Add its lessons and other content inside it, below.');
+      setNotice('Unit added. Add its lessons inside it, below.');
       await loadCurriculum(created.id);
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
@@ -135,55 +168,60 @@ export default function NewCourse() {
   const removeUnit = async (id: number, title: string) => {
     if (!created || !window.confirm(`Delete the unit “${title}” and all its lessons? This cannot be undone.`)) return;
     setBusy(true);
-    try { await api(`/units/${id}/`, { method: 'DELETE' }); if (targetUnit === id) { setTargetUnit(null); setAddKind(''); } await loadCurriculum(created.id); }
+    try { await api(`/units/${id}/`, { method: 'DELETE' }); if (lessonUnit === id) setLessonUnit(null); await loadCurriculum(created.id); }
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  // ---- Step 2: lesson inside a unit (only after the unit exists) ----
-  const pickAddKind = (unitId: number, kind: 'lesson' | 'quiz' | 'assignment' | 'problem' | '') => {
+  // ---- Step 2: add buttons (each appends a block at the end) ----
+  // "Add lesson" opens the lesson form inside a unit; the other three
+  // are top-level — a quiz opens the quiz & monitoring panel, while an
+  // assignment or a coding exercise opens its form under the buttons.
+  const openLesson = (unitId: number) => {
     setError('');
-    if (kind === 'quiz') {
-      setTargetUnit(null);
-      setAddKind('');
-      setExamOpenRequest({ kind, seq: Date.now() });
-      return;
-    }
-    setTargetUnit(kind ? unitId : null);
-    setAddKind(kind);
-    if (kind === 'lesson') setLesson(blankLesson());
+    setLessonUnit(unitId);
+    setLesson(blankLesson());
+  };
+
+  const openTop = (kind: 'assignment' | 'problem') => {
+    setError('');
+    setTopKind(kind);
     if (kind === 'problem') setProb(blankProblem());
   };
 
+  const openQuiz = () => {
+    setError('');
+    setExamOpenRequest({ kind: 'quiz', seq: Date.now() });
+  };
+
   const setLessonType = (lessonType: string) => {
-    // Switching type clears the other types' fields, so a video URL never
-    // leaks into a document lesson (or the other way round).
+    // Lessons are video or document only — nothing else. Switching type
+    // clears the other type's fields, so a video URL never leaks into a
+    // document lesson (or the other way round).
+    if (lessonType !== 'video' && lessonType !== 'document') return;
     setLesson({ ...blankLesson(), title: lesson.title, description: lesson.description, lesson_type: lessonType });
   };
 
   const saveLesson = async (e: FormEvent) => {
     e.preventDefault();
-    if (!created || targetUnit === null) return;
+    if (!created || lessonUnit === null) return;
     if (!lesson.title.trim()) { setError('Lesson title is required.'); return; }
     if (lesson.lesson_type === 'video' && !lesson.video_url.trim()) { setError('A video lesson needs a YouTube URL.'); return; }
     if (lesson.lesson_type === 'document' && !lesson.document_url.trim() && !lesson.content.trim()) { setError('A document lesson needs an uploaded file, a link, or text content.'); return; }
-    if (lesson.lesson_type === 'coding' && !lesson.coding_language) { setError('A coding lesson needs a language.'); return; }
-    const unit = units.find(u => u.id === targetUnit);
+    const unit = units.find(u => u.id === lessonUnit);
     setBusy(true); setError(''); setNotice('');
     try {
       const body: any = {
-        unit: targetUnit, title: lesson.title.trim(), description: lesson.description.trim(),
+        unit: lessonUnit, title: lesson.title.trim(), description: lesson.description.trim(),
         lesson_type: lesson.lesson_type, position: unit ? unit.lessons.length : 0,
         duration_seconds: lesson.duration_seconds === '' ? null : Number(lesson.duration_seconds),
         is_preview: lesson.is_preview, is_required: lesson.is_required,
         content: '', video_url: '', document_url: '',
-        coding_language: '', coding_boilerplate: '', coding_expected_output: '',
       };
       if (lesson.lesson_type === 'video') body.video_url = lesson.video_url.trim();
       if (lesson.lesson_type === 'document') { body.document_url = lesson.document_url.trim(); body.content = lesson.content; }
-      if (lesson.lesson_type === 'coding') { body.coding_language = lesson.coding_language; body.coding_boilerplate = lesson.coding_boilerplate; body.coding_expected_output = lesson.coding_expected_output; }
       await post('/lessons/', body);
       setLesson(blankLesson());
-      setNotice('Lesson added to this unit. Add another, or pick a different type from the dropdown.');
+      setNotice('Lesson added to this unit. Add another, or close the form with Done.');
       await loadCurriculum(created.id);
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
@@ -195,10 +233,10 @@ export default function NewCourse() {
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  // ---- Step 2: assignment created from inside a unit ----
+  // ---- Step 2: assignment as a top-level block ----
   const saveContent = async (e: FormEvent) => {
     e.preventDefault();
-    if (!created || addKind !== 'assignment') return;
+    if (!created || topKind !== 'assignment') return;
     setError(''); setNotice('');
     if (!asg.title.trim() || !asg.instructions.trim()) { setError('Assignment title and instructions are required.'); return; }
     setBusy(true);
@@ -214,13 +252,13 @@ export default function NewCourse() {
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
-  // ---- Step 2: coding problem created from inside a unit ----
-  // Problems carry the course (migration 0025) but no unit — like quizzes
-  // and assignments they are created from the unit panel and listed
-  // course-wide below. Learners solve them on the Coding problems page.
+  // ---- Step 2: coding exercise as a top-level block ----
+  // Exercises carry the course (migration 0025) but no unit — like
+  // quizzes and assignments they are listed in the sequence below.
+  // Learners solve them on the Coding problems page.
   const saveProblem = async (e: FormEvent) => {
     e.preventDefault();
-    if (!created || addKind !== 'problem') return;
+    if (!created || topKind !== 'problem') return;
     setError(''); setNotice('');
     if (!prob.title.trim() || !prob.statement.trim()) { setError('Coding problem title and statement are required.'); return; }
     let testCases: any;
@@ -237,13 +275,13 @@ export default function NewCourse() {
         test_cases: testCases,
       });
       setProb(blankProblem());
-      setNotice('Coding problem added to this course. Learners solve it on the Coding problems page.');
+      setNotice('Coding exercise added to this course. Learners solve it on the Coding problems page.');
       await loadCurriculum(created.id);
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
 
   const removeContent = async (kind: 'assignment' | 'problem', id: number) => {
-    if (!created || !window.confirm(kind === 'problem' ? 'Delete this coding problem? This cannot be undone.' : 'Delete this assignment? This cannot be undone.')) return;
+    if (!created || !window.confirm(kind === 'problem' ? 'Delete this coding exercise? This cannot be undone.' : 'Delete this assignment? This cannot be undone.')) return;
     setBusy(true);
     try { await api(kind === 'problem' ? `/problems/${id}/` : `/assignments/${id}/`, { method: 'DELETE' }); await loadCurriculum(created.id); }
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
@@ -312,27 +350,41 @@ export default function NewCourse() {
 
       {step === 2 && created && <>
         <h3>Step 2 — Curriculum &amp; Final Exam</h3>
-        <p className="muted">Add a unit first, then add lessons, assignments, quizzes and coding problems inside it. The final exam is separate and optional — add it in the panel below only if the course needs one, since not every course needs an exam.</p>
+        <p className="muted">Build the curriculum in order: add a unit, then a quiz, then another unit — each new block goes after the last one. A unit holds lessons only, and a lesson is video or document, nothing else. The final exam is separate and optional — add it in the panel below only if the course needs one, since not every course needs an exam.</p>
 
-        {units.length === 0 && <p className="muted">No units yet. Create your first unit below to get started.</p>}
-        {units.map((u, ui) => <div className="panel" key={u.id}>
-          <h3>Unit {ui + 1}: {u.title}</h3>
+        {blocks.length === 0 && <p className="muted">Nothing yet. Add your first unit below to get started.</p>}
+        {blocks.map(b => {
+          if (b.kind === 'quiz') {
+            const q = quizzes.find(x => x.id === b.id);
+            if (!q) return null;
+            return <div className="panel" key={`quiz-${q.id}`}><h3>Quiz: {q.title}</h3><p className="muted">Edit or delete it in the quiz &amp; monitoring panel below.</p></div>;
+          }
+          if (b.kind === 'assignment') {
+            const a = assignments.find(x => x.id === b.id);
+            if (!a) return null;
+            return <div className="panel" key={`a-${a.id}`}><h3>Assignment: {a.title}</h3><p className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</p><button className="btn btn-soft" onClick={() => void removeContent('assignment', a.id)}>Delete</button></div>;
+          }
+          if (b.kind === 'problem') {
+            const p = problems.find(x => x.id === b.id);
+            if (!p) return null;
+            return <div className="panel" key={`p-${p.id}`}><h3>Coding exercise: {p.title}</h3><p className="muted">{p.test_cases?.length ?? 0} test case(s) · learners solve it on the Coding problems page</p><button className="btn btn-soft" onClick={() => void removeContent('problem', p.id)}>Delete</button></div>;
+          }
+          const u = units.find(x => x.id === b.id);
+          if (!u) return null;
+          const unitNo = blocks.filter(x => x.kind === 'unit').findIndex(x => x.id === u.id) + 1;
+          return <div className="panel" key={`unit-${u.id}`}>
+          <h3>Unit {unitNo}: {u.title}</h3>
           {u.lessons.length === 0
-            ? <p className="muted">No lessons in this unit yet — pick what to add below.</p>
+            ? <p className="muted">No lessons in this unit yet — add one below.</p>
             : u.lessons.map(x => <div className="problem-row" key={x.id}><div><b>{x.position + 1}. {x.title}</b><small className="muted">{x.lesson_type}{x.duration_seconds ? ` · ${x.duration_seconds}s` : ''}{x.is_preview ? ' · free preview' : ''}{x.is_required === false ? ' · optional' : ''}{x.provider_video_id ? ` · YouTube ${x.provider_video_id}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeLesson(x.id, x.title)}>Delete</button></span></div>)}
-          <div className="field"><label htmlFor={`add-${u.id}`}>Add to this unit</label>
-            <select id={`add-${u.id}`} value={targetUnit === u.id ? addKind : ''} onChange={e => pickAddKind(u.id, e.target.value as 'lesson' | 'quiz' | 'assignment' | 'problem' | '')}>
-              <option value="">Choose what to add…</option>
-              <option value="lesson">Lesson (Video / Document / Coding)</option>
-              <option value="assignment">Assignment</option>
-              <option value="quiz">Quiz (opens quiz &amp; monitoring panel)</option>
-              <option value="problem">Coding problem (practice)</option>
-            </select>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+            <button className="btn btn-soft" onClick={() => openLesson(u.id)}>+ Add lesson</button>
+            <button className="btn btn-soft" onClick={() => void removeUnit(u.id, u.title)}>Delete unit</button>
           </div>
 
-          {targetUnit === u.id && addKind === 'lesson' && <form onSubmit={saveLesson}>
+          {lessonUnit === u.id && <form onSubmit={saveLesson}>
             <div className="field"><label htmlFor="lesson-title">Lesson title *</label><input id="lesson-title" required value={lesson.title} onChange={e => setLesson({ ...lesson, title: e.target.value })} /></div>
-            <div className="field"><label htmlFor="lesson-type">Lesson type</label><select id="lesson-type" value={lesson.lesson_type} onChange={e => setLessonType(e.target.value)}><option value="video">Video</option><option value="document">Document</option><option value="coding">Coding</option></select></div>
+            <div className="field"><label htmlFor="lesson-type">Lesson type</label><select id="lesson-type" value={lesson.lesson_type} onChange={e => setLessonType(e.target.value)}><option value="video">Video</option><option value="document">Document</option></select></div>
             <div className="field"><label htmlFor="lesson-desc">Description</label><textarea id="lesson-desc" rows={2} value={lesson.description} onChange={e => setLesson({ ...lesson, description: e.target.value })} /></div>
             {lesson.lesson_type === 'video' && <>
               <div className="field"><label htmlFor="lesson-video">Video URL (YouTube) *</label><input id="lesson-video" type="url" required value={lesson.video_url} onChange={e => setLesson({ ...lesson, video_url: e.target.value })} /><small className="muted">The YouTube video ID is extracted and validated on the server.</small></div>
@@ -346,18 +398,32 @@ export default function NewCourse() {
               </div>
               <div className="field"><label htmlFor="lesson-content">Text content</label><textarea id="lesson-content" rows={4} value={lesson.content} onChange={e => setLesson({ ...lesson, content: e.target.value })} /></div>
             </>}
-            {lesson.lesson_type === 'coding' && <>
-              <div className="field"><label htmlFor="lesson-lang">Language *</label><select id="lesson-lang" value={lesson.coding_language} onChange={e => setLesson({ ...lesson, coding_language: e.target.value })}>{CODING_LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}</select></div>
-              <div className="field"><label htmlFor="lesson-boiler">Boilerplate code</label><textarea id="lesson-boiler" rows={4} value={lesson.coding_boilerplate} onChange={e => setLesson({ ...lesson, coding_boilerplate: e.target.value })} /></div>
-              <div className="field"><label htmlFor="lesson-expected">Expected output</label><textarea id="lesson-expected" rows={3} value={lesson.coding_expected_output} onChange={e => setLesson({ ...lesson, coding_expected_output: e.target.value })} /></div>
-            </>}
             <div className="field"><label><input type="checkbox" checked={lesson.is_preview} onChange={e => setLesson({ ...lesson, is_preview: e.target.checked })} /> Free preview</label></div>
             <div className="field"><label><input type="checkbox" checked={lesson.is_required} onChange={e => setLesson({ ...lesson, is_required: e.target.checked })} /> Required for course completion</label></div>
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add lesson to this unit'}</button>{' '}
-            <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
+            <button type="button" className="btn btn-soft" onClick={() => setLessonUnit(null)}>Done</button>
           </form>}
+        </div>;
+        })}
 
-          {targetUnit === u.id && addKind === 'assignment' && <form onSubmit={saveContent}>
+        <div className="panel">
+          <h3>Add to the curriculum</h3>
+          <p className="muted">Each new block goes after the last one — Unit 1, then a quiz, then Unit 2 is exactly the order you add them in.</p>
+          <form onSubmit={saveUnit} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+            <div className="field" style={{ flex: '1 1 240px', margin: 0 }}>
+              <label htmlFor="unit-title">Unit title</label>
+              <input id="unit-title" value={unitTitle} onChange={e => setUnitTitle(e.target.value)} placeholder="e.g. Getting started" />
+            </div>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add unit'}</button>
+            <button type="button" className="btn btn-soft" disabled={busy} onClick={openQuiz}>+ Add quiz</button>
+            <button type="button" className="btn btn-soft" disabled={busy} onClick={() => openTop('assignment')}>+ Add assignment</button>
+            <button type="button" className="btn btn-soft" disabled={busy} onClick={() => openTop('problem')}>+ Add coding exercise</button>
+          </form>
+        </div>
+
+        {topKind === 'assignment' && <div className="panel">
+          <h3>New assignment</h3>
+          <form onSubmit={saveContent}>
             <div className="field"><label htmlFor="asg-title">Assignment title *</label><input id="asg-title" required value={asg.title} onChange={e => setAsg({ ...asg, title: e.target.value })} /></div>
             <div className="field"><label htmlFor="asg-inst">Instructions *</label><textarea id="asg-inst" rows={3} required value={asg.instructions} onChange={e => setAsg({ ...asg, instructions: e.target.value })} /></div>
             <div className="field"><label htmlFor="asg-due">Due date (optional)</label><input id="asg-due" type="datetime-local" value={asg.due_at} onChange={e => setAsg({ ...asg, due_at: e.target.value })} /></div>
@@ -366,34 +432,22 @@ export default function NewCourse() {
             <div className="field"><label htmlFor="asg-type">Accepted submission</label><select id="asg-type" value={asg.accepted_types} onChange={e => setAsg({ ...asg, accepted_types: e.target.value })}><option value="both">File or text</option><option value="file">File upload</option><option value="text">Text response</option></select></div>
             <div className="field"><label><input type="checkbox" checked={asg.is_required} onChange={e => setAsg({ ...asg, is_required: e.target.checked })} /> Required for course completion</label></div>
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add assignment'}</button>{' '}
-            <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
-          </form>}
+            <button type="button" className="btn btn-soft" onClick={() => setTopKind('')}>Done</button>
+          </form>
+        </div>}
 
-          {targetUnit === u.id && addKind === 'problem' && <form onSubmit={saveProblem}>
-            <div className="field"><label htmlFor="prob-title">Problem title *</label><input id="prob-title" required value={prob.title} onChange={e => setProb({ ...prob, title: e.target.value })} /></div>
+        {topKind === 'problem' && <div className="panel">
+          <h3>New coding exercise</h3>
+          <form onSubmit={saveProblem}>
+            <div className="field"><label htmlFor="prob-title">Exercise title *</label><input id="prob-title" required value={prob.title} onChange={e => setProb({ ...prob, title: e.target.value })} /></div>
             <div className="field"><label htmlFor="prob-statement">Problem statement *</label><textarea id="prob-statement" rows={3} required value={prob.statement} onChange={e => setProb({ ...prob, statement: e.target.value })} /></div>
             <div className="field"><label htmlFor="prob-input">Input format</label><input id="prob-input" value={prob.input_format} onChange={e => setProb({ ...prob, input_format: e.target.value })} placeholder="e.g. Two space-separated integers." /></div>
             <div className="field"><label htmlFor="prob-output">Output format</label><input id="prob-output" value={prob.output_format} onChange={e => setProb({ ...prob, output_format: e.target.value })} placeholder="e.g. One integer, the sum." /></div>
             <div className="field"><label htmlFor="prob-cases">Test cases (JSON) *</label><textarea id="prob-cases" rows={4} required value={prob.testCasesText} onChange={e => setProb({ ...prob, testCasesText: e.target.value })} /><small className="muted">A JSON array of 1–20 cases, each with a string input and output. Learners solve this on the Coding problems page with the code runner.</small></div>
-            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add coding problem'}</button>{' '}
-            <button type="button" className="btn btn-soft" onClick={() => { setTargetUnit(null); setAddKind(''); }}>Done</button>
-          </form>}
-
-          <div style={{ marginTop: 12 }}>
-            <button className="btn btn-soft" onClick={() => void removeUnit(u.id, u.title)}>Delete unit</button>
-          </div>
-        </div>)}
-
-        <div className="panel">
-          <h3>Add a unit</h3>
-          <form onSubmit={saveUnit} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
-            <div className="field" style={{ flex: '1 1 240px', margin: 0 }}>
-              <label htmlFor="unit-title">Unit title</label>
-              <input id="unit-title" value={unitTitle} onChange={e => setUnitTitle(e.target.value)} placeholder="e.g. Getting started" />
-            </div>
-            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add unit'}</button>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add coding exercise'}</button>{' '}
+            <button type="button" className="btn btn-soft" onClick={() => setTopKind('')}>Done</button>
           </form>
-        </div>
+        </div>}
 
         <CourseExamPanel
           courseId={created.id}
@@ -402,20 +456,6 @@ export default function NewCourse() {
           onReload={() => loadCurriculum(created.id)}
           openRequest={examOpenRequest}
         />
-
-        {assignments.length > 0 && (
-          <div className="panel">
-            <h3>Assignments in this course</h3>
-            {assignments.map(a => <div className="problem-row" key={`a-${a.id}`}><div><b>{a.title} — Assignment</b><small className="muted">{a.max_points} points{a.due_at ? ` · due ${new Date(a.due_at).toLocaleString()}` : ''}</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('assignment', a.id)}>Delete</button></span></div>)}
-          </div>
-        )}
-
-        {problems.length > 0 && (
-          <div className="panel">
-            <h3>Coding problems in this course</h3>
-            {problems.map(p => <div className="problem-row" key={`p-${p.id}`}><div><b>{p.title} — Coding problem</b><small className="muted">{p.test_cases?.length ?? 0} test case(s) · learners solve it on the Coding problems page</small></div><span><button className="btn btn-soft" onClick={() => void removeContent('problem', p.id)}>Delete</button></span></div>)}
-          </div>
-        )}
 
         <div className="panel">
           <h3>Step 3 — Submit for judge review</h3>
