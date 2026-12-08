@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import type {Course} from '../lib/api';
 
-function imageSource(value: string | undefined, fallback: string): string {
+export function imageSource(value: string | undefined, fallback: string): string {
   if (!value) return fallback;
   if (value.startsWith('/') && !value.startsWith('//')) return value;
   try {
