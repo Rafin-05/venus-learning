@@ -669,3 +669,58 @@ body::after{opacity:.32}
 @media(max-width:1180px){.instructor-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.instructor-dashboard-grid-top,.instructor-dashboard-grid-bottom{grid-template-columns:1fr}}
 @media(max-width:680px){.instructor-dashboard-head{align-items:flex-start;flex-direction:column}.instructor-kpis{grid-template-columns:1fr}.instructor-progress-layout{align-items:flex-start;flex-direction:column}.instructor-performance-row{grid-template-columns:1fr 52px}.instructor-performance-track{grid-column:1/-1;grid-row:2}.instructor-course-row{grid-template-columns:96px minmax(0,1fr)}.instructor-course-thumb{width:96px}.instructor-course-actions{grid-column:1/-1}.instructor-course-actions .btn{flex:1;text-align:center}.instructor-activity li{grid-template-columns:38px minmax(0,1fr)}.instructor-activity time{grid-column:2}}
 @media(prefers-reduced-motion:reduce){.instructor-kpi,.instructor-course-row{transition:none}}
+
+/* Learner, judge and admin dashboards — same large multicolour card language
+   as the instructor dashboard, with role-specific real-data diagrams. */
+.portal-dashboard{display:grid;gap:18px}
+.portal-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.portal-kpi{position:relative;display:flex;gap:16px;align-items:center;min-width:0;min-height:154px;overflow:hidden;padding:24px;border:1px solid rgba(255,255,255,.14);border-radius:20px;background:linear-gradient(145deg,rgba(20,24,54,.98),rgba(10,13,34,.98));box-shadow:0 18px 44px rgba(0,0,0,.36)}
+.portal-kpi:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--kpi-accent)}
+.portal-kpi:after{content:"";position:absolute;right:-52px;bottom:-72px;width:150px;height:150px;border-radius:50%;background:var(--kpi-glow);filter:blur(8px);opacity:.55;pointer-events:none}
+.portal-kpi.is-cyan{--kpi-accent:linear-gradient(90deg,#06b6d4,#38bdf8);--kpi-glow:rgba(6,182,212,.28)}
+.portal-kpi.is-amber{--kpi-accent:linear-gradient(90deg,#f59e0b,#f97316);--kpi-glow:rgba(245,158,11,.30)}
+.portal-kpi.is-emerald{--kpi-accent:linear-gradient(90deg,#10b981,#34d399);--kpi-glow:rgba(16,185,129,.28)}
+.portal-kpi.is-rose{--kpi-accent:linear-gradient(90deg,#f43f5e,#fb7185);--kpi-glow:rgba(244,63,94,.28)}
+.portal-kpi.is-violet{--kpi-accent:linear-gradient(90deg,#8b5cf6,#d946ef);--kpi-glow:rgba(139,92,246,.30)}
+.portal-kpi-icon{position:relative;z-index:1;display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border-radius:16px;color:#fff;background:var(--kpi-accent);box-shadow:0 12px 28px rgba(0,0,0,.34)}
+.portal-kpi>div{position:relative;z-index:1;min-width:0}
+.portal-kpi small{display:block;color:#dbeafe;font-size:14px;font-weight:800}
+.portal-kpi b{display:block;margin-top:7px;font-size:clamp(30px,2.55vw,40px);line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.portal-kpi b.is-money{font-size:clamp(26px,2.2vw,36px);white-space:nowrap}
+.portal-kpi p{margin:9px 0 0;color:#cbd5e1;font-size:14px;line-height:1.4}
+.portal-kpi p a{color:#fbbf24;font-weight:800}
+.portal-dashboard-grid{display:grid;gap:18px;align-items:start}
+.portal-dashboard-grid.is-wide-left{grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr)}
+.portal-dashboard-grid.is-even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.portal-dashboard-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portal-panel{min-width:0}
+.portal-panel .panel-head p{margin:4px 0 0}
+.portal-bars{display:grid;gap:16px}
+.portal-bar-row{display:grid;grid-template-columns:minmax(118px,.9fr) minmax(110px,1.35fr) auto;gap:13px;align-items:center}
+.portal-bar-row b,.portal-bar-row small{display:block}
+.portal-bar-row small{margin-top:3px;color:var(--muted)}
+.portal-bar-row strong{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.portal-bar-track{height:20px;overflow:hidden;border-radius:6px;background:rgba(148,163,184,.20)}
+.portal-bar-track i{display:block;height:100%;min-width:0;border-radius:6px;background:var(--bar-accent,linear-gradient(90deg,#06b6d4,#38bdf8))}
+.portal-bar-row.is-cyan{--bar-accent:linear-gradient(90deg,#06b6d4,#38bdf8)}
+.portal-bar-row.is-amber{--bar-accent:linear-gradient(90deg,#f59e0b,#f97316)}
+.portal-bar-row.is-emerald{--bar-accent:linear-gradient(90deg,#10b981,#34d399)}
+.portal-bar-row.is-rose{--bar-accent:linear-gradient(90deg,#f43f5e,#fb7185)}
+.portal-bar-row.is-violet{--bar-accent:linear-gradient(90deg,#8b5cf6,#d946ef)}
+.portal-bar-row.is-slate{--bar-accent:linear-gradient(90deg,#64748b,#94a3b8)}
+.portal-donut-layout{display:flex;align-items:center;gap:24px}
+.portal-donut{display:grid;place-items:center;flex:0 0 148px;width:148px;height:148px;border-radius:50%}
+.portal-donut>div{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:#11142f;text-align:center;padding:8px}
+.portal-donut b{font-size:24px;line-height:1}
+.portal-donut small{margin-top:4px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.portal-legend{display:grid;gap:13px;flex:1;margin:0;padding:0;list-style:none;color:var(--muted)}
+.portal-legend li{display:flex;align-items:center;gap:9px}
+.portal-legend li span{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.portal-legend .is-emerald{background:#10b981}.portal-legend .is-amber{background:#f59e0b}.portal-legend .is-slate{background:#64748b}.portal-legend .is-cyan{background:#06b6d4}.portal-legend .is-rose{background:#f43f5e}
+.portal-legend b{margin-left:auto;color:var(--text)}
+.portal-queue-note{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.03)}
+.portal-queue-note p{margin:0;color:var(--muted)}
+.portal-queue-note .btn{white-space:nowrap}
+@media(max-width:1180px){.portal-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-dashboard-grid.is-wide-left,.portal-dashboard-grid.is-even,.portal-dashboard-grid.is-three{grid-template-columns:1fr}}
+@media(max-width:680px){.portal-kpis{grid-template-columns:1fr}.portal-donut-layout{align-items:flex-start;flex-direction:column}.portal-bar-row{grid-template-columns:1fr auto}.portal-bar-track{grid-column:1/-1;grid-row:2}.portal-queue-note{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.portal-kpi{transition:none}}

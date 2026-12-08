@@ -1,4 +1,100 @@
 'use client';
+
+import Link from 'next/link';
+import {BookOpen, Clock3, LifeBuoy, Wallet} from 'lucide-react';
 import VenusLoading from '../../components/VenusLoading';
-import Link from 'next/link';import {AdminPage,useCollection,Notice} from './_components';
-export default function Admin(){const{data:courses,loading,error,reload}=useCollection<any>('/staff/courses/');const{data:issues,loading:issuesLoading,error:issuesError}=useCollection<any>('/staff/issues/');const{data:topups,loading:topupsLoading,error:topupsError}=useCollection<any>('/finance/top-ups/');const{data:withdrawals,loading:withdrawalsLoading,error:withdrawalsError}=useCollection<any>('/finance/withdrawals/');const pending=courses.filter(c=>c.status==='pending');const pendingTopups=topups.filter((t:any)=>t.status==='pending');const pendingWithdrawals=withdrawals.filter((w:any)=>w.status==='pending');return <AdminPage title="Admin overview" eyebrow="Live operations">{(loading||issuesLoading||topupsLoading||withdrawalsLoading)&&<VenusLoading label="Loading admin overview…"/>}<div className="statgrid"><div className="stat"><span>Courses</span><b>{courses.length}</b><small>Loaded from staff API</small></div><div className="stat"><span>Pending courses</span><b>{pending.length}</b><small>Awaiting judge</small></div><div className="stat"><span>Support issues</span><b>{issues.length}</b><small>Loaded from staff API</small></div></div><div className="panel"><div className="panel-head"><h2>Top-up verifications</h2><Link href="/admin/finance">Open queue →</Link></div><Notice error={topupsError||withdrawalsError}/>{topupsError||withdrawalsError?<span/>:<p>{pendingTopups.length} top-up{pendingTopups.length===1?'':'s'} and {pendingWithdrawals.length} withdrawal{pendingWithdrawals.length===1?'':'s'} awaiting review.</p>}</div><div className="panel"><div className="panel-head"><h2>Course oversight</h2><Link href="/admin/courses">View courses →</Link></div><Notice error={error}/>{pending.map(c=><div className="problem-row" key={c.id}><div><h3>{c.title}</h3><small className="muted">{c.instructor?.full_name||'Instructor'} · {c.category}{c.submitted_at?` · Submitted ${new Date(c.submitted_at).toLocaleDateString()}`:' · Awaiting judge review'}</small></div><span className="tag">Awaiting judge</span></div>)}{!loading&&!pending.length&&!error&&<p className="muted">No pending courses.</p>}{courses.filter(c=>c.approved_by_tag).slice(0,5).map(c=><div className="problem-row" key={`approved-${c.id}`}><div><h3>{c.title}</h3><small className="muted">Live course</small></div><span className="tag">{c.approved_by_tag}</span></div>)}</div><div className="panel"><div className="panel-head"><h2>Support inbox</h2><Link href="/admin/issues">Open issues →</Link></div><Notice error={issuesError}/>{!issuesLoading&&!issuesError&&<p>{issues.length} issue{issues.length===1?'':'s'} currently loaded.</p>}</div></AdminPage>}
+import {AdminPage, useCollection, Notice} from './_components';
+
+const money = (value: number) => `Tk ${value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+
+function Bar({label, detail, value, max, tone, display}: {label: string; detail?: string; value: number; max: number; tone: string; display?: string}) {
+  const width = max > 0 ? Math.max(value > 0 ? 4 : 0, value * 100 / max) : 0;
+  return <div className={`portal-bar-row ${tone}`}>
+    <div><b>{label}</b>{detail && <small>{detail}</small>}</div>
+    <div className="portal-bar-track" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}><i style={{width: `${width}%`}}/></div>
+    <strong>{display ?? value}</strong>
+  </div>;
+}
+
+export default function Admin() {
+  const {data: courses, loading, error} = useCollection<any>('/staff/courses/');
+  const {data: issues, loading: issuesLoading, error: issuesError} = useCollection<any>('/staff/issues/');
+  const {data: topups, loading: topupsLoading, error: topupsError} = useCollection<any>('/finance/top-ups/');
+  const {data: withdrawals, loading: withdrawalsLoading, error: withdrawalsError} = useCollection<any>('/finance/withdrawals/');
+
+  const pending = courses.filter(c => c.status === 'pending');
+  const approved = courses.filter(c => c.status === 'approved');
+  const draft = courses.filter(c => c.status === 'draft');
+  const rejected = courses.filter(c => c.status === 'rejected');
+  const openIssues = issues.filter((issue: any) => issue.status === 'open' || issue.status === 'in_progress');
+  const pendingTopups = topups.filter((t: any) => t.status === 'pending');
+  const pendingWithdrawals = withdrawals.filter((w: any) => w.status === 'pending');
+  const financeQueueCount = pendingTopups.length + pendingWithdrawals.length;
+  const financeQueueAmount = [...pendingTopups, ...pendingWithdrawals].reduce((sum: number, row: any) => sum + Number(row.amount || 0), 0);
+  const courseStatusMax = Math.max(1, approved.length, pending.length, draft.length, rejected.length);
+  const financeMax = Math.max(1, pendingTopups.length, pendingWithdrawals.length);
+  const categories: [string, string, string][] = [
+    ['payment', 'Payment', 'is-amber'],
+    ['mentor_session', 'Mentor session', 'is-violet'],
+    ['course_lesson', 'Course or lesson', 'is-cyan'],
+    ['account', 'Account', 'is-emerald'],
+    ['technical', 'Technical problem', 'is-rose'],
+    ['other', 'Other', 'is-slate'],
+  ];
+  const categoryCounts = categories.map(([key, label, tone]) => ({
+    key, label, tone,
+    value: issues.filter((issue: any) => (issue.category || 'other') === key).length,
+  }));
+  const categoryMax = Math.max(1, ...categoryCounts.map(item => item.value));
+  const isLoading = loading || issuesLoading || topupsLoading || withdrawalsLoading;
+
+  return <AdminPage title="Admin overview" eyebrow="Live operations">
+    {isLoading && <VenusLoading label="Loading admin overview…"/>}
+    <div className="portal-dashboard">
+      <div className="portal-kpis">
+        <div className="portal-kpi is-cyan"><span className="portal-kpi-icon"><BookOpen aria-hidden="true" size={27}/></span><div><small>Total courses</small><b>{courses.length}</b><p>{approved.length} approved and live</p></div></div>
+        <div className="portal-kpi is-amber"><span className="portal-kpi-icon"><Clock3 aria-hidden="true" size={27}/></span><div><small>Pending courses</small><b>{pending.length}</b><p>Awaiting judge review</p></div></div>
+        <div className="portal-kpi is-rose"><span className="portal-kpi-icon"><LifeBuoy aria-hidden="true" size={27}/></span><div><small>Open support issues</small><b>{openIssues.length}</b><p>{issues.length} issue{issues.length === 1 ? '' : 's'} loaded in total</p></div></div>
+        <div className="portal-kpi is-emerald"><span className="portal-kpi-icon"><Wallet aria-hidden="true" size={27}/></span><div><small>Finance queue</small><b className="is-money">{money(financeQueueAmount)}</b><p>{financeQueueCount} request{financeQueueCount === 1 ? '' : 's'} awaiting review</p></div></div>
+      </div>
+
+      <div className="portal-dashboard-grid is-three">
+        <section className="panel portal-panel">
+          <div className="panel-head"><div><h2>Course status</h2><p className="muted">All courses by review state.</p></div><Link href="/admin/courses">View →</Link></div>
+          <Notice error={error}/>
+          {!error && <div className="portal-bars">
+            <Bar label="Approved" value={approved.length} max={courseStatusMax} tone="is-emerald"/>
+            <Bar label="Pending judge" value={pending.length} max={courseStatusMax} tone="is-amber"/>
+            <Bar label="Draft" value={draft.length} max={courseStatusMax} tone="is-violet"/>
+            <Bar label="Rejected" value={rejected.length} max={courseStatusMax} tone="is-rose"/>
+          </div>}
+        </section>
+
+        <section className="panel portal-panel">
+          <div className="panel-head"><div><h2>Support by category</h2><p className="muted">Where learner and instructor issues are coming from.</p></div><Link href="/admin/issues">Open →</Link></div>
+          <Notice error={issuesError}/>
+          {!issuesError && <div className="portal-bars">
+            {categoryCounts.map(item => <Bar key={item.key} label={item.label} value={item.value} max={categoryMax} tone={item.tone}/>)}
+          </div>}
+        </section>
+
+        <section className="panel portal-panel">
+          <div className="panel-head"><div><h2>Finance queue</h2><p className="muted">Requests waiting for admin review.</p></div><Link href="/admin/finance">Open →</Link></div>
+          <Notice error={topupsError || withdrawalsError}/>
+          {!(topupsError || withdrawalsError) && <div className="portal-bars">
+            <Bar label="Top-ups" detail={money(pendingTopups.reduce((sum: number, row: any) => sum + Number(row.amount || 0), 0))} value={pendingTopups.length} max={financeMax} tone="is-cyan"/>
+            <Bar label="Withdrawals" detail={money(pendingWithdrawals.reduce((sum: number, row: any) => sum + Number(row.amount || 0), 0))} value={pendingWithdrawals.length} max={financeMax} tone="is-amber"/>
+          </div>}
+        </section>
+      </div>
+
+      <div className="panel portal-panel">
+        <div className="panel-head"><h2>Course oversight</h2><Link href="/admin/courses">View courses →</Link></div>
+        <Notice error={error}/>
+        {pending.map(c => <div className="problem-row" key={c.id}><div><h3>{c.title}</h3><small className="muted">{c.instructor?.full_name || 'Instructor'} · {c.category}{c.submitted_at ? ` · Submitted ${new Date(c.submitted_at).toLocaleDateString()}` : ' · Awaiting judge review'}</small></div><span className="tag">Awaiting judge</span></div>)}
+        {!loading && !pending.length && !error && <p className="muted">No pending courses.</p>}
+        {courses.filter(c => c.approved_by_tag).slice(0, 5).map(c => <div className="problem-row" key={`approved-${c.id}`}><div><h3>{c.title}</h3><small className="muted">Live course</small></div><span className="tag">{c.approved_by_tag}</span></div>)}
+      </div>
+    </div>
+  </AdminPage>;
+}
