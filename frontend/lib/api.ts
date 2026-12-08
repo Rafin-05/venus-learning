@@ -19,10 +19,14 @@ export type ProfileSummary = {
   upcoming_sessions?: MentorSessionItem[];
   users?: number; pending_courses?: number; issues?: number; courses_reviewed?: number; hackathons_awaiting_judging?: number; hackathon_results_submitted?: number;
 };
+export type MentorRatingItem = {id: number; student_name: string; rating: number; comment: string; created_at: string; topic?: string};
+export type RateableMentorSession = {id: number; topic: string; scheduled_at: string};
 export type InstructorProfile = {
   user: {id: number; full_name: string; title?: string; bio?: string; expertise?: string; profile_pic?: string};
   courses: Course[]; students: number; average_rating?: number | null; reviews: number;
   mentor_profile?: MentorProfileItem | null; sessions_completed: number;
+  mentor_average_rating?: number | null; mentor_reviews?: number;
+  mentor_ratings?: MentorRatingItem[]; rateable_sessions?: RateableMentorSession[];
 };
 export type CourseReviewItem = {id: number; course: number; reviewer?: number | null; reviewer_name?: string; decision: string; notes: string; created_at: string};
 export type Course = {

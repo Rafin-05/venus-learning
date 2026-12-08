@@ -29,7 +29,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .asset_models import UploadedAsset
-from .mentor_models import MentorProfile, MentorSession, Wallet, WalletTransaction
+from .mentor_models import MentorProfile, MentorSession, SessionRating, Wallet, WalletTransaction
 from .mentor_views import locked_wallet
 from .mentor_serializers import MentorProfileSerializer, MentorSessionSerializer
 from .models import *
@@ -307,6 +307,19 @@ class InstructorProfileView(APIView):
         instructor = get_object_or_404(User, id=user_id, role='instructor')
         courses = Course.objects.filter(instructor=instructor, status='approved')
         mentor = MentorProfile.objects.filter(user=instructor).first()
+        # Mentor-session ratings (SessionRating), separate from course
+        # ratings above: real feedback from learners after completed
+        # sessions, visible to any learner viewing this profile.
+        mentor_ratings = SessionRating.objects.filter(mentor=instructor).select_related('student', 'session').order_by('-created_at', '-id')
+        mentor_rating_agg = mentor_ratings.aggregate(avg=Avg('rating'), count=Count('id'))
+        # Sessions this learner completed with this mentor and has not
+        # rated yet. The POST /mentor-hiring/ratings/ endpoint enforces
+        # the same rule again (completed + own session + one rating).
+        rateable = []
+        if getattr(request.user, 'role', None) == 'learner':
+            rateable = MentorSession.objects.filter(
+                mentor=instructor, student=request.user, status='completed', rating__isnull=True
+            ).order_by('scheduled_at')
         return Response({
             'user': PublicInstructorSerializer(instructor).data,
             'courses': CourseSerializer(courses, many=True).data,
@@ -315,6 +328,21 @@ class InstructorProfileView(APIView):
             'reviews': Rating.objects.filter(course__instructor=instructor).count(),
             'mentor_profile': MentorProfileSerializer(mentor).data if mentor else None,
             'sessions_completed': MentorSession.objects.filter(mentor=instructor, status='completed').count(),
+            'mentor_average_rating': round(float(mentor_rating_agg['avg']), 1) if mentor_rating_agg['avg'] is not None else None,
+            'mentor_reviews': mentor_rating_agg['count'],
+            'mentor_ratings': [{
+                'id': item.id,
+                'student_name': item.student.full_name,
+                'rating': item.rating,
+                'comment': item.comment,
+                'created_at': item.created_at.isoformat(),
+                'topic': item.session.topic if item.session else '',
+            } for item in mentor_ratings],
+            'rateable_sessions': [{
+                'id': session.id,
+                'topic': session.topic,
+                'scheduled_at': session.scheduled_at.isoformat(),
+            } for session in rateable],
         })
 
 

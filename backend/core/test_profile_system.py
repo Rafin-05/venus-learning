@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from django.test import TestCase
 
-from .mentor_models import MentorProfile, MentorSession
+from .mentor_models import MentorProfile, MentorSession, SessionRating
 from .models import Certificate, Course, Enrollment, Rating, Unit, Lesson, User
 
 
@@ -91,3 +91,49 @@ class ProfileSystemTests(TestCase):
         self.assertEqual(self.client.get(f"/api/instructors/{self.learner.id}/").status_code, 404)
         # An instructor needs no admin approval for a public profile.
         self.assertEqual(self.client.get(f"/api/instructors/{self.unapproved.id}/").status_code, 200)
+
+    def test_public_instructor_profile_shows_mentor_ratings_and_rateable_session(self):
+        completed = MentorSession.objects.create(
+            student=self.learner, mentor=self.instructor, mentor_profile=self.mentor_profile,
+            topic="Loops", duration_hours=1, hourly_rate="1500.00", total_fee="1500.00",
+            scheduled_at=timezone.now() - timezone.timedelta(days=1), status="completed",
+        )
+        SessionRating.objects.create(
+            session=completed, student=self.learner, mentor=self.instructor,
+            rating=5, comment="Very clear explanations.",
+        )
+        other = User.objects.create_user(
+            "learner2@profile.test", "SafePass123!", full_name="Learner Two", is_verified=True
+        )
+        other_completed = MentorSession.objects.create(
+            student=other, mentor=self.instructor, mentor_profile=self.mentor_profile,
+            topic="Recursion", duration_hours=1, hourly_rate="1500.00", total_fee="1500.00",
+            scheduled_at=timezone.now() - timezone.timedelta(days=1), status="completed",
+        )
+        # The first learner sees the other learner's rating, and has
+        # nothing left to rate (their completed session is already rated).
+        self.auth(self.learner)
+        response = self.client.get(f"/api/instructors/{self.instructor.id}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(float(response.data["mentor_average_rating"]), 5.0)
+        self.assertEqual(response.data["mentor_reviews"], 1)
+        self.assertEqual(response.data["mentor_ratings"][0]["student_name"], "Learner One")
+        self.assertEqual(response.data["mentor_ratings"][0]["comment"], "Very clear explanations.")
+        self.assertEqual(response.data["rateable_sessions"], [])
+        # The second learner sees the same rating and can rate their own
+        # completed session.
+        self.auth(other)
+        response = self.client.get(f"/api/instructors/{self.instructor.id}/")
+        self.assertEqual(len(response.data["rateable_sessions"]), 1)
+        self.assertEqual(response.data["rateable_sessions"][0]["topic"], "Recursion")
+        self.assertEqual(response.data["rateable_sessions"][0]["id"], other_completed.id)
+        # A session that is not completed cannot be rated.
+        confirmed = MentorSession.objects.create(
+            student=other, mentor=self.instructor, mentor_profile=self.mentor_profile,
+            topic="Functions", duration_hours=1, hourly_rate="1500.00", total_fee="1500.00",
+            scheduled_at=timezone.now() + timezone.timedelta(days=1), status="confirmed",
+        )
+        response = self.client.post(
+            "/api/mentor-hiring/ratings/", {"session": confirmed.id, "rating": 4}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
