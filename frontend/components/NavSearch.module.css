@@ -35,3 +35,15 @@ a.all:hover,button.all:hover{color:var(--accent-hover);background:rgba(167,139,2
   .mobileOpen .box{display:flex;height:44px;background:var(--surface);border-color:var(--line-strong);box-shadow:0 18px 44px rgba(2,6,18,.6)}
   .mobileOpen .results{top:calc(100% + 8px)}
 }
+
+/* Light theme — the search pill and dropdown sit on the white nav, so
+   the translucent-white fills used on dark become violet tints. */
+:global(html[data-theme="light"]) .box{background:rgba(124,58,237,.07);border-color:var(--line-strong)}
+:global(html[data-theme="light"]) .box:focus-within{background:rgba(124,58,237,.10)}
+:global(html[data-theme="light"]) .toggle{background:rgba(124,58,237,.07)}
+:global(html[data-theme="light"]) .toggle:hover{background:rgba(124,58,237,.13)}
+:global(html[data-theme="light"]) .clear{background:rgba(34,26,53,.07)}
+:global(html[data-theme="light"]) .clear:hover{background:rgba(34,26,53,.13)}
+:global(html[data-theme="light"]) .results{box-shadow:0 18px 44px rgba(34,26,53,.16)}
+:global(html[data-theme="light"]) .result:hover,:global(html[data-theme="light"]) .result.active{background:rgba(124,58,237,.07)}
+:global(html[data-theme="light"]) .mobileOpen .box{box-shadow:0 18px 44px rgba(34,26,53,.16)}
