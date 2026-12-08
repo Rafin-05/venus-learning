@@ -128,6 +128,10 @@ class ObjectBodyInputTests(TestCase):
         response = self.request_json(*self.routes[1], {'progress': 75})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(LessonProgress.objects.get(lesson=self.lesson).progress, 75)
+        response = self.client.post(
+            '/api/proctoring/', {'contest': self.contest.pk, 'consent_given': True},
+            format='json', HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 201, response.data)
         response = self.request_json(*self.routes[2], {'answers': {'q1': 'a'}})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(ContestAttempt.objects.get().score, 1)

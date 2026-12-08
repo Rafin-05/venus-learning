@@ -55,9 +55,9 @@ export default function ProctoringDetail() {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <h2>{session.quiz_title}</h2>
+                <h2>{session.quiz_title || session.contest_title || 'Monitored session'}</h2>
                 <p className="muted">
-                  {session.learner_name} · {session.course_title} · {session.status} · started {new Date(session.started_at).toLocaleString()}
+                  {session.learner_name} · {session.course_title || 'Contest'} · {session.status} · started {new Date(session.started_at).toLocaleString()}
                   {session.ended_at ? ` · ended ${new Date(session.ended_at).toLocaleString()}` : ''}
                 </p>
               </div>
@@ -65,7 +65,7 @@ export default function ProctoringDetail() {
             </div>
             <p className="muted">
               No video was recorded for this session — only the alert events below. The score is a
-              review flag: it never changed the learner&apos;s quiz result.
+              review flag: it never changed the learner&apos;s result.
             </p>
           </div>
           <div className="panel">

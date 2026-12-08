@@ -58,15 +58,17 @@ type TasksVisionModule = {
 type Session = {id: number; risk_score: number; risk_band: string; status: string};
 
 type Props = {
-  quizId: number;
   /** Whether the instructor configured fullscreen requirement for this exam. */
   requireFullscreen?: boolean;
-  /** Parent sets this true (e.g. after the quiz is submitted) to stop monitoring. */
+  /** Parent sets this true (e.g. after submission) to stop monitoring. */
   stopped: boolean;
   onSessionChange: (session: Session | null) => void;
   /** (monitoringActive, cameraBlocked) — the exam page locks the questions while blocked. */
   onMonitoringChange: (active: boolean, blocked: boolean) => void;
-};
+} & (
+  | {quizId: number; contestId?: never}
+  | {contestId: number; quizId?: never}
+);
 
 type Stage = 'consent' | 'starting' | 'active' | 'blocked' | 'ended';
 
@@ -77,7 +79,7 @@ const MEDIAPIPE_CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${ME
 const FACE_LANDMARKER_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
-export default function ProctorMonitor({quizId, requireFullscreen = false, stopped, onSessionChange, onMonitoringChange}: Props) {
+export default function ProctorMonitor({quizId, contestId, requireFullscreen = false, stopped, onSessionChange, onMonitoringChange}: Props) {
   const [stage, setStage] = useState<Stage>('consent');
   const [session, setSession] = useState<Session | null>(null);
   const [faceCheck, setFaceCheck] = useState<'checking' | 'on' | 'unavailable'>('checking');
@@ -240,7 +242,7 @@ export default function ProctorMonitor({quizId, requireFullscreen = false, stopp
     setStage('starting');
     let created: Session;
     try {
-      created = await post<Session>('/proctoring/', {quiz: quizId, consent_given: true});
+      created = await post<Session>('/proctoring/', contestId ? {contest: contestId, consent_given: true} : {quiz: quizId, consent_given: true});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start the monitored session.');
       setStage('consent');
@@ -418,7 +420,7 @@ export default function ProctorMonitor({quizId, requireFullscreen = false, stopp
           camera is blocked or permission was denied. No video is recorded — the
           camera is only used to check that one face is visible during the exam.
         </p>
-        <p className="muted">Allow camera access for this site in your browser, then try again. If you cannot, contact your instructor.</p>
+        <p className="muted">Allow camera access for this site in your browser, then try again. If you cannot, contact your instructor or an administrator.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn btn-primary" type="button" onClick={() => void retryCamera()}>Try camera again</button>
       </div>
@@ -433,7 +435,7 @@ export default function ProctorMonitor({quizId, requireFullscreen = false, stopp
         <ul>
           <li>Your camera turns on <b>only during this exam</b> and turns off when you submit or leave.</li>
           <li><b>No video is recorded or stored.</b> The system only saves short alerts, such as “no face visible”, “tab switched” or “looking away”.</li>
-          <li>Your answers and score are never changed by monitoring. A high number of alerts only asks your instructor to review the exam.</li>
+          <li>Your answers and score are never changed by monitoring. A high number of alerts only asks an instructor or administrator to review the exam.</li>
           <li>Keep your face visible, look at the exam screen, stay on this tab, and do not copy or paste. Looking away for more than 5 seconds at a time (for example at a book or phone beside the screen) is saved as a short “looking away” alert.</li>
         </ul>
         {error && <p className="form-error" role="alert">{error}</p>}

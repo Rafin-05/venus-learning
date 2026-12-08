@@ -12,8 +12,9 @@ class ProctorEventSerializer(serializers.ModelSerializer):
 
 class ProctoredExamSessionSerializer(serializers.ModelSerializer):
     learner_name = serializers.CharField(source="learner.full_name", read_only=True)
-    quiz_title = serializers.CharField(source="quiz.title", read_only=True)
-    course_title = serializers.CharField(source="course.title", read_only=True)
+    quiz_title = serializers.SerializerMethodField()
+    course_title = serializers.SerializerMethodField()
+    contest_title = serializers.SerializerMethodField()
     risk_band = serializers.CharField(source="band", read_only=True)
     event_count = serializers.SerializerMethodField()
     # Method fields (not a nested related field): the viewset prefetches
@@ -26,11 +27,21 @@ class ProctoredExamSessionSerializer(serializers.ModelSerializer):
         model = ProctoredExamSession
         fields = (
             "id", "learner", "learner_name", "quiz", "quiz_title", "course",
-            "course_title", "quiz_attempt", "status", "consent_given",
+            "course_title", "contest", "contest_title", "quiz_attempt",
+            "contest_attempt", "status", "consent_given",
             "consent_at", "started_at", "ended_at", "risk_score", "risk_band",
             "event_count", "events", "review_note", "reviewed_by", "reviewed_at",
         )
         read_only_fields = fields
+
+    def get_quiz_title(self, instance):
+        return instance.quiz.title if instance.quiz_id else None
+
+    def get_course_title(self, instance):
+        return instance.course.title if instance.course_id else None
+
+    def get_contest_title(self, instance):
+        return instance.contest.title if instance.contest_id else None
 
     def get_event_count(self, instance):
         return ProctorEvent.objects.filter(session=instance).count()
@@ -41,12 +52,15 @@ class ProctoredExamSessionSerializer(serializers.ModelSerializer):
 
 
 class ProctoredExamSessionStartSerializer(serializers.ModelSerializer):
-    """Start a session. Consent is mandatory: without consent_given=true
-    the API refuses to start monitoring (400)."""
+    """Start a session for exactly one quiz or contest.
+
+    Consent is mandatory: without consent_given=true the API refuses to
+    start monitoring (400).
+    """
 
     class Meta:
         model = ProctoredExamSession
-        fields = ("quiz", "consent_given")
+        fields = ("quiz", "contest", "consent_given")
 
     def validate_consent_given(self, value):
         if not value:
@@ -54,3 +68,10 @@ class ProctoredExamSessionStartSerializer(serializers.ModelSerializer):
                 "Camera consent is required before exam monitoring can start."
             )
         return value
+
+    def validate(self, attrs):
+        if bool(attrs.get("quiz")) == bool(attrs.get("contest")):
+            raise serializers.ValidationError(
+                "Provide exactly one of quiz or contest."
+            )
+        return attrs

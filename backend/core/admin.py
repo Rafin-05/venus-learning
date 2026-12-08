@@ -114,9 +114,9 @@ class WithdrawalRequestAdmin(admin.ModelAdmin):
 
 @admin.register(ProctoredExamSession)
 class ProctoredExamSessionAdmin(admin.ModelAdmin):
-    list_display = ('learner', 'quiz', 'course', 'status', 'risk_score', 'started_at', 'ended_at')
+    list_display = ('learner', 'quiz', 'course', 'contest', 'status', 'risk_score', 'started_at', 'ended_at')
     list_filter = ('status', 'started_at')
-    search_fields = ('learner__email', 'quiz__title', 'course__title')
+    search_fields = ('learner__email', 'quiz__title', 'course__title', 'contest__title')
     readonly_fields = ('started_at', 'ended_at', 'risk_score', 'consent_at')
 
 

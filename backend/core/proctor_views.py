@@ -20,7 +20,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .mentor_views import staff
-from .models import Enrollment
+from .models import ContestAttempt, Enrollment
 from .permissions import Verified
 from .proctor_models import (
     EVENT_SEVERITY,
@@ -45,7 +45,7 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = ProctoredExamSession.objects.select_related(
-            "learner", "quiz", "course"
+            "learner", "quiz", "course", "contest", "quiz_attempt", "contest_attempt"
         ).prefetch_related("events").order_by("-started_at", "-id")
         if staff(user):
             return queryset
@@ -62,19 +62,34 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.role != "learner":
             raise PermissionDenied("Only learners start a proctored exam session.")
-        quiz = serializer.validated_data["quiz"]
-        if not Enrollment.objects.filter(learner=user, course=quiz.course).exists():
-            raise PermissionDenied("Enrollment is required.")
+        quiz = serializer.validated_data.get("quiz")
+        contest = serializer.validated_data.get("contest")
+        now = timezone.now()
+        if quiz is not None:
+            if not Enrollment.objects.filter(learner=user, course=quiz.course).exists():
+                raise PermissionDenied("Enrollment is required.")
+            stale_sessions = ProctoredExamSession.objects.filter(
+                learner=user, quiz=quiz, status="active"
+            )
+            save_kwargs = {"course": quiz.course}
+        else:
+            if contest.event_type != "contest":
+                raise ValidationError("Only MCQ contests use monitored participation.")
+            if not contest.starts_at <= now < contest.ends_at:
+                raise ValidationError("The contest is not active.")
+            if ContestAttempt.objects.filter(contest=contest, learner=user).exists():
+                raise ValidationError("This contest has already been submitted.")
+            stale_sessions = ProctoredExamSession.objects.filter(
+                learner=user, contest=contest, status="active"
+            )
+            save_kwargs = {}
         # If an earlier browser tab was closed or refreshed before ending,
         # close that orphaned session rather than locking the learner out.
-        now = timezone.now()
-        for stale in ProctoredExamSession.objects.filter(
-            learner=user, quiz=quiz, status="active"
-        ):
+        for stale in stale_sessions:
             stale.ended_at = now
             stale.status = "flagged" if stale.risk_score >= FLAG_THRESHOLD else "completed"
             stale.save(update_fields=["ended_at", "status"])
-        serializer.save(learner=user, course=quiz.course, consent_at=now)
+        serializer.save(learner=user, consent_at=now, **save_kwargs)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -140,7 +155,9 @@ class ProctoredExamViewSet(viewsets.ModelViewSet):
         session = self.get_object()
         user = request.user
         is_course_instructor = (
-            user.role == "instructor" and session.quiz.course.instructor_id == user.id
+            user.role == "instructor"
+            and session.quiz_id is not None
+            and session.quiz.course.instructor_id == user.id
         )
         if not (staff(user) or is_course_instructor):
             raise PermissionDenied(

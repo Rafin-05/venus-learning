@@ -18,7 +18,11 @@ MySQL: docker compose exec api python manage.py test core.test_proctoring
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .models import Course, Enrollment, Question, Quiz, User
+from datetime import timedelta
+
+from django.utils import timezone
+
+from .models import Contest, ContestAttempt, Course, Enrollment, Question, Quiz, User
 from .proctor_models import ProctoredExamSession
 
 
@@ -48,6 +52,18 @@ class ProctoringTests(TestCase):
         Question.objects.create(
             quiz=self.quiz, question='What is 2 + 2?', option_a='3', option_b='4',
             option_c='5', option_d='6', correct_answer='b')
+        now = timezone.now()
+        self.contest = Contest.objects.create(
+            owner=self.admin, title='Monitored MCQ Contest',
+            starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1),
+            questions=[{'id': 'q1', 'question': '2 + 2?', 'option_a': '3',
+                        'option_b': '4', 'correct_answer': 'b'}],
+        )
+        self.hackathon = Contest.objects.create(
+            owner=self.admin, event_type='hackathon', title='Hackathon',
+            starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1),
+            questions=[],
+        )
 
     def login(self, email):
         client = APIClient()
@@ -150,6 +166,96 @@ class ProctoringTests(TestCase):
         r = client.post(f'/api/proctoring/{session_id}/end/', {}, format='json')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data['status'], 'flagged')
+
+    def test_proctoring_start_requires_exactly_one_target(self):
+        learner = self.login('proc-learner@test.local')
+        for payload in (
+            {'consent_given': True},
+            {'quiz': self.quiz.id, 'contest': self.contest.id, 'consent_given': True},
+        ):
+            response = learner.post('/api/proctoring/', payload, format='json')
+            self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(ProctoredExamSession.objects.exists())
+
+    def test_contest_proctoring_start_validation(self):
+        learner = self.login('proc-learner@test.local')
+        response = learner.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': False}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+        response = learner.post('/api/proctoring/', {
+            'contest': self.hackathon.id, 'consent_given': True}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+        now = timezone.now()
+        for starts_at, ends_at in (
+            (now + timedelta(hours=1), now + timedelta(hours=2)),
+            (now - timedelta(hours=2), now - timedelta(hours=1)),
+        ):
+            inactive = Contest.objects.create(
+                owner=self.admin, title='Inactive contest', starts_at=starts_at,
+                ends_at=ends_at, questions=self.contest.questions,
+            )
+            response = learner.post('/api/proctoring/', {
+                'contest': inactive.id, 'consent_given': True}, format='json')
+            self.assertEqual(response.status_code, 400)
+
+        instructor = self.login('proc-inst@test.local')
+        response = instructor.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ProctoredExamSession.objects.exists())
+
+    def test_contest_submit_requires_monitoring_and_links_attempt(self):
+        learner = self.login('proc-learner@test.local')
+        response = learner.post(
+            f'/api/contests/{self.contest.id}/submit/',
+            {'answers': {'q1': 'b'}}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ContestAttempt.objects.exists())
+
+        started = learner.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(started.status_code, 201, started.data)
+        self.assertEqual(started.data['contest'], self.contest.id)
+        self.assertEqual(started.data['contest_title'], self.contest.title)
+        self.assertIsNone(started.data['quiz'])
+        self.assertIsNone(started.data['quiz_title'])
+        self.assertIsNone(started.data['course'])
+        self.assertIsNone(started.data['course_title'])
+        self.assertIsNone(started.data['contest_attempt'])
+
+        submitted = learner.post(
+            f'/api/contests/{self.contest.id}/submit/',
+            {'answers': {'q1': 'b'}}, format='json')
+        self.assertEqual(submitted.status_code, 200, submitted.data)
+        session = ProctoredExamSession.objects.get(pk=started.data['id'])
+        self.assertEqual(session.contest_attempt_id, submitted.data['id'])
+
+        # A learner with an attempt cannot start another monitored contest.
+        response = learner.post('/api/proctoring/', {
+            'contest': self.contest.id, 'consent_given': True}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+        # Staff can inspect/review contest sessions; instructors only see
+        # sessions for their own course quizzes.
+        instructor = self.login('proc-inst@test.local')
+        listed = instructor.get('/api/proctoring/')
+        self.assertEqual(listed.status_code, 200)
+        self.assertNotIn(session.id, [row['id'] for row in listed.data['results']])
+        self.assertEqual(
+            learner.post(f'/api/proctoring/{session.id}/end/', {}, format='json').status_code,
+            200,
+        )
+        admin = self.login('proc-admin@test.local')
+        detail = admin.get(f'/api/proctoring/{session.id}/')
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data['contest_attempt'], submitted.data['id'])
+        reviewed = admin.post(
+            f'/api/proctoring/{session.id}/review/',
+            {'review_note': 'Contest timeline checked.'}, format='json')
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+        self.assertEqual(reviewed.data['status'], 'reviewed')
 
     def test_instructor_creates_monitored_final_exam_with_options_and_links_attempt(self):
         instructor = self.login('proc-inst@test.local')

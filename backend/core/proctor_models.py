@@ -87,14 +87,31 @@ class ProctoredExamSession(models.Model):
     learner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="proctored_exam_sessions"
     )
-    quiz = models.ForeignKey("core.Quiz", on_delete=models.CASCADE, related_name="proctored_sessions")
-    course = models.ForeignKey(
-        "core.Course", on_delete=models.CASCADE, related_name="proctored_sessions"
+    # Exactly one monitored target is set: a course quiz (with its course)
+    # or an MCQ contest. Contest sessions therefore have no quiz/course.
+    quiz = models.ForeignKey(
+        "core.Quiz", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="proctored_sessions",
     )
-    # Linked after the learner submits the quiz; kept nullable because the
-    # monitoring session starts before the quiz is submitted.
+    course = models.ForeignKey(
+        "core.Course", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="proctored_sessions",
+    )
+    contest = models.ForeignKey(
+        "core.Contest", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="proctored_sessions",
+    )
+    # Linked after the learner submits; kept nullable because the
+    # monitoring session starts before the attempt is submitted.
     quiz_attempt = models.ForeignKey(
         "core.QuizAttempt",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="proctored_sessions",
+    )
+    contest_attempt = models.ForeignKey(
+        "core.ContestAttempt",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
@@ -120,9 +137,19 @@ class ProctoredExamSession(models.Model):
 
     class Meta:
         ordering = ("-started_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(quiz__isnull=False, course__isnull=False, contest__isnull=True)
+                    | models.Q(quiz__isnull=True, course__isnull=True, contest__isnull=False)
+                ),
+                name="proctor_session_one_target",
+            )
+        ]
 
     def __str__(self):
-        return f"Proctored exam for {self.learner} on {self.quiz} ({self.status})"
+        target = self.quiz or self.contest
+        return f"Proctored exam for {self.learner} on {target} ({self.status})"
 
     def recompute_risk_score(self):
         """Recompute the score from stored events. Returns the new score."""
