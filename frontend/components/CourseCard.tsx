@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import type {Course} from '../lib/api';
 
+export const COURSE_PLACEHOLDER = '/course-placeholder.png';
+
 export function imageSource(value: string | undefined, fallback: string): string {
   if (!value) return fallback;
   if (value.startsWith('/') && !value.startsWith('//')) return value;
@@ -17,7 +19,7 @@ export function imageSource(value: string | undefined, fallback: string): string
   catch { return fallback; }
 }
 export default function CourseCard({course, index = 0}: {course: Course; index?: number}) {
-  const fallback = ['/course-1.png', '/course-2.png', '/hero-cover.png'][index % 3];
+  const fallback = COURSE_PLACEHOLDER;
   const isFree = course.is_free !== false;
   const price = isFree ? 'Free' : (course.price === undefined || course.price === '' ? 'Paid course' : String(course.price));
   return <article className="course-card">

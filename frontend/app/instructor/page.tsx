@@ -273,7 +273,7 @@ export default function Instructor() {
                 <div className="instructor-course-list">
                   {shownCourses.map((course, index) => {
                     const performance = performanceById.get(course.id);
-                    const fallback = ['/course-1.png', '/course-2.png', '/hero-cover.png'][index % 3];
+                    const fallback = '/course-placeholder.png';
                     return (
                       <article className="instructor-course-row" key={course.id}>
                         <div className="instructor-course-thumb">

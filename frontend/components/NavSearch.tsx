@@ -4,7 +4,7 @@ import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import {api,list,Course} from '../lib/api';
-import {imageSource} from './CourseCard';
+import {imageSource, COURSE_PLACEHOLDER} from './CourseCard';
 import styles from './NavSearch.module.css';
 
 // The course list is fetched lazily (first focus/typing) and cached for the
@@ -204,7 +204,7 @@ export default function NavSearch() {
                 onMouseEnter={() => setActive(index)}
                 onClick={() => pick(course)}
               >
-                <img src={imageSource(course.thumbnail, '/course-1.png')} alt="" loading="lazy" />
+                <img src={imageSource(course.thumbnail, COURSE_PLACEHOLDER)} alt="" loading="lazy" />
                 <span className={styles.resultText}>
                   <span className={styles.resultTitle}>{course.title}</span>
                   <span className={styles.resultMeta}>{course.category || 'Learning path'} · By {course.instructor_name || 'Venus instructor'} · {price}</span>

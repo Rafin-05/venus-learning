@@ -91,7 +91,7 @@ function CertificatesContent() {
     {loading ? <VenusLoading label="Loading certificates…"/> : <>
       <div className="certificate-list non-certificate">
         {rows.map(certificate => <article className="panel certificate-row" key={certificate.id}>
-          <Link className="certificate-course-thumb" href={`/learning/${certificate.course.id}`} aria-label={`Open ${certificate.course.title}`} style={{backgroundImage: `url(${certificate.course.thumbnail || '/course-1.png'})`}} />
+          <Link className="certificate-course-thumb" href={`/learning/${certificate.course.id}`} aria-label={`Open ${certificate.course.title}`} style={{backgroundImage: `url(${certificate.course.thumbnail || '/course-placeholder.png'})`}} />
           <div className="certificate-row-info">
             <b><Link href={`/learning/${certificate.course.id}`}>{certificate.course.title}</Link></b>
             <span className="muted">Issued {new Date(certificate.issued_at).toLocaleDateString()} · Certificate {certificate.certificate_no}</span>
@@ -156,7 +156,7 @@ function CertificatesContent() {
           const canGenerate = status?.eligible === true;
           return <article className="panel certificate-course" key={enrollment.course.id}>
             <div className="certificate-course-head">
-              <Link className="certificate-course-thumb" href={`/learning/${enrollment.course.id}`} aria-label={`Open ${enrollment.course.title}`} style={{backgroundImage: `url(${enrollment.course.thumbnail || '/course-1.png'})`}} />
+              <Link className="certificate-course-thumb" href={`/learning/${enrollment.course.id}`} aria-label={`Open ${enrollment.course.title}`} style={{backgroundImage: `url(${enrollment.course.thumbnail || '/course-placeholder.png'})`}} />
               <div>
                 <h3><Link href={`/learning/${enrollment.course.id}`}>{enrollment.course.title}</Link></h3>
                 <Link className="text-link" href={`/learning/${enrollment.course.id}`}>Open course →</Link>

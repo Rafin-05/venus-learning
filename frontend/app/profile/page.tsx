@@ -121,7 +121,7 @@ export default function Profile() {
         <div className="panel">
           <div className="panel-head"><h2>Continue learning</h2><Link href="/my-learning">View all</Link></div>
           {enrollments.filter(x => x.progress_percent < 100).slice(0, 4).map(item => <div className="progress-course" key={item.id}>
-            <Link className="mini-cover" style={{backgroundImage: `url(${item.course.thumbnail || '/course-1.png'})`, display: 'block'}} href={`/learning/${item.course.id}`} aria-label={item.course.title} />
+            <Link className="mini-cover" style={{backgroundImage: `url(${item.course.thumbnail || '/course-placeholder.png'})`, display: 'block'}} href={`/learning/${item.course.id}`} aria-label={item.course.title} />
             <div className="progress-info"><b>{item.course.title}</b><span>{item.progress_percent}% complete</span>
               <div className="progress"><i style={{width: `${item.progress_percent}%`}} /></div>
               <Link href={`/learning/${item.course.id}`} className="text-link">Continue learning →</Link>
