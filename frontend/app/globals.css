@@ -46,6 +46,9 @@ body{margin:0;color:var(--text);font-family:'DM Sans',system-ui,-apple-system,'S
    background stops the body background propagating to the canvas, so the
    layers stay visible. */
 body::before,body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
+.constellation-background{position:fixed;inset:0;pointer-events:none;z-index:0}
+body>main,body>footer{position:relative;z-index:1}
+@media print{.constellation-background{display:none!important}}
 body::before{background-color:#070b1a;background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.85),transparent 1.5px),radial-gradient(1px 1px at 34% 8%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.75),transparent 2px),radial-gradient(1px 1px at 82% 38%,rgba(255,255,255,.55),transparent 1.5px),radial-gradient(1px 1px at 48% 62%,rgba(255,255,255,.5),transparent 1.5px),radial-gradient(1.5px 1.5px at 90% 72%,rgba(255,255,255,.7),transparent 2px),radial-gradient(1px 1px at 22% 84%,rgba(255,255,255,.6),transparent 1.5px),radial-gradient(1px 1px at 58% 30%,rgba(255,255,255,.45),transparent 1.5px),radial-gradient(640px 420px at 8% 108%,rgba(255,122,69,.20),transparent 70%),radial-gradient(560px 420px at 105% 12%,rgba(45,212,191,.16),transparent 70%),radial-gradient(700px 500px at 50% -20%,rgba(139,92,246,.12),transparent 70%)}
 body::after{background-image:radial-gradient(1.5px 1.5px at 18% 48%,#fff,transparent 2px),radial-gradient(1px 1px at 44% 18%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 74% 52%,#fff,transparent 2px),radial-gradient(1px 1px at 88% 84%,#fff,transparent 1.5px),radial-gradient(1px 1px at 28% 68%,#fff,transparent 1.5px),radial-gradient(1.5px 1.5px at 62% 88%,#fff,transparent 2px);opacity:.55;animation:star-twinkle 3.6s ease-in-out infinite alternate}
 @keyframes star-twinkle{from{opacity:.15}to{opacity:.85}}
