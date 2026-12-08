@@ -88,6 +88,12 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 .btn-ghost:hover{border-color:var(--accent);background:var(--surface-2)}
 .btn-soft{background:var(--surface-2);color:var(--text);border-color:var(--line)}
 .btn-soft:hover{border-color:var(--line-strong);background:#332538}
+/* Destructive action (delete course): the system's own danger tokens, so
+   the button reads as dangerous without a new colour. Outline by default,
+   filled on hover; kept visibly separate from the primary violet. */
+.btn-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
+.btn-danger:hover{background:#4a232c;border-color:#7a3640;color:#ffd7d7}
+.btn-danger:disabled{opacity:.55;cursor:not-allowed}
 
 /* Hero — the Milky Way photo is the hero band's own background, with the
    homepage copy kept in its own column so the moving phrases never
@@ -248,6 +254,11 @@ a.btn-ghost,a.btn-ghost:hover,a.btn-ghost:focus-visible{color:var(--text)}
 .form-error{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line);padding:12px 14px;border-radius:10px;font-size:14px}
 .success-banner{display:flex;align-items:flex-start;gap:12px;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-line);padding:14px 16px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.45}
 .success-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--ok);color:#16241a;font-size:17px;font-weight:800;line-height:1}
+/* Learner-view preview banner: full accent border and a violet glass tint
+   from the system's own tokens — the same glass-panel language as the
+   video-progress panel, so the preview state is unmistakable at a glance. */
+.preview-banner{margin:0 0 20px;padding:14px 16px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--text);font-size:15px;font-weight:600;line-height:1.5}
+.preview-banner strong{color:var(--accent-hover)}
 .empty{padding:40px;text-align:center;border:1px dashed var(--line-strong);border-radius:12px;color:var(--muted)}
 
 /* Dashboard / portal */
@@ -663,7 +674,7 @@ body::after{opacity:.32}
 .instructor-course-copy p{margin:0;color:var(--muted);font-size:13px}
 .instructor-course-copy small{display:block;margin-top:7px;color:#7dd3fc;font-size:12px;line-height:1.4}
 .instructor-course-copy .instructor-review-note{color:var(--muted)}
-.instructor-course-actions{display:flex;gap:8px;align-items:center}
+.instructor-course-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .instructor-empty{display:grid;justify-items:center;gap:12px;padding:28px 12px;color:var(--muted);text-align:center}
 .instructor-empty p{margin:0}
 @media(max-width:1180px){.instructor-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.instructor-dashboard-grid-top,.instructor-dashboard-grid-bottom{grid-template-columns:1fr}}
