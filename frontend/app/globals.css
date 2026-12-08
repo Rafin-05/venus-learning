@@ -783,6 +783,22 @@ body::after{opacity:.32}
 .kpi-info-modal .text-link{display:inline-block;margin-top:12px}
 .kpi-info-close{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.06);color:#dbeafe;cursor:pointer}
 .kpi-info-close:hover,.kpi-info-close:focus-visible{background:rgba(167,139,250,.35);color:#fff;outline:none}
+
+/* Save-result popup: a small centred popup that appears in place of the
+   add-form popup and disappears on its own after 3 seconds. It reuses
+   the KPI info-popup backdrop/box, with a higher z-index so it sits
+   above the form popup, and the theme's success / danger tokens, so it
+   reads in dark and light themes. */
+.result-popup-backdrop{z-index:80}
+.result-popup{display:flex;gap:14px;align-items:flex-start;width:min(420px,100%);text-align:left;animation:result-popup-in .18s ease-out}
+.result-popup-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-size:20px;font-weight:800;line-height:1}
+.result-popup--success .result-popup-icon{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-line)}
+.result-popup--error .result-popup-icon{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line)}
+.result-popup-body{flex:1;min-width:0;padding-right:28px}
+.result-popup-body h3{margin:0 0 4px;font-size:18px}
+.result-popup-body p{margin:0 0 8px;word-break:break-word}
+.result-popup-body small{font-size:12px}
+@keyframes result-popup-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 /* Learning progress legend — one row per stage, stacked vertically
    under the donut (Completed, In progress, Not started), dot + full
    label on the left and the real count on the right, no nowrap, so no
