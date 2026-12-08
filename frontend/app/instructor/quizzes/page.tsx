@@ -20,7 +20,8 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState('');
   const [form, setForm] = useState<ExamFormState>(defaultExamForm(false));
-  const [lessons, setLessons] = useState<{ id: number; title: string }[]>([]);
+  const [lessons, setLessons] = useState<{ id: number; title: string; unit?: number }[]>([]);
+  const [units, setUnits] = useState<{ id: number; title: string }[]>([]);
   const [questions, setQuestions] = useState<ExamQuestion[]>([blankExamQuestion()]);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -54,15 +55,18 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
   useEffect(() => {
     if (!courseId) {
       setLessons([]);
+      setUnits([]);
       return;
     }
     let active = true;
-    api(`/lessons/?course=${courseId}`)
-      .then(x => {
-        if (active) setLessons(list(x).map((l: any) => ({ id: l.id, title: l.title })));
+    Promise.all([api(`/lessons/?course=${courseId}`), api<any>(`/courses/${courseId}/curriculum/`)])
+      .then(([x, curr]) => {
+        if (!active) return;
+        setLessons(list(x).map((l: any) => ({ id: l.id, title: l.title, unit: l.unit })));
+        setUnits((curr.units || []).map((u: any) => ({ id: u.id, title: u.title })));
       })
       .catch(() => {
-        if (active) setLessons([]);
+        if (active) { setLessons([]); setUnits([]); }
       });
     return () => {
       active = false;
@@ -87,6 +91,7 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
     setCourseId(String(q.course));
     setForm({
       title: q.title,
+      unit: q.unit ? String(q.unit) : '',
       lesson: q.lesson ? String(q.lesson) : '',
       is_final: q.is_final,
       monitor_exam: monitored,
@@ -154,6 +159,7 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
       const body = {
         title: form.title.trim(),
         course: Number(courseId),
+        unit: !form.is_final && form.unit ? Number(form.unit) : null,
         lesson: !form.is_final && form.lesson ? Number(form.lesson) : null,
         is_final: form.is_final,
         monitor_exam: form.monitor_exam,
@@ -277,7 +283,7 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
                 value={courseId}
                 onChange={e => {
                   setCourseId(e.target.value);
-                  setForm({ ...form, lesson: '' });
+                  setForm({ ...form, unit: '', lesson: '' });
                 }}
               >
                 <option value="">Choose a course</option>
@@ -304,6 +310,7 @@ export function QuizManager({ role = 'Instructor' }: { role?: 'Instructor' | 'Ad
             setForm={setForm}
             existingFinal={existingFinal}
             lessons={courseId ? lessons : undefined}
+                units={courseId ? units : undefined}
             idPrefix="qm"
           />
 
