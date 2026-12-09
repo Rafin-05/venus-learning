@@ -18,9 +18,10 @@ from core.models import (Category, Certificate, Contest, ContestAttempt, Course,
                          LessonProgress, Problem, Question, Quiz, Rating, Unit, User)
 from core.mentor_models import (MentorProfile, MentorSession, SessionRating, Wallet,
                                 WalletTransaction)
-from core.seed_instructor_data import (COURSE_ASSESSMENTS, COURSES, EVENTS,
-                                       EXTRA_MENTOR_SESSIONS, INSTRUCTORS, JUDGE,
-                                       LEARNERS, LESSON_VIDEOS)
+from core.seed_instructor_data import (BASIC_CODING_PROBLEMS, COURSE_ASSESSMENTS,
+                                       COURSES, EVENTS, EXTRA_MENTOR_SESSIONS,
+                                       INSTRUCTORS, JUDGE, LEARNERS, LESSON_VIDEOS,
+                                       SAFIN_LEARNER)
 
 # Same shared password convention as seed_test_data.
 PASSWORD = 'TestPass-2026!'
@@ -33,7 +34,8 @@ CATEGORIES = [
 # Real supplied team profiles: Rafin explicitly asked to add these people.
 # They are not flagged as demo accounts, matching Safin's existing pattern.
 REAL_SUPPLIED_EMAILS = {
-    'ihsafin512@gmail.com', 'ihrafin01@gmail.com', 'ema189@gmail.com',
+    'ihsafin512@gmail.com', 'ihsafin512+learner@gmail.com',
+    'ihrafin01@gmail.com', 'ema189@gmail.com',
 }
 REVIEW_TEXTS = [
     'Clear short lessons and a logical order. Easy to follow.',
@@ -46,7 +48,9 @@ REVIEW_TEXTS = [
 class Command(BaseCommand):
     help = ('Create/update 13 instructors with mentor profiles, one test judge, '
             '45 expertise-matched courses with short ordered video lessons, learner ratings, '
-            'and coding problems/quizzes/final exams on Rafin and Ema courses.')
+            'coding problems/quizzes/final exams on Rafin and Ema courses, 12 standalone '
+            'basic coding problems, and a separate Safin learner account with '
+            'certificates, badges and wallet balance.')
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -82,6 +86,11 @@ class Command(BaseCommand):
             existing = User.objects.filter(email=spec['email']).first()
             if existing and not existing.is_demo_account:
                 raise CommandError(f"Refusing to claim existing unflagged account {spec['email']}.")
+        safin_learner_existing = User.objects.filter(email=SAFIN_LEARNER['email']).first()
+        if (safin_learner_existing and not safin_learner_existing.is_demo_account
+                and SAFIN_LEARNER['email'] not in REAL_SUPPLIED_EMAILS):
+            raise CommandError(
+                f"Refusing to claim existing unflagged account {SAFIN_LEARNER['email']}.")
 
         removed_courses = 0
         if options['replace_courses']:
@@ -330,6 +339,154 @@ class Command(BaseCommand):
                         focused_seconds=target * 60, status='completed',
                         ended_at=seed_now)
 
+        # Safin as a learner is seeded separately from the 10 sample
+        # learners. The generic list above drives course ratings, contest
+        # attempts, hackathon submissions and mentor-session students, so
+        # keeping him out of it prevents any automatic event participation.
+        # His instructor account (ihsafin512@gmail.com) is untouched; this
+        # plus-alias account is only for learner-portal testing.
+        safin_learner, safin_created = User.objects.get_or_create(
+            email=SAFIN_LEARNER['email'],
+            defaults={'full_name': SAFIN_LEARNER['full_name'], 'role': 'learner'})
+        safin_learner.full_name = SAFIN_LEARNER['full_name']
+        safin_learner.role = 'learner'
+        safin_learner.title = SAFIN_LEARNER['title']
+        safin_learner.bio = SAFIN_LEARNER['bio']
+        safin_learner.expertise = SAFIN_LEARNER['expertise']
+        safin_learner.profile_pic = f"/seed/learners/{SAFIN_LEARNER['image']}"
+        safin_learner.is_verified = True
+        safin_learner.is_active = True
+        safin_learner.instructor_approved = False
+        safin_learner.is_staff = False
+        safin_learner.is_superuser = False
+        # Supplied real-person profile, matching Safin/Rafin/Ema instructor
+        # accounts: not tied to the demo-account login gate.
+        safin_learner.is_demo_account = False
+        safin_learner.points = SAFIN_LEARNER['points']
+        safin_learner.current_streak = SAFIN_LEARNER['current_streak']
+        if safin_created or options['reset_passwords']:
+            safin_learner.set_password(PASSWORD)
+        safin_learner.save()
+        today = timezone.localdate()
+        for offset in range(safin_learner.current_streak):
+            DailyActivity.objects.get_or_create(
+                user=safin_learner, day=today - timedelta(days=offset))
+
+        courses_by_slug = {spec['slug']: course for spec, course in zip(COURSES, courses)}
+        completed_courses = [courses_by_slug[slug]
+                             for slug in SAFIN_LEARNER['completed_course_slugs']]
+        in_progress_courses = [courses_by_slug[slug]
+                               for slug in SAFIN_LEARNER['in_progress_course_slugs']]
+        just_enrolled_courses = [courses_by_slug[slug]
+                                 for slug in SAFIN_LEARNER['just_enrolled_course_slugs']]
+        desired_courses = completed_courses + in_progress_courses + just_enrolled_courses
+        # Re-seeding enforces the exact seeded enrolment/certificate set:
+        # extra seeded-course enrolments (including any other Rafin/Ema
+        # course), non-completed certificates and course ratings are removed.
+        Enrollment.objects.filter(learner=safin_learner, course__in=courses).exclude(
+            course__in=desired_courses).delete()
+        Certificate.objects.filter(learner=safin_learner, course__in=courses).exclude(
+            course__in=completed_courses).delete()
+        Rating.objects.filter(learner=safin_learner, course__in=courses).delete()
+        # He has not participated in any contest or hackathon. Remove any
+        # such records if an existing Safin learner account is re-seeded;
+        # deleting a hackathon submission also removes its judging/result
+        # fields. The event seeding below only uses the sample learners.
+        ContestAttempt.objects.filter(learner=safin_learner).delete()
+        HackathonSubmission.objects.filter(learner=safin_learner).delete()
+
+        def seed_safin_enrolment(course, *, enrolled_at, completed_at, percents):
+            enrolment, _ = Enrollment.objects.get_or_create(
+                learner=safin_learner, course=course)
+            Enrollment.objects.filter(pk=enrolment.pk).update(
+                enrolled_at=enrolled_at, completed_at=completed_at)
+            enrolment.enrolled_at = enrolled_at
+            enrolment.completed_at = completed_at
+            lessons = list(Lesson.objects.filter(unit__course=course).order_by(
+                'unit__position', 'position', 'id'))
+            if percents is None:
+                # Just enrolled: pending at zero progress, with no lesson
+                # progress rows and no certificate.
+                LessonProgress.objects.filter(enrollment=enrolment).delete()
+                Certificate.objects.filter(learner=safin_learner, course=course).delete()
+                return enrolment
+            for lesson, percent in zip(lessons, percents):
+                duration = lesson.duration_seconds or 180
+                watched = int(duration * percent / 100)
+                LessonProgress.objects.update_or_create(
+                    enrollment=enrolment, lesson=lesson,
+                    defaults={
+                        'progress': percent,
+                        'watched_seconds': watched,
+                        'duration_seconds': duration,
+                        'watch_percentage': percent,
+                        'resume_position_seconds': watched,
+                        'completed_at': completed_at if percent == 100 else None,
+                    })
+            return enrolment
+
+        for index, course in enumerate(completed_courses):
+            completed_at = seed_now - timedelta(days=70 - index * 7)
+            seed_safin_enrolment(
+                course,
+                enrolled_at=completed_at - timedelta(days=35),
+                completed_at=completed_at,
+                percents=[100, 100, 100])
+            certificate, _ = Certificate.objects.get_or_create(
+                learner=safin_learner, course=course)
+            Certificate.objects.filter(pk=certificate.pk).update(issued_at=completed_at)
+        for index, course in enumerate(in_progress_courses):
+            base_percent = 35 + index * 10
+            seed_safin_enrolment(
+                course,
+                enrolled_at=seed_now - timedelta(days=35 - index * 5),
+                completed_at=None,
+                percents=[base_percent, min(base_percent + 10, 85),
+                          min(base_percent + 20, 85)])
+        for course in just_enrolled_courses:
+            seed_safin_enrolment(
+                course,
+                enrolled_at=seed_now - timedelta(hours=1),
+                completed_at=None,
+                percents=None)
+
+        for target, wanted in SAFIN_LEARNER['focus_badges'].items():
+            existing = FocusSession.objects.filter(
+                learner=safin_learner, target_minutes=target,
+                status='completed').count()
+            for badge_index in range(existing, wanted):
+                ended_at = seed_now - timedelta(days=3 + badge_index * 4)
+                focus_session = FocusSession.objects.create(
+                    learner=safin_learner, target_minutes=target,
+                    focused_seconds=target * 60, status='completed',
+                    ended_at=ended_at)
+                FocusSession.objects.filter(pk=focus_session.pk).update(
+                    started_at=ended_at - timedelta(minutes=target))
+
+        safin_wallet, _ = Wallet.objects.get_or_create(user=safin_learner)
+        wallet_balance = Decimal(SAFIN_LEARNER['wallet_balance_bdt']).quantize(Decimal('0.01'))
+        safin_wallet.balance = wallet_balance
+        safin_wallet.save(update_fields=['balance', 'updated_at'])
+        seed_top_up_note = 'Seed wallet top-up for Safin learner account.'
+        seed_top_ups = list(WalletTransaction.objects.filter(
+            user=safin_learner, kind='top_up', note=seed_top_up_note).order_by('id'))
+        if seed_top_ups:
+            seed_top_up = seed_top_ups[0]
+            WalletTransaction.objects.filter(
+                pk__in=[row.pk for row in seed_top_ups[1:]]).delete()
+            seed_top_up.wallet = safin_wallet
+            seed_top_up.status = 'completed'
+            seed_top_up.amount = wallet_balance
+            seed_top_up.fee_amount = Decimal('0.00')
+            seed_top_up.deduction_amount = Decimal('0.00')
+            seed_top_up.credited_amount = Decimal('0.00')
+            seed_top_up.session = None
+            seed_top_up.save()
+        else:
+            WalletTransaction.objects.create(
+                wallet=safin_wallet, user=safin_learner, kind='top_up',
+                status='completed', amount=wallet_balance, note=seed_top_up_note)
+
         # Contests and hackathons. Dates are relative to seed time so the
         # active/upcoming/ended states remain testable whenever Rafin runs it.
         admin, admin_created = User.objects.get_or_create(
@@ -350,6 +507,38 @@ class Command(BaseCommand):
         if admin_created or options['reset_passwords']:
             admin.set_password(PASSWORD)
         admin.save()
+
+        # Standalone beginner problems for the learner Coding Problems
+        # catalog. Problem.course is nullable and learners list all
+        # problems, so these are not tied to a course enrolment. The model
+        # has no example/constraint/starter-code fields; include those
+        # sections in the statement rendered by the existing detail page.
+        basic_problems = []
+        for spec in BASIC_CODING_PROBLEMS:
+            statement = (
+                f"{spec['statement']}\n\n"
+                f"Example\nInput:\n{spec['example_input']}"
+                f"Output:\n{spec['example_output']}\n"
+                f"Constraints\n{spec['constraints']}\n\n"
+                f"Starter code (Python)\n{spec['starter_code']}")
+            existing_problems = list(Problem.objects.filter(
+                owner=admin, course__isnull=True, title=spec['title']).order_by('id'))
+            if existing_problems:
+                problem = existing_problems[0]
+                Problem.objects.filter(
+                    pk__in=[row.pk for row in existing_problems[1:]]).delete()
+                problem.statement = statement
+                problem.input_format = spec['input_format']
+                problem.output_format = spec['output_format']
+                problem.test_cases = spec['test_cases']
+                problem.save()
+            else:
+                problem = Problem.objects.create(
+                    owner=admin, course=None, title=spec['title'],
+                    statement=statement, input_format=spec['input_format'],
+                    output_format=spec['output_format'],
+                    test_cases=spec['test_cases'])
+            basic_problems.append(problem)
 
         now = timezone.now()
         windows = {
@@ -441,6 +630,11 @@ class Command(BaseCommand):
                             # Preserve any judge score/rank/feedback on
                             # re-seed; only project content is refreshed.
                         })
+
+        # Final guard: event seeding above uses only sample learners, and
+        # Safin the learner must finish with no contest/hackathon records.
+        ContestAttempt.objects.filter(learner=safin_learner).delete()
+        HackathonSubmission.objects.filter(learner=safin_learner).delete()
 
         # Completed mentor sessions with participant ratings/feedback.
         # These SessionRating rows are the only source of Mentor Hiring
@@ -552,24 +746,29 @@ class Command(BaseCommand):
         lesson_count = Lesson.objects.filter(unit__course__in=courses).count()
         rating_count = Rating.objects.filter(course__in=courses).count()
         categories = sorted({course.category for course in courses})
+        all_seed_learners = learners + [safin_learner]
         self.stdout.write(self.style.SUCCESS(
             'Instructor/mentor test setup ready: '
             f'{len(instructors)} instructors, '
             f'{MentorProfile.objects.filter(user__in=instructors.values(), is_available=True).count()} available mentor profiles, '
             f'1 judge ({JUDGE["email"]}), {len(courses)} courses, '
             f'{len(categories)} categories, {lesson_count} video lessons, '
-            f'{rating_count} course ratings, {Problem.objects.filter(course__in=courses).count()} coding problems, '
+            f'{rating_count} course ratings, {Problem.objects.filter(course__in=courses).count() + len(basic_problems)} coding problems '
+            f'({Problem.objects.filter(course__in=courses).count()} course problems + {len(basic_problems)} basic standalone problems), '
             f"{Quiz.objects.filter(course__in=courses, is_final=False).count()} quizzes, "
             f"{Quiz.objects.filter(course__in=courses, is_final=True).count()} final exams, "
-            f'{seeded_session_ratings} mentor session ratings, {len(learners)} test learners used, '
+            f'{seeded_session_ratings} mentor session ratings, {len(learners)} sample test learners plus Safin learner ({SAFIN_LEARNER["email"]}), '
             f"{Contest.objects.filter(event_type='contest', title__in=[e['title'] for e in EVENTS]).count()} contests, "
             f"{Contest.objects.filter(event_type='hackathon', title__in=[e['title'] for e in EVENTS]).count()} hackathons, "
             f'{ContestAttempt.objects.filter(contest__in=events).count()} contest attempts, '
             f'{HackathonSubmission.objects.filter(contest__in=events).count()} hackathon submissions, '
-            f'{Enrollment.objects.filter(learner__in=learners, course__in=courses).count()} learner enrolments, '
-            f'{Certificate.objects.filter(learner__in=learners, course__in=courses).count()} certificates, '
-            f"{FocusSession.objects.filter(learner__in=learners, target_minutes=30, status='completed').count()} 30-min Deep Focus badges, "
-            f"{FocusSession.objects.filter(learner__in=learners, target_minutes=60, status='completed').count()} 60-min Deep Focus badges. "
+            f'{Enrollment.objects.filter(learner__in=all_seed_learners, course__in=courses).count()} learner enrolments, '
+            f'{Certificate.objects.filter(learner__in=all_seed_learners, course__in=courses).count()} certificates, '
+            f"{FocusSession.objects.filter(learner__in=all_seed_learners, target_minutes=30, status='completed').count()} 30-min Deep Focus badges, "
+            f"{FocusSession.objects.filter(learner__in=all_seed_learners, target_minutes=60, status='completed').count()} 60-min Deep Focus badges, "
+            f'Safin learner wallet BDT {safin_wallet.balance}, '
+            f'{ContestAttempt.objects.filter(learner=safin_learner).count()} Safin contest attempts, '
+            f'{HackathonSubmission.objects.filter(learner=safin_learner).count()} Safin hackathon submissions. '
             f'Removed {removed_courses} existing courses. '
             f'Shared test password: {PASSWORD}. '
             'Enabled only while DEBUG=true and ENABLE_DEMO_ACCOUNTS=true.'))
