@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.contrib.auth import authenticate
+from django.db.models import Avg, Sum
 from django.core.management import call_command, CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -7,10 +10,12 @@ from rest_framework.test import APIClient
 from .models import (Certificate, Contest, ContestAttempt, Course, DailyActivity,
                      Enrollment,
                      FocusSession, HackathonSubmission, Lesson, LessonProgress,
-                     Rating, User)
-from .mentor_models import MentorProfile, MentorSession, SessionRating
-from .seed_instructor_data import (COURSES, EVENTS, INSTRUCTORS, JUDGE, LEARNERS,
-                                       LESSON_VIDEOS)
+                     Problem, Question, Quiz, Rating, User)
+from .mentor_models import (MentorProfile, MentorSession, SessionRating, Wallet,
+                            WalletTransaction)
+from .seed_instructor_data import (COURSE_ASSESSMENTS, COURSES, EVENTS,
+                                       EXTRA_MENTOR_SESSIONS, INSTRUCTORS, JUDGE,
+                                       LEARNERS, LESSON_VIDEOS)
 
 PASSWORD = 'TestPass-2026!'
 CATEGORIES = {
@@ -29,7 +34,7 @@ class SeedInstructorMentorCoursesTests(TestCase):
     def test_seed_creates_instructors_mentors_judge_courses_and_ratings(self):
         self.seed()
         instructors = User.objects.filter(email__in=[s['email'] for s in INSTRUCTORS])
-        self.assertEqual(instructors.count(), 11)
+        self.assertEqual(instructors.count(), 13)
         for instructor in instructors:
             self.assertEqual(instructor.role, 'instructor')
             self.assertTrue(instructor.bio)
@@ -41,7 +46,26 @@ class SeedInstructorMentorCoursesTests(TestCase):
             self.assertTrue(profile.qualifications)
             self.assertTrue(profile.topics)
             self.assertGreater(profile.hourly_rate, 0)
-            self.assertEqual(Course.objects.filter(instructor=instructor).count(), 3)
+            expected_courses = 6 if instructor.email in {
+                'ihrafin01@gmail.com', 'ema189@gmail.com'} else 3
+            self.assertEqual(
+                Course.objects.filter(instructor=instructor).count(), expected_courses)
+
+        for email, name, image, rate in (
+                ('ihrafin01@gmail.com', 'Imam Hasan Rafin',
+                 '/seed/instructors/mentor-12-imam-hasan-rafin.jpg', Decimal('900.00')),
+                ('ema189@gmail.com', 'Kaniz Fatema Ema',
+                 '/seed/instructors/mentor-13-kaniz-fatema-ema.jpg', Decimal('850.00'))):
+            person = User.objects.get(email=email)
+            self.assertEqual(person.full_name, name)
+            self.assertEqual(person.role, 'instructor')
+            self.assertEqual(person.profile_pic, image)
+            self.assertFalse(person.is_demo_account)
+            self.assertIn('Daffodil International University', person.bio + person.title +
+                          MentorProfile.objects.get(user=person).qualifications)
+            self.assertEqual(MentorProfile.objects.get(user=person).hourly_rate, rate)
+            self.assertTrue(MentorProfile.objects.get(user=person).is_available)
+            self.assertEqual(Course.objects.filter(instructor=person).count(), 6)
 
         judge = User.objects.get(email=JUDGE['email'])
         self.assertEqual(judge.role, 'judge')
@@ -51,15 +75,15 @@ class SeedInstructorMentorCoursesTests(TestCase):
         self.assertIsNotNone(authenticate(email=JUDGE['email'], password=PASSWORD))
 
         courses = Course.objects.filter(title__in=[c['title'] for c in COURSES])
-        self.assertEqual(courses.count(), 33)
+        self.assertEqual(courses.count(), 45)
         self.assertEqual({c.category for c in courses}, CATEGORIES)
         self.assertTrue(all(c.status == 'approved' for c in courses))
         self.assertTrue(all(c.thumbnail.startswith('/seed/courses/') for c in courses))
-        self.assertEqual(len({c.thumbnail for c in courses}), 33)
+        self.assertEqual(len({c.thumbnail for c in courses}), 45)
 
         lessons = Lesson.objects.filter(unit__course__in=courses)
-        self.assertEqual(lessons.count(), 99)
-        self.assertEqual(sum(len(v) for v in LESSON_VIDEOS.values()), 99)
+        self.assertEqual(lessons.count(), 135)
+        self.assertEqual(sum(len(v) for v in LESSON_VIDEOS.values()), 135)
         for course in courses:
             self.assertEqual(Lesson.objects.filter(unit__course=course).count(), 3)
         for lesson in lessons:
@@ -102,10 +126,29 @@ class SeedInstructorMentorCoursesTests(TestCase):
             learner__in=learners, target_minutes=60, status='completed').count(), 20)
         self.assertGreater(LessonProgress.objects.filter(
             enrollment__learner__in=learners).count(), 0)
-        self.assertEqual(Rating.objects.filter(course__in=courses).count(), 99)
+        self.assertEqual(Rating.objects.filter(course__in=courses).count(), 135)
         for course in courses:
             self.assertEqual(Rating.objects.filter(course=course).count(), 3)
             self.assertGreaterEqual(Enrollment.objects.filter(course=course).count(), 3)
+
+        # Every Rafin/Ema course has coding problems, a unit quiz and
+        # exactly one course-level final exam, all with questions.
+        assessed_titles = [c['title'] for c in COURSES if c['slug'] in COURSE_ASSESSMENTS]
+        self.assertEqual(len(assessed_titles), 12)
+        assessed = courses.filter(title__in=assessed_titles)
+        self.assertEqual(Problem.objects.filter(course__in=assessed).count(), 24)
+        self.assertEqual(Quiz.objects.filter(course__in=assessed, is_final=False).count(), 12)
+        self.assertEqual(Quiz.objects.filter(course__in=assessed, is_final=True).count(), 12)
+        for course in assessed:
+            self.assertEqual(Problem.objects.filter(course=course, owner=course.instructor).count(), 2)
+            self.assertTrue(all(problem.test_cases for problem in Problem.objects.filter(course=course)))
+            quiz = Quiz.objects.get(course=course, is_final=False)
+            self.assertIsNotNone(quiz.unit_id)
+            self.assertEqual(Question.objects.filter(quiz=quiz).count(), 3)
+            final_exam = Quiz.objects.get(course=course, is_final=True)
+            self.assertIsNone(final_exam.unit_id)
+            self.assertEqual(final_exam.attempts_allowed, 3)
+            self.assertEqual(Question.objects.filter(quiz=final_exam).count(), 5)
 
     def test_seed_creates_contests_hackathons_and_judge_visibility(self):
         self.seed()
@@ -163,12 +206,31 @@ class SeedInstructorMentorCoursesTests(TestCase):
         self.assertEqual(smart_row['submission_count'], 10)
         self.assertEqual(smart_row['evaluated_submission_count'], 0)
 
-        mentor_sessions = MentorSession.objects.filter(topic__startswith='Seed mentor session:')
-        self.assertEqual(mentor_sessions.count(), 11)
-        self.assertTrue(all(row.status == 'completed' for row in mentor_sessions))
+        mentor_sessions = MentorSession.objects.filter(
+            mentor__email__in=[s['email'] for s in INSTRUCTORS])
+        self.assertEqual(mentor_sessions.count(), 41)
+        self.assertTrue(all(row.status == 'completed' and row.payment_status == 'paid'
+                            for row in mentor_sessions))
         session_ratings = SessionRating.objects.filter(session__in=mentor_sessions)
-        self.assertEqual(session_ratings.count(), 11)
+        self.assertEqual(session_ratings.count(), 41)
         self.assertTrue(all(row.student_id == row.session.student_id and row.mentor_id == row.session.mentor_id and row.comment for row in session_ratings))
+        for email, expected_balance in (
+                ('ihrafin01@gmail.com', Decimal('18000.00')),
+                ('ema189@gmail.com', Decimal('17000.00'))):
+            person_sessions = mentor_sessions.filter(mentor__email=email)
+            self.assertEqual(person_sessions.count(), 15)
+            person_ratings = SessionRating.objects.filter(session__in=person_sessions)
+            self.assertEqual(person_ratings.count(), 15)
+            self.assertGreaterEqual(person_ratings.aggregate(avg=Avg('rating'))['avg'], 4.7)
+            self.assertTrue(all(row.comment for row in person_ratings))
+            wallet = Wallet.objects.get(user__email=email)
+            self.assertEqual(wallet.balance, expected_balance)
+            credits = WalletTransaction.objects.filter(
+                user__email=email, kind='mentor_credit', status='credited')
+            self.assertEqual(credits.count(), 15)
+            self.assertEqual(credits.aggregate(total=Sum('amount'))['total'], expected_balance)
+            self.assertEqual(credits.aggregate(total=Sum('credited_amount'))['total'], expected_balance)
+            self.assertTrue(all(row.session_id and row.deduction_amount == 0 for row in credits))
 
     def test_seed_is_idempotent_and_replace_courses_is_opt_in(self):
         learner = User.objects.create_user(
@@ -187,7 +249,7 @@ class SeedInstructorMentorCoursesTests(TestCase):
         self.seed('--replace-courses')
         self.assertFalse(Course.objects.filter(pk=old_course.pk).exists())
         self.assertTrue(User.objects.filter(pk=learner.pk).exists())
-        self.assertEqual(Course.objects.count(), 33)
+        self.assertEqual(Course.objects.count(), 45)
         self.assertEqual(self.counts(), counts)
 
     def test_seed_requires_both_flags(self):
@@ -223,8 +285,14 @@ class SeedInstructorMentorCoursesTests(TestCase):
             'focus30': FocusSession.objects.filter(
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=30, status='completed').count(),
-            'mentor_sessions': MentorSession.objects.filter(topic__startswith='Seed mentor session:').count(),
-            'mentor_session_ratings': SessionRating.objects.filter(session__topic__startswith='Seed mentor session:').count(),
+            'problems': Problem.objects.filter(course__title__in=[c['title'] for c in COURSES]).count(),
+            'quizzes': Quiz.objects.filter(course__title__in=[c['title'] for c in COURSES], is_final=False).count(),
+            'final_exams': Quiz.objects.filter(course__title__in=[c['title'] for c in COURSES], is_final=True).count(),
+            'mentor_sessions': MentorSession.objects.filter(mentor__email__in=[s['email'] for s in INSTRUCTORS]).count(),
+            'mentor_session_ratings': SessionRating.objects.filter(session__mentor__email__in=[s['email'] for s in INSTRUCTORS]).count(),
+            'mentor_credits': WalletTransaction.objects.filter(user__email__in=EXTRA_MENTOR_SESSIONS, kind='mentor_credit').count(),
+            'rafin_wallet': str(Wallet.objects.get(user__email='ihrafin01@gmail.com').balance),
+            'ema_wallet': str(Wallet.objects.get(user__email='ema189@gmail.com').balance),
             'focus60': FocusSession.objects.filter(
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=60, status='completed').count(),
