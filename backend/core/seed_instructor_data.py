@@ -1,4 +1,7 @@
-"""Prepared instructor/mentor/course test data (fictional except Safin profile supplied by Rafin)."""
+"""Prepared instructor/mentor/course test data.
+
+Fictional except the Safin, Rafin and Ema profiles supplied by Rafin.
+"""
 
 INSTRUCTORS = [{'full_name': 'Dr. Nusrat Jahan', 'role': 'instructor', 'is_available': True, 'image': 'mentor-01.jpg', 'email': 'mentor01@venus-test.example', 'title': 'Senior Data Science Mentor', 'expertise': 'Machine Learning, Python, Data Analysis, Model Evaluation', 'qualifications': 'PhD in Computer Science; MSc in Data Science; 9 years of teaching and industry experience; published research on predictive modelling and responsible AI.', 'bio': 'Dr. Nusrat helps learners move from basic Python to practical machine-learning projects, with special attention to clean data, honest evaluation, and clear explanation of results.', 'topics': 'Python for data science, supervised learning, model evaluation, final-year ML projects', 'hourly_rate_bdt': 1800, 'availability': 'Available'}, {'full_name': 'Md. Ariful Islam', 'role': 'instructor', 'is_available': True, 'image': 'mentor-02.jpg', 'email': 'mentor02@venus-test.example', 'title': 'Software Engineering and Algorithms Mentor', 'expertise': 'Data Structures, Algorithms, Java, System Design, Competitive Programming', 'qualifications': 'MSc in Software Engineering; BSc in Computer Science and Engineering; 8 years as a software engineer and programming instructor; experienced in technical-interview preparation.', 'bio': 'Ariful teaches problem-solving step by step, connecting data structures and algorithms with real software design and coding-interview practice.', 'topics': 'DSA, Java, recursion, graphs, dynamic programming, system-design basics', 'hourly_rate_bdt': 1500, 'availability': 'Available'}, {'full_name': 'Professor Sharmin Akter', 'role': 'instructor', 'is_available': True, 'image': 'mentor-03.jpg', 'email': 'mentor03@venus-test.example', 'title': 'Mathematics and Statistics Mentor', 'expertise': 'Calculus, Linear Algebra, Probability, Statistics, Research Methods', 'qualifications': 'PhD in Applied Mathematics; MSc in Statistics; 16 years of university teaching; supervised undergraduate and postgraduate research projects.', 'bio': 'Professor Sharmin makes difficult mathematical ideas understandable through structured examples, visual reasoning, and regular practice.', 'topics': 'Calculus, linear algebra, probability, statistical analysis, research methodology', 'hourly_rate_bdt': 1600, 'availability': 'Available'}, {'full_name': 'Tanvir Hasan Chowdhury', 'role': 'instructor', 'is_available': True, 'image': 'mentor-04.jpg', 'email': 'mentor04@venus-test.example', 'title': 'Full-Stack Web Development Mentor', 'expertise': 'React, Next.js, Django, REST APIs, PostgreSQL, Docker', 'qualifications': 'BSc in Computer Science and Engineering; 7 years building production web applications; led development of learning, commerce, and dashboard platforms.', 'bio': 'Tanvir guides learners through complete web projects, from interface design and APIs to databases, authentication, testing, and deployment.', 'topics': 'React, Next.js, Django REST Framework, PostgreSQL, Docker, capstone projects', 'hourly_rate_bdt': 1700, 'availability': 'Available'}, {'full_name': 'Farhana Rahman', 'role': 'instructor', 'is_available': True, 'image': 'mentor-05.jpg', 'email': 'mentor05@venus-test.example', 'title': 'UI/UX Design Mentor', 'expertise': 'User Research, Wireframing, Figma, Design Systems, Usability Testing', 'qualifications': 'MSc in Human-Computer Interaction; BFA in Graphic Design; 8 years designing education, finance, and mobile products; certified usability specialist.', 'bio': 'Farhana helps learners design interfaces that are attractive, accessible, and based on real user needs rather than decoration alone.', 'topics': 'Figma, UX research, mobile app design, design systems, portfolio review', 'hourly_rate_bdt': 1400, 'availability': 'Available'}, {'full_name': 'Dr. Mahmudul Karim', 'role': 'instructor', 'is_available': True, 'image': 'mentor-06.jpg', 'email': 'mentor06@venus-test.example', 'title': 'Cybersecurity and Networks Mentor', 'expertise': 'Network Security, Ethical Hacking, Linux, Cloud Security, Risk Management', 'qualifications': 'PhD in Information Security; MSc in Computer Networks; CISSP and CEH certified; 18 years across university teaching, security consulting, and infrastructure management.', 'bio': 'Dr. Karim teaches security through practical labs and defensive thinking, helping learners understand both attacks and responsible protection.', 'topics': 'Networking, Linux security, ethical hacking basics, cloud security, security projects', 'hourly_rate_bdt': 2000, 'availability': 'Available'}, {'full_name': 'Anika Chowdhury', 'role': 'instructor', 'is_available': True, 'image': 'mentor-07.jpg', 'email': 'mentor07@venus-test.example', 'title': 'English Communication and IELTS Mentor', 'expertise': 'Academic English, IELTS, Presentation Skills, Professional Writing', 'qualifications': 'MA in English Language Teaching; CELTA certified; 7 years teaching university students and professionals; specialist in speaking confidence and academic writing.', 'bio': 'Anika builds confident English communication through structured speaking practice, feedback on writing, and practical presentation training.', 'topics': 'IELTS speaking and writing, presentations, academic English, interview communication', 'hourly_rate_bdt': 1200, 'availability': 'Available'}, {'full_name': 'Md. Rezaul Karim', 'role': 'instructor', 'is_available': True, 'image': 'mentor-08.jpg', 'email': 'mentor08@venus-test.example', 'title': 'Accounting and Finance Mentor', 'expertise': 'Financial Accounting, Corporate Finance, Excel Modelling, Investment Analysis', 'qualifications': 'MBA in Finance; BBA in Accounting; Chartered Accountancy coursework completed; 11 years in corporate finance, audit support, and professional training.', 'bio': 'Rezaul connects accounting theory with business decisions, financial statements, spreadsheet models, and practical case studies.', 'topics': 'Accounting fundamentals, financial statements, corporate finance, Excel for finance', 'hourly_rate_bdt': 1300, 'availability': 'Available'}, {'full_name': 'Dr. Rumana Sultana', 'role': 'instructor', 'is_available': True, 'image': 'mentor-09.jpg', 'email': 'mentor09@venus-test.example', 'title': 'Artificial Intelligence and Research Mentor', 'expertise': 'Deep Learning, Computer Vision, Natural Language Processing, Research Writing', 'qualifications': 'PhD in Artificial Intelligence; MSc in Computer Science; 12 years of research and teaching; published work in computer vision and Bengali language technology.', 'bio': 'Dr. Rumana supports advanced learners and researchers in designing AI experiments, reading papers critically, and presenting results clearly.', 'topics': 'Deep learning, computer vision, NLP, research proposals, thesis guidance', 'hourly_rate_bdt': 2200, 'availability': 'Available'}, {'full_name': 'Sakibul Hasan', 'role': 'instructor', 'is_available': True, 'image': 'mentor-10.jpg', 'email': 'mentor10@venus-test.example', 'title': 'Digital Marketing and Entrepreneurship Mentor', 'expertise': 'Digital Marketing, Brand Strategy, SEO, Social Media, Startup Validation', 'qualifications': 'MBA in Marketing; BBA in Management; 9 years leading digital campaigns and mentoring early-stage founders; Google and Meta advertising certified.', 'bio': 'Sakibul teaches practical growth strategy, helping learners plan campaigns, measure results, and validate business ideas with real customer feedback.', 'topics': 'SEO, social-media marketing, advertising, personal branding, startup planning', 'hourly_rate_bdt': 1250, 'availability': 'Available'}, {'full_name': 'Imam Hossain Safin', 'role': 'instructor', 'is_available': True, 'image': 'mentor-11-imam-hossain-safin.jpg', 'email': 'ihsafin512@gmail.com', 'title': 'Final-Year Software Engineering Student and Mentor', 'expertise': 'Software Engineering, Web Development, Machine Learning, Data Structures, Algorithms', 'qualifications': 'Final-year BSc student in Software Engineering at Daffodil International University; completed a Machine Learning internship with FlyRank (July-October 2026); capstone developer on Venus Learning.', 'bio': 'Safin mentors learners in software engineering fundamentals, practical web development, problem-solving, and machine-learning basics, drawing on his university studies, internship experience, and capstone project work.', 'topics': 'Software engineering, web development, Python, data structures, algorithms, machine-learning basics, capstone guidance', 'hourly_rate_bdt': 800, 'availability': 'Available'}]
 
@@ -129,3 +132,328 @@ EVENTS += [{
     'questions': [],
     'poster_url': '/seed/events/smart-campus-solutions-hackathon.svg',
 }]
+
+# Supplied team profiles added at Rafin's request. Like Safin, these use
+# their real supplied emails/photos and are not flagged as demo accounts.
+INSTRUCTORS += [
+    {
+        'full_name': 'Imam Hasan Rafin',
+        'role': 'instructor',
+        'is_available': True,
+        'image': 'mentor-12-imam-hasan-rafin.jpg',
+        'email': 'ihrafin01@gmail.com',
+        'title': 'Final-Year Software Engineering Student and Mentor',
+        'expertise': 'Software Engineering, Full-Stack Web Development, Next.js, Django, Data Structures, Algorithms, Machine Learning',
+        'qualifications': 'Final-year BSc student in Software Engineering at Daffodil International University; capstone developer on Venus Learning, an AI e-learning platform built with Next.js, Django REST Framework, MySQL, Redis, Nginx and Docker.',
+        'bio': 'Rafin mentors learners in practical software engineering, full-stack web development, problem-solving and capstone project work. He focuses on clear system design, clean implementation, testing, and turning university projects into complete, demonstrable products.',
+        'topics': 'Software engineering, Next.js, Django REST APIs, data structures, algorithms, system design, deployment, machine-learning basics, capstone guidance',
+        'hourly_rate_bdt': 900,
+        'availability': 'Available',
+    },
+    {
+        'full_name': 'Kaniz Fatema Ema',
+        'role': 'instructor',
+        'is_available': True,
+        'image': 'mentor-13-kaniz-fatema-ema.jpg',
+        'email': 'ema189@gmail.com',
+        'title': 'Final-Year Software Engineering Student and Mentor',
+        'expertise': 'Software Engineering, Frontend Development, React, Python, Databases, Software Testing, UI/UX Design',
+        'qualifications': 'Final-year BSc student in Software Engineering at Daffodil International University; capstone team member on Venus Learning, with project experience across frontend development, databases, testing and user-centred design.',
+        'bio': 'Ema mentors learners in frontend development, Python problem-solving, database design, software testing and UI/UX fundamentals. She helps students connect theory with practical coursework and build polished, well-tested project work.',
+        'topics': 'React, TypeScript, Python, SQL, database design, software testing, quality assurance, UI/UX design, machine-learning basics, capstone guidance',
+        'hourly_rate_bdt': 850,
+        'availability': 'Available',
+    },
+]
+
+COURSES += [
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'Full-Stack Development with Next.js and Django', 'slug': 'rafin-full-stack-nextjs-django', 'category': 'Programming', 'level': 'intermediate', 'description': 'Build a complete web application with a Next.js frontend, Django REST backend, authentication and deployment.', 'thumbnail': '/seed/courses/rafin-full-stack-nextjs-django.webp', 'icon': '🧑‍💻'},
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'Data Structures and Algorithms in Python', 'slug': 'rafin-data-structures-algorithms-python', 'category': 'Programming', 'level': 'intermediate', 'description': 'Master core data structures, searching, sorting, recursion and complexity analysis through Python practice.', 'thumbnail': '/seed/courses/rafin-data-structures-algorithms-python.webp', 'icon': '🧩'},
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'Software Engineering Capstone Project Lab', 'slug': 'rafin-software-engineering-capstone-lab', 'category': 'Engineering', 'level': 'intermediate', 'description': 'Plan, build, test, document and present a complete software engineering capstone project.', 'thumbnail': '/seed/courses/rafin-software-engineering-capstone-lab.webp', 'icon': '🛠️'},
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'Machine Learning for Software Engineers', 'slug': 'rafin-machine-learning-software-engineers', 'category': 'Data Science', 'level': 'intermediate', 'description': 'Apply machine-learning workflows inside real software products, from data preparation to honest model evaluation.', 'thumbnail': '/seed/courses/rafin-machine-learning-software-engineers.webp', 'icon': '🤖'},
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'System Design and Deployment Fundamentals', 'slug': 'rafin-system-design-deployment', 'category': 'Engineering', 'level': 'intermediate', 'description': 'Design reliable web systems and deploy them with reverse proxies, containers and clear operational trade-offs.', 'thumbnail': '/seed/courses/rafin-system-design-deployment.webp', 'icon': '🏗️'},
+    {'instructor_email': 'ihrafin01@gmail.com', 'title': 'Django REST API Development Practice', 'slug': 'rafin-django-rest-api-practice', 'category': 'Engineering', 'level': 'intermediate', 'description': 'Design, secure, test and document production-style Django REST APIs.', 'thumbnail': '/seed/courses/rafin-django-rest-api-practice.webp', 'icon': '🔌'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'Frontend Development with React and TypeScript', 'slug': 'ema-frontend-react-typescript', 'category': 'Programming', 'level': 'intermediate', 'description': 'Build maintainable React interfaces with TypeScript, components, state and accessible interaction patterns.', 'thumbnail': '/seed/courses/ema-frontend-react-typescript.webp', 'icon': '⚛️'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'Python Programming and Problem Solving', 'slug': 'ema-python-problem-solving', 'category': 'Programming', 'level': 'beginner', 'description': 'Learn Python through structured problem-solving, functions, collections and small practical programs.', 'thumbnail': '/seed/courses/ema-python-problem-solving.webp', 'icon': '🐍'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'Database Design and SQL Practice', 'slug': 'ema-database-design-sql', 'category': 'Engineering', 'level': 'intermediate', 'description': 'Model relational data, normalise tables and write confident SQL queries for real applications.', 'thumbnail': '/seed/courses/ema-database-design-sql.webp', 'icon': '🗄️'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'Software Testing and Quality Assurance', 'slug': 'ema-software-testing-qa', 'category': 'Engineering', 'level': 'intermediate', 'description': 'Plan test cases, automate checks and improve software quality from requirements to release.', 'thumbnail': '/seed/courses/ema-software-testing-qa.webp', 'icon': '✅'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'UI/UX Design for Web Applications', 'slug': 'ema-ui-ux-web-applications', 'category': 'Design', 'level': 'beginner', 'description': 'Design clear, accessible web interfaces with user flows, wireframes, prototypes and design systems.', 'thumbnail': '/seed/courses/ema-ui-ux-web-applications.webp', 'icon': '🎨'},
+    {'instructor_email': 'ema189@gmail.com', 'title': 'Machine Learning Basics with Python', 'slug': 'ema-machine-learning-python', 'category': 'Data Science', 'level': 'beginner', 'description': 'Start machine learning with Python data handling, simple models and responsible evaluation.', 'thumbnail': '/seed/courses/ema-machine-learning-python.webp', 'icon': '📈'},
+]
+
+LESSON_VIDEOS.update({
+    'rafin-full-stack-nextjs-django': [('React primer', 'Tn6-PIqc4UM', 128), ('REST concepts compared with GraphQL', 'eIQh02xuVw4', 142), ('Docker containers', 'Gjnup-PuquQ', 127)],
+    'rafin-data-structures-algorithms-python': [('Python primer', 'x7X9w_GIm1s', 143), ('Big-O notation', 'g2o22C3CRfU', 99), ('Recursion', 'rf60MejMz3E', 100)],
+    'rafin-software-engineering-capstone-lab': [('Version control with Git', 'hwP7WQkmECE', 117), ('Software testing', 'u6QfIXgjwGQ', 136), ('Containerising with Docker', 'Gjnup-PuquQ', 127)],
+    'rafin-machine-learning-software-engineers': [('Python for ML projects', 'x7X9w_GIm1s', 143), ('Machine-learning workflow and validation', 'PeMlggyqz0Y', 154), ('Building a model with TensorFlow', 'i8NETqtGHms', 159)],
+    'rafin-system-design-deployment': [('Computer networking', 'keeqnciDVOo', 137), ('Reverse proxies and load balancing', 'JKxlsvZXG7c', 125), ('Asynchronous messaging', 'NQ3fZtyXji0', 150)],
+    'rafin-django-rest-api-practice': [('REST concepts compared with GraphQL', 'eIQh02xuVw4', 142), ('API authentication', 'UBUNrFtufWo', 138), ('Browser/API integration and CORS', '4KHiSt0oLJ0', 151)],
+    'ema-frontend-react-typescript': [('JavaScript interactivity', 'DHjqpvDnNGE', 156), ('React primer', 'Tn6-PIqc4UM', 128), ('State management with Redux', '_shA5Xwe8_4', 153)],
+    'ema-python-problem-solving': [('Python primer', 'x7X9w_GIm1s', 143), ('Big-O notation', 'g2o22C3CRfU', 99), ('Recursion', 'rf60MejMz3E', 100)],
+    'ema-database-design-sql': [('Python primer', 'x7X9w_GIm1s', 143), ('Analytical SQL with DuckDB', 'uHm6FEb2Re4', 142), ('Python and pandas in Excel', '8ofsE7xiGho', 178)],
+    'ema-software-testing-qa': [('Version control with Git', 'hwP7WQkmECE', 117), ('Software testing', 'u6QfIXgjwGQ', 136), ('Containerising with Docker', 'Gjnup-PuquQ', 127)],
+    'ema-ui-ux-web-applications': [('Alignment and distribution', 'qQyaPqem0TA', 140), ('Gradients and colour styles', 'gUb303HQSGk', 151), ('Responsive constraints and layout grids', 'BsR9dKfkNuA', 135)],
+    'ema-machine-learning-python': [('Python primer', 'x7X9w_GIm1s', 143), ('Machine-learning concepts', 'PeMlggyqz0Y', 154), ('Building a model with TensorFlow', 'i8NETqtGHms', 159)],
+})
+
+# Assessments for Rafin/Ema courses: 2 coding problems, a 3-question unit
+# quiz and a 5-question final exam per course. Question tuples are
+# (question, option_a, option_b, option_c, option_d, correct_answer).
+COURSE_ASSESSMENTS = {
+    'rafin-full-stack-nextjs-django': {
+        'coding': [
+            ('Course API response', 'Read a course title and learner count, then print "<title>: <count> learners".', 'Two lines: title, then integer count.', 'Formatted summary line.', [{'input': 'Django Basics\n25\n', 'output': 'Django Basics: 25 learners\n'}]),
+            ('Enrolment total', 'Read space-separated enrolment counts and print their total.', 'One line of integers.', 'One integer.', [{'input': '10 20 30\n', 'output': '60\n'}]),
+        ],
+        'quiz': [
+            ('In a Next.js + Django app, the Django REST API mainly provides…', 'Only CSS', 'Data and business logic over HTTP', 'Browser rendering only', 'Image editing', 'b'),
+            ('Which HTTP method is normally used to create a resource?', 'GET', 'POST', 'HEAD', 'OPTIONS only', 'b'),
+            ('Why keep secrets on the backend?', 'Browsers cannot read them there', 'It makes CSS faster', 'It removes databases', 'It avoids HTTPS', 'a'),
+        ],
+        'final': [
+            ('A 201 response normally means…', 'Not found', 'Created', 'Server error', 'Redirect only', 'b'),
+            ('CSRF protection is most relevant when using…', 'Session cookies', 'Static images', 'CSS variables', 'Local fonts', 'a'),
+            ('A reverse proxy can…', 'Route requests to app servers', 'Replace all tests', 'Write course content', 'Remove authentication', 'a'),
+            ('Pagination helps APIs by…', 'Returning bounded result sets', 'Deleting records', 'Hiding errors', 'Increasing image size', 'a'),
+            ('Before deployment you should…', 'Skip migrations', 'Run tests and collect static files', 'Expose secrets', 'Disable HTTPS', 'b'),
+        ],
+    },
+    'rafin-data-structures-algorithms-python': {
+        'coding': [
+            ('Second largest', 'Read integers and print the second largest distinct value.', 'One line of integers.', 'One integer.', [{'input': '5 1 9 9 3\n', 'output': '5\n'}]),
+            ('Balanced brackets', 'Print YES if brackets ()[]{} are balanced, otherwise NO.', 'One string.', 'YES or NO.', [{'input': '{[()]}\n', 'output': 'YES\n'}, {'input': '{[(])}\n', 'output': 'NO\n'}]),
+        ],
+        'quiz': [
+            ('Average lookup in a hash table is…', 'O(1)', 'O(n)', 'O(n log n)', 'O(n²)', 'a'),
+            ('Binary search requires the data to be…', 'Random', 'Sorted', 'Duplicated', 'Encrypted', 'b'),
+            ('A stack follows…', 'FIFO', 'LIFO', 'Priority only', 'Random access', 'b'),
+        ],
+        'final': [
+            ('Merge sort time complexity is…', 'O(n)', 'O(n log n)', 'O(n²) always', 'O(1)', 'b'),
+            ('BFS commonly uses a…', 'Stack', 'Queue', 'Heap only', 'Set only', 'b'),
+            ('Recursion needs a…', 'Base case', 'Global variable', 'Loop forever', 'Database', 'a'),
+            ('A binary search tree inorder traversal gives…', 'Random order', 'Sorted order', 'Reverse only', 'Level order', 'b'),
+            ('Dynamic programming helps when subproblems…', 'Overlap', 'Never repeat', 'Are unrelated', 'Use no memory', 'a'),
+        ],
+    },
+    'rafin-software-engineering-capstone-lab': {
+        'coding': [
+            ('Sprint points', 'Read completed story points and print total and average rounded to 1 decimal.', 'One line of integers.', 'Total and average.', [{'input': '5 8 3\n', 'output': '16 5.3\n'}]),
+            ('Requirement IDs', 'Read requirement codes and print them sorted, comma-separated.', 'One line of codes.', 'Sorted codes.', [{'input': 'FR-03 FR-01 FR-02\n', 'output': 'FR-01,FR-02,FR-03\n'}]),
+        ],
+        'quiz': [
+            ('A good requirement should be…', 'Ambiguous', 'Testable', 'Secret', 'Unbounded', 'b'),
+            ('Git branches help teams by…', 'Isolating work', 'Deleting history', 'Avoiding reviews', 'Replacing tests', 'a'),
+            ('A capstone demo should show…', 'Only slides', 'Working core features', 'Unfinished code only', 'No data', 'b'),
+        ],
+        'final': [
+            ('Acceptance criteria define…', 'When a feature is done', 'Team salaries', 'Server location', 'Logo colour', 'a'),
+            ('Regression testing checks…', 'Old features still work', 'Only new UI', 'Marketing reach', 'Database size', 'a'),
+            ('A risk register records…', 'Risks and mitigations', 'Only successes', 'Passwords', 'User emails', 'a'),
+            ('Version control history helps…', 'Trace changes', 'Hide defects', 'Avoid documentation', 'Skip backups', 'a'),
+            ('Deployment readiness includes…', 'Backups and rollback plan', 'No monitoring', 'Shared secrets', 'Untested migrations', 'a'),
+        ],
+    },
+    'rafin-machine-learning-software-engineers': {
+        'coding': [
+            ('Accuracy calculator', 'Read correct and total predictions; print accuracy percent to 1 decimal.', 'Two integers.', 'Percent value.', [{'input': '18 20\n', 'output': '90.0\n'}]),
+            ('Feature mean', 'Read numbers and print their mean to 2 decimals.', 'One line of numbers.', 'Mean.', [{'input': '1 2 3 4\n', 'output': '2.50\n'}]),
+        ],
+        'quiz': [
+            ('Training/test split prevents…', 'Overfitting claims on seen data', 'All errors', 'Data cleaning', 'Deployment', 'a'),
+            ('Precision focuses on…', 'Predicted positives that are correct', 'All negatives', 'Training time', 'Feature count', 'a'),
+            ('Data leakage means…', 'Using unavailable future information', 'Saving a model', 'Normalising data', 'Using validation', 'a'),
+        ],
+        'final': [
+            ('Recall is important when…', 'Missing positives is costly', 'False alarms are free', 'Data is tiny', 'No labels exist', 'a'),
+            ('Cross-validation estimates…', 'Generalisation performance', 'Exact production accuracy', 'User satisfaction', 'Server cost', 'a'),
+            ('Class imbalance can make accuracy…', 'Misleading', 'Always perfect', 'Irrelevant to labels', 'Equal to recall', 'a'),
+            ('Model monitoring detects…', 'Data or performance drift', 'Only UI bugs', 'Password leaks', 'CSS errors', 'a'),
+            ('A baseline model helps…', 'Judge whether complexity is worthwhile', 'Avoid evaluation', 'Replace data', 'Hide bias', 'a'),
+        ],
+    },
+    'rafin-system-design-deployment': {
+        'coding': [
+            ('Request capacity', 'Read requests per server and server count; print total capacity.', 'Two integers.', 'One integer.', [{'input': '250 4\n', 'output': '1000\n'}]),
+            ('Uptime percent', 'Read uptime and total minutes; print uptime percent to 2 decimals.', 'Two numbers.', 'Percent.', [{'input': '99 100\n', 'output': '99.00\n'}]),
+        ],
+        'quiz': [
+            ('Load balancing mainly…', 'Distributes traffic', 'Encrypts passwords', 'Writes code', 'Stores images', 'a'),
+            ('Caching helps by…', 'Serving repeated data faster', 'Deleting databases', 'Avoiding HTTPS', 'Removing tests', 'a'),
+            ('A queue is useful for…', 'Asynchronous work', 'CSS layout', 'Static hosting only', 'Password storage', 'a'),
+        ],
+        'final': [
+            ('Horizontal scaling means…', 'Adding more instances', 'Bigger single machine only', 'More CSS', 'Fewer users', 'a'),
+            ('A health check helps a proxy…', 'Avoid unhealthy instances', 'Design logos', 'Train models', 'Write SQL', 'a'),
+            ('Database indexes speed…', 'Lookups, with write/storage cost', 'All operations free', 'Only backups', 'Network cables', 'a'),
+            ('Idempotent APIs make retries…', 'Safer', 'Impossible', 'Slower always', 'Unauthenticated', 'a'),
+            ('Observability includes…', 'Logs, metrics and traces', 'Only screenshots', 'No alerts', 'Manual guessing', 'a'),
+        ],
+    },
+    'rafin-django-rest-api-practice': {
+        'coding': [
+            ('Status label', 'Read an HTTP status code and print SUCCESS for 2xx, CLIENT for 4xx, SERVER for 5xx, otherwise OTHER.', 'One integer.', 'One label.', [{'input': '201\n', 'output': 'SUCCESS\n'}, {'input': '404\n', 'output': 'CLIENT\n'}]),
+            ('Query filter count', 'Read comma-separated categories and a target; print how many match.', 'Two lines: categories, target.', 'One integer.', [{'input': 'web,data,web\nweb\n', 'output': '2\n'}]),
+        ],
+        'quiz': [
+            ('A serializer mainly…', 'Converts and validates data', 'Hosts the site', 'Compiles CSS', 'Backs up MySQL', 'a'),
+            ('Permission classes control…', 'Who may access an endpoint', 'Image size', 'Database indexes', 'Frontend routes only', 'a'),
+            ('Filtering should usually happen…', 'In the queryset', 'In CSS', 'In the browser title', 'After deleting data', 'a'),
+        ],
+        'final': [
+            ('A viewset combines…', 'Related API actions', 'Only templates', 'Database migrations', 'Static files', 'a'),
+            ('Validation errors should return…', '400 with details', '200 always', '500 always', 'No body ever', 'a'),
+            ('Throttling protects against…', 'Abusive request rates', 'Slow CSS', 'Large fonts', 'Missing images', 'a'),
+            ('API versioning helps…', 'Evolve clients safely', 'Avoid tests', 'Hide secrets', 'Remove auth', 'a'),
+            ('N+1 queries are reduced by…', 'select_related/prefetch_related', 'More loops', 'No indexes', 'Larger payloads', 'a'),
+        ],
+    },
+}
+
+COURSE_ASSESSMENTS.update({
+    'ema-frontend-react-typescript': {
+        'coding': [
+            ('Component label', 'Read a component name and count; print "<name> x<count>".', 'Two lines.', 'Formatted label.', [{'input': 'CourseCard\n6\n', 'output': 'CourseCard x6\n'}]),
+            ('Visible items', 'Read comma-separated items and print only items longer than 3 characters, comma-separated.', 'One line.', 'Filtered items.', [{'input': 'a,card,ui,button\n', 'output': 'card,button\n'}]),
+        ],
+        'quiz': [
+            ('React props are…', 'Inputs to a component', 'Database tables', 'CSS files', 'Server logs', 'a'),
+            ('TypeScript helps by…', 'Catching type errors earlier', 'Removing browsers', 'Hosting APIs', 'Compressing images', 'a'),
+            ('State updates should be…', 'Immutable in approach', 'Direct mutations always', 'Stored in CSS', 'Hidden from React', 'a'),
+        ],
+        'final': [
+            ('Keys in lists should be…', 'Stable and unique', 'Random each render', 'Always index for reorderable lists', 'Empty', 'a'),
+            ('Accessible buttons need…', 'Clear labels and focus states', 'Only colour', 'Tiny text', 'No keyboard support', 'a'),
+            ('useEffect is for…', 'Synchronising with external systems', 'All calculations', 'Styling only', 'Database schema', 'a'),
+            ('Controlled inputs keep value in…', 'React state', 'CSS', 'Local storage only', 'The URL always', 'a'),
+            ('Component composition improves…', 'Reuse and clarity', 'Bundle secrecy', 'Server uptime', 'SQL speed', 'a'),
+        ],
+    },
+    'ema-python-problem-solving': {
+        'coding': [
+            ('Sum of evens', 'Read integers and print the sum of even numbers.', 'One line of integers.', 'One integer.', [{'input': '1 2 3 4 6\n', 'output': '12\n'}]),
+            ('Word frequency', 'Read a sentence and print the most frequent word; ties choose first encountered.', 'One sentence.', 'One word.', [{'input': 'python is fun and python is clear\n', 'output': 'python\n'}]),
+        ],
+        'quiz': [
+            ('Which type is mutable?', 'tuple', 'list', 'str', 'int', 'b'),
+            ('len("Venus") returns…', '4', '5', '6', 'Error', 'b'),
+            ('A function returns a value with…', 'yield only', 'return', 'print only', 'break', 'b'),
+        ],
+        'final': [
+            ('Dictionary lookup is typically…', 'O(1) average', 'O(n²)', 'O(n log n)', 'O(n!)', 'a'),
+            ('List comprehension is used to…', 'Build lists concisely', 'Connect databases', 'Style pages', 'Compile C', 'a'),
+            ('Exceptions should be…', 'Handled specifically', 'Ignored always', 'Used for all loops', 'Hidden from users always', 'a'),
+            ('String slicing s[1:4] returns…', 'Characters at indexes 1,2,3', 'Indexes 1 to 4 inclusive', 'First character', 'Reversed string', 'a'),
+            ('Unit tests help…', 'Verify small behaviours', 'Replace design', 'Avoid coding', 'Host websites', 'a'),
+        ],
+    },
+    'ema-database-design-sql': {
+        'coding': [
+            ('Table row count', 'Read table row counts and print the largest count.', 'One line of integers.', 'One integer.', [{'input': '120 45 300 90\n', 'output': '300\n'}]),
+            ('Unique categories', 'Read comma-separated categories and print the number of distinct values.', 'One line.', 'One integer.', [{'input': 'web,data,web,design\n', 'output': '3\n'}]),
+        ],
+        'quiz': [
+            ('A primary key…', 'Uniquely identifies a row', 'Stores passwords', 'Sorts CSS', 'Replaces indexes', 'a'),
+            ('Normalisation reduces…', 'Redundancy and update anomalies', 'All queries', 'Table names', 'Backups', 'a'),
+            ('JOIN combines rows based on…', 'Related columns', 'Random order', 'File size', 'User roles only', 'a'),
+        ],
+        'final': [
+            ('A foreign key enforces…', 'Referential integrity', 'Faster CSS', 'Unique usernames only', 'Encryption', 'a'),
+            ('GROUP BY is used with…', 'Aggregate functions', 'Only DELETE', 'HTML forms', 'Transactions only', 'a'),
+            ('An index can speed…', 'Selective lookups', 'Every write free', 'Backups only', 'Network latency', 'a'),
+            ('Transactions provide…', 'Atomicity', 'Styling', 'Image compression', 'User sessions', 'a'),
+            ('A many-to-many relation usually needs…', 'A junction table', 'One text column', 'No keys', 'Duplicate rows', 'a'),
+        ],
+    },
+    'ema-software-testing-qa': {
+        'coding': [
+            ('Pass rate', 'Read passed and total tests; print pass rate percent to 1 decimal.', 'Two integers.', 'Percent.', [{'input': '45 50\n', 'output': '90.0\n'}]),
+            ('Failed test names', 'Read comma-separated results like name:pass and print failed names comma-separated.', 'One line.', 'Failed names or NONE.', [{'input': 'login:pass,search:fail,pay:fail\n', 'output': 'search,pay\n'}]),
+        ],
+        'quiz': [
+            ('A unit test checks…', 'A small isolated behaviour', 'Whole production only', 'Marketing copy', 'Server hardware', 'a'),
+            ('Boundary testing focuses on…', 'Edge values', 'Only happy paths', 'Colours', 'File names', 'a'),
+            ('A bug report should include…', 'Steps to reproduce', 'Only opinion', 'Passwords', 'No environment', 'a'),
+        ],
+        'final': [
+            ('Regression tests protect against…', 'Reintroducing old defects', 'New requirements only', 'Slow networks', 'Design changes', 'a'),
+            ('Test doubles replace…', 'Dependencies in tests', 'All assertions', 'Production data', 'User feedback', 'a'),
+            ('Coverage alone does not prove…', 'Correct assertions', 'Code was executed', 'Tests ran', 'Files exist', 'a'),
+            ('Acceptance testing validates…', 'User/business requirements', 'Only functions', 'CSS pixels', 'Database size', 'a'),
+            ('Flaky tests should be…', 'Investigated and stabilised', 'Ignored forever', 'Run only once', 'Hidden', 'a'),
+        ],
+    },
+    'ema-ui-ux-web-applications': {
+        'coding': [
+            ('Contrast label', 'Read a contrast ratio and print PASS if at least 4.5, otherwise FAIL.', 'One number.', 'PASS or FAIL.', [{'input': '7.0\n', 'output': 'PASS\n'}, {'input': '3.2\n', 'output': 'FAIL\n'}]),
+            ('Grid columns', 'Read screen width; print 1 under 640, 2 under 1024, otherwise 3.', 'One integer.', 'One integer.', [{'input': '1280\n', 'output': '3\n'}]),
+        ],
+        'quiz': [
+            ('A wireframe mainly shows…', 'Layout and structure', 'Final photography', 'Database schema', 'Server logs', 'a'),
+            ('Good hierarchy helps users…', 'Scan important content first', 'Read every word', 'Ignore headings', 'Use more clicks', 'a'),
+            ('Accessibility includes…', 'Keyboard and contrast support', 'Only colour choices', 'Small text', 'Hover-only actions', 'a'),
+        ],
+        'final': [
+            ('A design system provides…', 'Reusable components and rules', 'Only logos', 'Random styles', 'Backend APIs', 'a'),
+            ('Usability testing observes…', 'Real users completing tasks', 'Only designer opinion', 'Server uptime', 'Code coverage', 'a'),
+            ('Whitespace improves…', 'Readability and grouping', 'Loading secrecy', 'Database speed', 'Password strength', 'a'),
+            ('Responsive design adapts to…', 'Different screen sizes', 'Only desktop', 'Print only', 'User passwords', 'a'),
+            ('Error messages should…', 'Explain how to recover', 'Blame users', 'Hide the problem', 'Use codes only', 'a'),
+        ],
+    },
+    'ema-machine-learning-python': {
+        'coding': [
+            ('Mean and range', 'Read numbers; print mean to 2 decimals and range.', 'One line of numbers.', 'Mean and range.', [{'input': '2 4 9\n', 'output': '5.00 7\n'}]),
+            ('Prediction matches', 'Read two comma-separated label lists and print matching count.', 'Two lines.', 'One integer.', [{'input': 'cat,dog,cat\ncat,cat,cat\n', 'output': '2\n'}]),
+        ],
+        'quiz': [
+            ('Supervised learning uses…', 'Labelled examples', 'No data', 'Only images', 'Random labels', 'a'),
+            ('Overfitting means…', 'Memorising training data', 'Perfect generalisation', 'No training', 'Small model always', 'a'),
+            ('Features are…', 'Input variables', 'Final answers only', 'CSS classes', 'User passwords', 'a'),
+        ],
+        'final': [
+            ('A validation set helps…', 'Tune and compare models', 'Replace test data claims', 'Store secrets', 'Clean HTML', 'a'),
+            ('Confusion matrix shows…', 'Prediction errors by class', 'Training speed', 'Feature names only', 'Server load', 'a'),
+            ('Scaling features can help…', 'Distance-based models', 'All models equally always', 'Data privacy', 'Label quality', 'a'),
+            ('Bias in data can cause…', 'Unfair predictions', 'Faster training always', 'Perfect accuracy', 'No evaluation need', 'a'),
+            ('A test set should be…', 'Kept unseen until final evaluation', 'Used for training', 'Edited to improve score', 'Ignored', 'a'),
+        ],
+    },
+})
+
+# Extra completed mentor sessions for supplied team mentors. The generic
+# one-session-per-mentor seed still runs; these add 14 more per person.
+EXTRA_MENTOR_SESSIONS = {
+    'ihrafin01@gmail.com': [
+        ('Full-stack project architecture review', 2, 5, 'Excellent architecture guidance; my project structure is much clearer now.'),
+        ('Next.js and Django integration help', 1, 5, 'Solved my API integration problem step by step.'),
+        ('Data structures interview practice', 2, 5, 'Clear explanations and very useful practice questions.'),
+        ('Capstone planning and scope review', 1, 5, 'Helped me turn a broad idea into a realistic plan.'),
+        ('Django REST authentication debugging', 1, 4, 'Patient debugging and practical security advice.'),
+        ('System design fundamentals session', 2, 5, 'Made scaling and deployment trade-offs easy to understand.'),
+        ('Machine-learning project guidance', 1, 5, 'Great advice on evaluation and presenting results honestly.'),
+        ('Git workflow and code review practice', 1, 5, 'Very clear Git workflow and review feedback.'),
+        ('Docker deployment troubleshooting', 2, 5, 'Fixed my deployment issues and explained every step.'),
+        ('Algorithms complexity clinic', 1, 4, 'Helpful examples for Big-O and recursion.'),
+        ('Portfolio project feedback', 1, 5, 'Specific, honest feedback that improved my portfolio.'),
+        ('API design and pagination review', 2, 5, 'Professional API advice with practical examples.'),
+        ('Final-year project presentation preparation', 1, 5, 'Helped me present my capstone with confidence.'),
+        ('Full-stack debugging session', 1, 5, 'Found the bug quickly and taught me how to trace it.'),
+    ],
+    'ema189@gmail.com': [
+        ('React component design review', 2, 5, 'Beautiful, practical feedback on my React components.'),
+        ('TypeScript fundamentals session', 1, 5, 'Made TypeScript types much less confusing.'),
+        ('Python problem-solving practice', 2, 5, 'Patient guidance and clear problem-solving steps.'),
+        ('Database schema design help', 1, 5, 'My tables and relationships are properly structured now.'),
+        ('SQL query practice session', 1, 4, 'Useful joins and grouping examples.'),
+        ('Software testing strategy review', 2, 5, 'Excellent test planning and bug-report advice.'),
+        ('UI/UX portfolio feedback', 1, 5, 'Specific design feedback that improved my screens.'),
+        ('Accessible interface review', 1, 5, 'Clear accessibility checks I can apply immediately.'),
+        ('Machine-learning basics guidance', 2, 5, 'Explained training and evaluation in simple steps.'),
+        ('Frontend state management help', 1, 4, 'Helpful, practical state-management guidance.'),
+        ('Capstone UI and testing review', 2, 5, 'Thorough review of both interface and test coverage.'),
+        ('Python functions and collections clinic', 1, 5, 'Very clear examples and encouraging feedback.'),
+        ('Figma prototype feedback', 1, 5, 'Improved my prototype flow and visual hierarchy.'),
+        ('Final-year project quality review', 1, 5, 'Detailed QA feedback before my presentation.'),
+    ],
+}
