@@ -15,9 +15,11 @@ from django.utils import timezone
 
 from core.models import (Category, Certificate, Contest, ContestAttempt, Course,
                          DailyActivity, Enrollment, FocusSession, HackathonSubmission, Lesson,
-                         LessonProgress, Rating, Unit, User)
-from core.mentor_models import MentorProfile, MentorSession, SessionRating, Wallet
-from core.seed_instructor_data import (COURSES, EVENTS, INSTRUCTORS, JUDGE,
+                         LessonProgress, Problem, Question, Quiz, Rating, Unit, User)
+from core.mentor_models import (MentorProfile, MentorSession, SessionRating, Wallet,
+                                WalletTransaction)
+from core.seed_instructor_data import (COURSE_ASSESSMENTS, COURSES, EVENTS,
+                                       EXTRA_MENTOR_SESSIONS, INSTRUCTORS, JUDGE,
                                        LEARNERS, LESSON_VIDEOS)
 
 # Same shared password convention as seed_test_data.
@@ -28,6 +30,11 @@ CATEGORIES = [
     'Arts & Music', 'Marketing', 'Finance & Accounting',
     'Personal Development', 'Exam Preparation',
 ]
+# Real supplied team profiles: Rafin explicitly asked to add these people.
+# They are not flagged as demo accounts, matching Safin's existing pattern.
+REAL_SUPPLIED_EMAILS = {
+    'ihsafin512@gmail.com', 'ihrafin01@gmail.com', 'ema189@gmail.com',
+}
 REVIEW_TEXTS = [
     'Clear short lessons and a logical order. Easy to follow.',
     'Practical examples and a helpful instructor profile.',
@@ -37,8 +44,9 @@ REVIEW_TEXTS = [
 
 
 class Command(BaseCommand):
-    help = ('Create/update 11 test instructors with mentor profiles, one test judge, '
-            '33 expertise-matched courses with short ordered video lessons, and learner ratings.')
+    help = ('Create/update 13 instructors with mentor profiles, one test judge, '
+            '45 expertise-matched courses with short ordered video lessons, learner ratings, '
+            'and coding problems/quizzes/final exams on Rafin and Ema courses.')
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -60,11 +68,11 @@ class Command(BaseCommand):
         except Exception as error:
             raise CommandError(str(error))
 
-        # Preflight: never claim a real account, except Safin's supplied
-        # profile email which Rafin explicitly asked to add as instructor.
+        # Preflight: never claim a real account, except the supplied
+        # Safin/Rafin/Ema profile emails Rafin explicitly asked to add.
         for spec in INSTRUCTORS:
             existing = User.objects.filter(email=spec['email']).first()
-            if existing and not existing.is_demo_account and spec['email'] != 'ihsafin512@gmail.com':
+            if existing and not existing.is_demo_account and spec['email'] not in REAL_SUPPLIED_EMAILS:
                 raise CommandError(f"Refusing to claim existing unflagged account {spec['email']}.")
         judge_existing = User.objects.filter(email=JUDGE['email']).first()
         if judge_existing and not judge_existing.is_demo_account:
@@ -101,7 +109,7 @@ class Command(BaseCommand):
             user.instructor_approved = True
             # Safin's real email is not flagged as a demo account so his
             # login is not tied to the demo-account gate; fictional mentors are.
-            user.is_demo_account = spec['email'] != 'ihsafin512@gmail.com'
+            user.is_demo_account = spec['email'] not in REAL_SUPPLIED_EMAILS
             if created or options['reset_passwords']:
                 user.set_password(PASSWORD)
             user.save()
@@ -212,6 +220,56 @@ class Command(BaseCommand):
                         'is_preview': position == 0,
                         'is_required': True,
                     })
+            assessment = COURSE_ASSESSMENTS.get(spec['slug'])
+            if assessment:
+                for title, statement, input_format, output_format, test_cases in assessment['coding']:
+                    Problem.objects.update_or_create(
+                        course=course, title=title,
+                        defaults={
+                            'owner': instructor,
+                            'statement': statement,
+                            'input_format': input_format,
+                            'output_format': output_format,
+                            'test_cases': test_cases,
+                        })
+                quiz, _ = Quiz.objects.update_or_create(
+                    course=course, title=f"{spec['title']} — Knowledge check",
+                    defaults={
+                        'unit': unit,
+                        'lesson': None,
+                        'owner': instructor,
+                        'pass_percentage': 70,
+                        'time_limit_minutes': 15,
+                        'attempts_allowed': 3,
+                        'is_final': False,
+                    })
+                for question, a, b, c, d, correct in assessment['quiz']:
+                    Question.objects.update_or_create(
+                        quiz=quiz, question=question,
+                        defaults={
+                            'option_a': a, 'option_b': b,
+                            'option_c': c, 'option_d': d,
+                            'correct_answer': correct,
+                        })
+                final_exam, _ = Quiz.objects.update_or_create(
+                    course=course, is_final=True,
+                    defaults={
+                        'unit': None,
+                        'lesson': None,
+                        'title': f"{spec['title']} — Final Exam",
+                        'owner': instructor,
+                        'pass_percentage': 60,
+                        'time_limit_minutes': 45,
+                        'attempts_allowed': 3,
+                    })
+                for question, a, b, c, d, correct in assessment['final']:
+                    Question.objects.update_or_create(
+                        quiz=final_exam, question=question,
+                        defaults={
+                            'option_a': a, 'option_b': b,
+                            'option_c': c, 'option_d': d,
+                            'correct_answer': correct,
+                        })
             courses.append(course)
 
             # Three enrolled learner ratings per course, rotating learners.
@@ -427,6 +485,70 @@ class Command(BaseCommand):
                 })
             seeded_session_ratings += 1
 
+        # Rafin and Ema each get many completed, highly rated sessions.
+        # Their wallet credits mirror mentor_views.pay(): full fee credited,
+        # no platform deduction until withdrawal. Transactions are keyed by
+        # session+kind so re-seeding is idempotent, and an existing larger
+        # real wallet balance is preserved rather than overwritten.
+        for email, extra_sessions in EXTRA_MENTOR_SESSIONS.items():
+            mentor = instructors[email]
+            profile = MentorProfile.objects.get(user=mentor)
+            for index, (topic, duration, rating, comment) in enumerate(extra_sessions):
+                learner = learners[(index + (3 if email == 'ema189@gmail.com' else 0)) % len(learners)]
+                scheduled_at = now - timedelta(days=20 + index * 3)
+                total_fee = profile.hourly_rate * duration
+                session, _ = MentorSession.objects.update_or_create(
+                    student=learner, mentor=mentor, topic=topic,
+                    defaults={
+                        'mentor_profile': profile,
+                        'source': 'browse',
+                        'duration_hours': duration,
+                        'hourly_rate': profile.hourly_rate,
+                        'pricing_type': 'hourly',
+                        'total_fee': total_fee,
+                        'scheduled_at': scheduled_at,
+                        'started_at': scheduled_at,
+                        'ended_at': scheduled_at + timedelta(hours=duration),
+                        'meet_link': 'https://meet.google.com/venus-test-session',
+                        'status': 'completed',
+                        'payment_status': 'paid',
+                        'paid_at': scheduled_at + timedelta(hours=duration),
+                    })
+                SessionRating.objects.update_or_create(
+                    session=session,
+                    defaults={
+                        'student': learner,
+                        'mentor': mentor,
+                        'rating': rating,
+                        'comment': comment,
+                    })
+                seeded_session_ratings += 1
+
+            wallet, _ = Wallet.objects.get_or_create(user=mentor)
+            seeded_topics = [topic for topic, _duration, _rating, _comment in extra_sessions]
+            seeded_sessions = MentorSession.objects.filter(mentor=mentor).filter(
+                topic__in=seeded_topics) | MentorSession.objects.filter(
+                mentor=mentor, topic__startswith='Seed mentor session:')
+            seeded_credit_total = Decimal('0.00')
+            for session in seeded_sessions.distinct():
+                fee = session.total_fee
+                seeded_credit_total += fee
+                WalletTransaction.objects.update_or_create(
+                    session=session, kind='mentor_credit',
+                    defaults={
+                        'wallet': wallet,
+                        'user': mentor,
+                        'status': 'credited',
+                        'amount': fee,
+                        'fee_amount': fee,
+                        'deduction_amount': Decimal('0.00'),
+                        'credited_amount': fee,
+                        'note': f'Session earning for "{session.topic}" — full fee credited.',
+                    })
+            if wallet.balance < seeded_credit_total:
+                wallet.balance = seeded_credit_total
+                wallet.save(update_fields=['balance', 'updated_at'])
+
         lesson_count = Lesson.objects.filter(unit__course__in=courses).count()
         rating_count = Rating.objects.filter(course__in=courses).count()
         categories = sorted({course.category for course in courses})
@@ -436,7 +558,10 @@ class Command(BaseCommand):
             f'{MentorProfile.objects.filter(user__in=instructors.values(), is_available=True).count()} available mentor profiles, '
             f'1 judge ({JUDGE["email"]}), {len(courses)} courses, '
             f'{len(categories)} categories, {lesson_count} video lessons, '
-            f'{rating_count} course ratings, {seeded_session_ratings} mentor session ratings, {len(learners)} test learners used, '
+            f'{rating_count} course ratings, {Problem.objects.filter(course__in=courses).count()} coding problems, '
+            f"{Quiz.objects.filter(course__in=courses, is_final=False).count()} quizzes, "
+            f"{Quiz.objects.filter(course__in=courses, is_final=True).count()} final exams, "
+            f'{seeded_session_ratings} mentor session ratings, {len(learners)} test learners used, '
             f"{Contest.objects.filter(event_type='contest', title__in=[e['title'] for e in EVENTS]).count()} contests, "
             f"{Contest.objects.filter(event_type='hackathon', title__in=[e['title'] for e in EVENTS]).count()} hackathons, "
             f'{ContestAttempt.objects.filter(contest__in=events).count()} contest attempts, '
