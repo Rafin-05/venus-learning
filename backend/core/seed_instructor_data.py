@@ -112,6 +112,50 @@ LESSON_VIDEOS = {'academic-english-writing': [('Paragraph structure', 'sGmEJ2ppb
 
 LEARNERS = [{'full_name': 'Fatema Jannat', 'role': 'learner', 'image': 'learner-01.jpg', 'email': 'learner01@venus-test.example', 'password': 'TestPass-2026!', 'title': 'CSE Undergraduate Student', 'expertise': 'Python, Machine Learning, Data Analysis', 'bio': 'Fatema is a computer science student from Dhaka who enjoys learning Python and building small data projects.'}, {'full_name': 'Md. Rakibul Hasan', 'role': 'learner', 'image': 'learner-02.jpg', 'email': 'learner02@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Software Engineering Student', 'expertise': 'Web Development, JavaScript, Databases', 'bio': 'Rakibul is a software engineering student interested in full-stack web development and practical project work.'}, {'full_name': 'Nusrat Jahan Mim', 'role': 'learner', 'image': 'learner-03.jpg', 'email': 'learner03@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Data Science Learner', 'expertise': 'Statistics, Python, Data Visualisation', 'bio': 'Mim is learning data science step by step and enjoys turning raw data into clear charts and insights.'}, {'full_name': 'Tanvir Ahmed', 'role': 'learner', 'image': 'learner-04.jpg', 'email': 'learner04@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Business Administration Student', 'expertise': 'Digital Marketing, Entrepreneurship, Finance', 'bio': 'Tanvir studies business administration and wants to learn digital marketing and startup skills.'}, {'full_name': 'Sadia Afrin', 'role': 'learner', 'image': 'learner-05.jpg', 'email': 'learner05@venus-test.example', 'password': 'TestPass-2026!', 'title': 'UI/UX Design Learner', 'expertise': 'Figma, User Research, Graphic Design', 'bio': 'Sadia is interested in user-centred design and practises creating clean mobile and web interfaces.'}, {'full_name': 'Md. Arman Hossain', 'role': 'learner', 'image': 'learner-06.jpg', 'email': 'learner06@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Computer Science Student', 'expertise': 'Algorithms, Java, Competitive Programming', 'bio': 'Arman enjoys problem-solving and is preparing for coding interviews through regular algorithm practice.'}, {'full_name': 'Jannatul Ferdous', 'role': 'learner', 'image': 'learner-07.jpg', 'email': 'learner07@venus-test.example', 'password': 'TestPass-2026!', 'title': 'English and IELTS Learner', 'expertise': 'Academic English, IELTS, Presentation Skills', 'bio': 'Jannatul is improving her academic English and presentation confidence for higher studies.'}, {'full_name': 'Sakib Mahmud', 'role': 'learner', 'image': 'learner-08.jpg', 'email': 'learner08@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Cybersecurity Learner', 'expertise': 'Networking, Linux, Ethical Hacking Basics', 'bio': 'Sakib is interested in computer networks and cybersecurity and learns through hands-on labs.'}, {'full_name': 'Priya Das', 'role': 'learner', 'image': 'learner-09.jpg', 'email': 'learner09@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Mathematics and Statistics Student', 'expertise': 'Calculus, Probability, Statistics', 'bio': 'Priya studies mathematics and enjoys applying statistics to real-world data problems.'}, {'full_name': 'Md. Fahim Rahman', 'role': 'learner', 'image': 'learner-10.jpg', 'email': 'learner10@venus-test.example', 'password': 'TestPass-2026!', 'title': 'Accounting and Finance Learner', 'expertise': 'Accounting, Corporate Finance, Excel', 'bio': 'Fahim is learning accounting and finance to understand business reports and investment decisions.'}]
 
+# Safin also has a separate learner account (plus-alias) so his instructor
+# account above is preserved. He is intentionally not in LEARNERS: that list
+# is used for course ratings, contests, hackathons and mentor sessions, and
+# Safin the learner must not be auto-entered into any event.
+SAFIN_LEARNER = {
+    'full_name': 'Imam Hossain Safin',
+    'role': 'learner',
+    'image': 'learner-11-imam-hossain-safin.jpg',
+    'email': 'ihsafin512+learner@gmail.com',
+    'title': 'Final-Year Software Engineering Student',
+    'expertise': 'Software Engineering, Web Development, Machine Learning, Data Structures, Algorithms',
+    'bio': ('Imam Hossain Safin is a final-year Software Engineering student at '
+            'Daffodil International University. As a Venus Learning learner he is '
+            'building on his software engineering, web development, problem-solving '
+            'and machine-learning skills through practical courses and Deep Focus study.'),
+    'points': 2450,
+    'current_streak': 12,
+    'wallet_balance_bdt': 5000,
+    'completed_course_slugs': [
+        'python-data-analysis-basics',
+        'data-structures-in-java',
+        'algorithms-for-coding-exams',
+        'react-and-next-js-web-apps',
+        'django-rest-apis',
+        'docker-deployment-basics',
+        'linux-security-essentials',
+        'deep-learning-foundations',
+    ],
+    'in_progress_course_slugs': [
+        'machine-learning-model-evaluation',
+        'software-system-design-basics',
+        'statistics-for-scientific-research',
+        'cybersecurity-basics',
+        'natural-language-processing-basics',
+    ],
+    # One newly enrolled course from Rafin and one from Ema; both start at
+    # zero progress with no certificate.
+    'just_enrolled_course_slugs': [
+        'rafin-full-stack-nextjs-django',
+        'ema-software-testing-qa',
+    ],
+    'focus_badges': {30: 12, 60: 8},
+}
+
 EVENTS = [{'event_type': 'contest', 'slug': 'python-problem-solving-challenge', 'title': 'Python Problem-Solving Challenge', 'state': 'active', 'prize': 'BDT 15,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 7,000 + winner certificate'}, {'position': 2, 'prize_label': 'BDT 5,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 3,000 + finalist certificate'}], 'description': 'A timed Python contest on variables, loops, functions, lists and dictionaries. Learners practise core programming logic and compete on the automatic leaderboard.', 'participation_details': 'Open to Venus Learning learners. One attempt only during the active window. Answer all 5 MCQs; the automatic leaderboard ranks by score, then earliest submission. Winners receive the prize money and certificates listed below after results are published.', 'questions': [{'id': 'q1', 'question': 'What does len([2, 4, 6]) return?', 'option_a': '2', 'option_b': '3', 'option_c': '6', 'option_d': 'Error', 'correct_answer': 'b'}, {'id': 'q2', 'question': 'Which keyword defines a function in Python?', 'option_a': 'func', 'option_b': 'define', 'option_c': 'def', 'option_d': 'lambda only', 'correct_answer': 'c'}, {'id': 'q3', 'question': 'What is the output of 2 ** 3?', 'option_a': '5', 'option_b': '6', 'option_c': '8', 'option_d': '9', 'correct_answer': 'c'}, {'id': 'q4', 'question': 'Which type is immutable?', 'option_a': 'list', 'option_b': 'dict', 'option_c': 'set', 'option_d': 'tuple', 'correct_answer': 'd'}, {'id': 'q5', 'question': 'Which loop is best when the number of repetitions is known?', 'option_a': 'for loop', 'option_b': 'while True', 'option_c': 'do loop', 'option_d': 'goto loop', 'correct_answer': 'a'}], 'poster_url': '/seed/events/python-problem-solving-challenge.svg'}, {'event_type': 'contest', 'slug': 'data-and-ai-knowledge-cup', 'title': 'Data and AI Knowledge Cup', 'state': 'upcoming', 'prize': 'BDT 20,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 10,000 + winner certificate'}, {'position': 2, 'prize_label': 'BDT 6,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 4,000 + finalist certificate'}], 'description': 'Test data cleaning, statistics, machine-learning evaluation and responsible AI in a friendly knowledge cup.', 'participation_details': 'Open to Venus Learning learners when the contest starts. One attempt only. Answer all 5 MCQs; winners are ranked automatically by score and submission time and receive the listed prize money and certificates.', 'questions': [{'id': 'q1', 'question': 'What should happen before model training?', 'option_a': 'Delete all data', 'option_b': 'Clean and explore the data', 'option_c': 'Publish results', 'option_d': 'Ignore missing values', 'correct_answer': 'b'}, {'id': 'q2', 'question': 'Precision measures…', 'option_a': 'Correct positive predictions among predicted positives', 'option_b': 'All correct predictions', 'option_c': 'Training speed', 'option_d': 'Dataset size', 'correct_answer': 'a'}, {'id': 'q3', 'question': 'A test set is used to…', 'option_a': 'Train the model', 'option_b': 'Tune every parameter', 'option_c': 'Estimate performance on unseen data', 'option_d': 'Store passwords', 'correct_answer': 'c'}, {'id': 'q4', 'question': 'Which chart shows distribution?', 'option_a': 'Histogram', 'option_b': 'Pie only', 'option_c': 'Map', 'option_d': 'Timeline only', 'correct_answer': 'a'}, {'id': 'q5', 'question': 'Responsible AI includes…', 'option_a': 'Hiding bias', 'option_b': 'Checking fairness and privacy', 'option_c': 'Using leaked labels', 'option_d': 'Avoiding evaluation', 'correct_answer': 'b'}], 'poster_url': '/seed/events/data-and-ai-knowledge-cup.svg'}, {'event_type': 'contest', 'slug': 'english-and-presentation-sprint', 'title': 'English and Presentation Sprint', 'state': 'ended', 'prize': 'BDT 10,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 5,000 + winner certificate'}, {'position': 2, 'prize_label': 'BDT 3,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 2,000 + finalist certificate'}], 'description': 'A completed sprint on academic English, clear structure and confident presentation choices, kept for leaderboard and result testing.', 'participation_details': 'This test contest has ended and its result is published. Learners can inspect the leaderboard and prize labels. Winners receive the listed prize money and certificates.', 'questions': [{'id': 'q1', 'question': 'A strong presentation opening should…', 'option_a': 'State the purpose clearly', 'option_b': 'Read every slide', 'option_c': 'Avoid eye contact', 'option_d': 'Use only jargon', 'correct_answer': 'a'}, {'id': 'q2', 'question': 'Which sentence is grammatically correct?', 'option_a': 'She go to class.', 'option_b': 'She goes to class.', 'option_c': 'She going class.', 'option_d': 'She gone class.', 'correct_answer': 'b'}, {'id': 'q3', 'question': 'A topic sentence mainly…', 'option_a': 'Ends the essay', 'option_b': 'Introduces the paragraph idea', 'option_c': 'Lists references', 'option_d': 'Repeats the title', 'correct_answer': 'b'}, {'id': 'q4', 'question': 'Good slides usually have…', 'option_a': 'Dense paragraphs', 'option_b': 'Clear headings and limited text', 'option_c': 'Tiny fonts', 'option_d': 'No visuals ever', 'correct_answer': 'b'}, {'id': 'q5', 'question': 'In IELTS speaking, fluency means…', 'option_a': 'Speaking without pauses ever', 'option_b': 'Speaking smoothly with natural pauses', 'option_c': 'Using memorised scripts only', 'option_d': 'Speaking very fast', 'correct_answer': 'b'}], 'poster_url': '/seed/events/english-and-presentation-sprint.svg'}, {'event_type': 'hackathon', 'slug': 'build-for-bangladesh-hackathon', 'title': 'Build for Bangladesh Hackathon', 'state': 'ended', 'prize': 'BDT 60,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 30,000 + winner certificate + mentor session'}, {'position': 2, 'prize_label': 'BDT 20,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 10,000 + finalist certificate'}], 'description': 'Build a useful digital solution for learners, communities or small businesses in Bangladesh. This ended test hackathon is ready for the judge to score and rank submissions.', 'participation_details': 'Stage 1 — Preliminary idea/project submission (the only submission stage open during the active window): submit one project with a clear title and description. Put your GitHub repository link in the project/repository/demo link field and include both the GitHub link and a PDF/project document link clearly in the description. Stage 2 — Qualification/next round: qualified teams/participants continue after qualification; there is no separate Stage 2 submission form now. Stage 3 — Final project presentation/showcase: finalists present/showcase their project; venue will be announced / shown in the hackathon details. Judging: usefulness 30, technical quality 30, design/usability 20, presentation/documentation 20. The judge scores and ranks every submission, sends the result to admin, and admin publishes it. Winners receive the listed prize money and certificates.', 'questions': [], 'poster_url': '/seed/events/build-for-bangladesh-hackathon.svg'}, {'event_type': 'hackathon', 'slug': 'ai-for-learning-hackathon', 'title': 'AI for Learning Hackathon', 'state': 'active', 'prize': 'BDT 50,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 25,000 + winner certificate + mentor session'}, {'position': 2, 'prize_label': 'BDT 15,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 10,000 + finalist certificate'}], 'description': 'Create an AI-supported learning tool such as a study planner, quiz helper, feedback assistant or accessible learning aid.', 'participation_details': 'Stage 1 — Preliminary idea/project submission (the only submission stage open now): submit one project title and description; put the GitHub repository link in the project/repository/demo link field and include both GitHub and PDF/project document links clearly in the description. Stage 2 — Qualification/next round: qualified teams/participants continue after qualification; there is no separate Stage 2 submission form now. Stage 3 — Final project presentation/showcase: finalists present/showcase their project; venue will be announced / shown in the hackathon details. Judging after closing: learning value 30, technical quality 30, usability 20, documentation 20. Judge scores/ranks, sends result to admin, admin publishes. Winners receive listed prize money and certificates.', 'questions': [], 'poster_url': '/seed/events/ai-for-learning-hackathon.svg'}, {'event_type': 'hackathon', 'slug': 'green-campus-innovation-hackathon', 'title': 'Green Campus Innovation Hackathon', 'state': 'upcoming', 'prize': 'BDT 40,000 prize pool', 'prizes': [{'position': 1, 'prize_label': 'BDT 20,000 + winner certificate'}, {'position': 2, 'prize_label': 'BDT 12,000 + runner-up certificate'}, {'position': 3, 'prize_label': 'BDT 8,000 + finalist certificate'}], 'description': 'Design a practical sustainability solution for a campus: waste, energy, water, transport or awareness.', 'participation_details': 'Upcoming. Stage 1 — Preliminary idea/project submission will be the only submission stage open during the active window. Prepare a GitHub repository and a PDF/project document; when submissions open, put GitHub in the project/repository/demo link field and include both links in the description. Stage 2 — Qualification/next round: qualified teams/participants continue after qualification; there is no separate Stage 2 submission form now. Stage 3 — Final project presentation/showcase: finalists present/showcase their project; venue will be announced / shown in the hackathon details. Judging: impact 30, feasibility 25, technical/design quality 25, documentation 20. Winners receive listed prize money and certificates after judge handoff and admin publication.', 'questions': [], 'poster_url': '/seed/events/green-campus-innovation-hackathon.svg'}]
 
 # Additional ended hackathon requested for judge evaluation practice. It is
@@ -423,6 +467,199 @@ COURSE_ASSESSMENTS.update({
 
 # Extra completed mentor sessions for supplied team mentors. The generic
 # one-session-per-mentor seed still runs; these add 14 more per person.
+# Standalone beginner problems for the learner Coding Problems catalog.
+# Problem has no separate example/constraint/starter-code fields, so the seed
+# command includes those sections in the statement shown by the existing UI.
+BASIC_CODING_PROBLEMS = [
+    {
+        'title': 'Sum Two Numbers',
+        'statement': 'Read two integers and print their sum.',
+        'input_format': 'One line containing two space-separated integers, a and b.',
+        'output_format': 'Print a + b as one integer.',
+        'example_input': '2 3\n',
+        'example_output': '5\n',
+        'constraints': '-10^9 <= a, b <= 10^9.',
+        'starter_code': 'a, b = map(int, input().split())\n# TODO: print the sum\n',
+        'test_cases': [
+            {'input': '2 3\n', 'output': '5\n'},
+            {'input': '-4 10\n', 'output': '6\n'},
+            {'input': '0 0\n', 'output': '0\n'},
+        ],
+    },
+    {
+        'title': 'Even or Odd',
+        'statement': 'Read an integer and print Even if it is even, otherwise print Odd.',
+        'input_format': 'One integer, n.',
+        'output_format': 'Print Even or Odd.',
+        'example_input': '4\n',
+        'example_output': 'Even\n',
+        'constraints': '-10^9 <= n <= 10^9.',
+        'starter_code': 'n = int(input())\n# TODO: print Even or Odd\n',
+        'test_cases': [
+            {'input': '4\n', 'output': 'Even\n'},
+            {'input': '7\n', 'output': 'Odd\n'},
+            {'input': '0\n', 'output': 'Even\n'},
+        ],
+    },
+    {
+        'title': 'Largest of Three Numbers',
+        'statement': 'Read three integers and print the largest value.',
+        'input_format': 'One line containing three space-separated integers.',
+        'output_format': 'Print the largest integer.',
+        'example_input': '5 12 7\n',
+        'example_output': '12\n',
+        'constraints': '-10^9 <= each integer <= 10^9.',
+        'starter_code': 'a, b, c = map(int, input().split())\n# TODO: print the largest value\n',
+        'test_cases': [
+            {'input': '5 12 7\n', 'output': '12\n'},
+            {'input': '-3 -1 -9\n', 'output': '-1\n'},
+            {'input': '8 8 2\n', 'output': '8\n'},
+        ],
+    },
+    {
+        'title': 'Factorial',
+        'statement': 'Read a non-negative integer n and print n! (n factorial).',
+        'input_format': 'One integer, n.',
+        'output_format': 'Print n! as one integer.',
+        'example_input': '5\n',
+        'example_output': '120\n',
+        'constraints': '0 <= n <= 20.',
+        'starter_code': 'n = int(input())\nresult = 1\n# TODO: multiply result by the numbers from 2 to n, then print it\n',
+        'test_cases': [
+            {'input': '0\n', 'output': '1\n'},
+            {'input': '5\n', 'output': '120\n'},
+            {'input': '7\n', 'output': '5040\n'},
+        ],
+    },
+    {
+        'title': 'Fibonacci Number',
+        'statement': 'Print the nth Fibonacci number, where F(0) = 0 and F(1) = 1.',
+        'input_format': 'One integer, n.',
+        'output_format': 'Print F(n) as one integer.',
+        'example_input': '6\n',
+        'example_output': '8\n',
+        'constraints': '0 <= n <= 50.',
+        'starter_code': 'n = int(input())\na, b = 0, 1\n# TODO: advance the sequence n times, then print a\n',
+        'test_cases': [
+            {'input': '0\n', 'output': '0\n'},
+            {'input': '1\n', 'output': '1\n'},
+            {'input': '6\n', 'output': '8\n'},
+            {'input': '10\n', 'output': '55\n'},
+        ],
+    },
+    {
+        'title': 'Reverse a String',
+        'statement': 'Read one line of text and print it in reverse order.',
+        'input_format': 'One line of text, which may contain spaces.',
+        'output_format': 'Print the reversed text.',
+        'example_input': 'hello\n',
+        'example_output': 'olleh\n',
+        'constraints': 'The text length is between 1 and 1000 characters.',
+        'starter_code': 'text = input()\n# TODO: print the reversed text\n',
+        'test_cases': [
+            {'input': 'hello\n', 'output': 'olleh\n'},
+            {'input': 'Venus Learning\n', 'output': 'gninraeL suneV\n'},
+            {'input': 'a\n', 'output': 'a\n'},
+        ],
+    },
+    {
+        'title': 'Palindrome Check',
+        'statement': 'Read one word and print YES if it is a palindrome ignoring letter case, otherwise print NO.',
+        'input_format': 'One word containing letters only.',
+        'output_format': 'Print YES or NO.',
+        'example_input': 'Madam\n',
+        'example_output': 'YES\n',
+        'constraints': 'The word length is between 1 and 1000 characters.',
+        'starter_code': 'word = input().strip().lower()\n# TODO: compare the word with its reverse and print YES or NO\n',
+        'test_cases': [
+            {'input': 'Madam\n', 'output': 'YES\n'},
+            {'input': 'hello\n', 'output': 'NO\n'},
+            {'input': 'racecar\n', 'output': 'YES\n'},
+        ],
+    },
+    {
+        'title': 'Count Vowels',
+        'statement': 'Read one line of text and print how many vowels (a, e, i, o, u) it contains. Count uppercase and lowercase vowels.',
+        'input_format': 'One line of text, which may contain spaces.',
+        'output_format': 'Print the vowel count as one integer.',
+        'example_input': 'Hello\n',
+        'example_output': '2\n',
+        'constraints': 'The text length is between 1 and 1000 characters.',
+        'starter_code': 'text = input()\ncount = 0\n# TODO: count the vowels in text, then print count\n',
+        'test_cases': [
+            {'input': 'Hello\n', 'output': '2\n'},
+            {'input': 'Venus Learning\n', 'output': '5\n'},
+            {'input': 'xyz\n', 'output': '0\n'},
+        ],
+    },
+    {
+        'title': 'Sum of an Array',
+        'statement': 'Read n integers and print their sum.',
+        'input_format': 'The first line contains n. The second line contains n space-separated integers.',
+        'output_format': 'Print the sum as one integer.',
+        'example_input': '5\n1 2 3 4 5\n',
+        'example_output': '15\n',
+        'constraints': '1 <= n <= 1000; -10^6 <= each integer <= 10^6.',
+        'starter_code': 'n = int(input())\nnumbers = list(map(int, input().split()))\n# TODO: print the sum of numbers\n',
+        'test_cases': [
+            {'input': '5\n1 2 3 4 5\n', 'output': '15\n'},
+            {'input': '3\n-2 0 7\n', 'output': '5\n'},
+            {'input': '1\n42\n', 'output': '42\n'},
+        ],
+    },
+    {
+        'title': 'Find the Maximum',
+        'statement': 'Read n integers and print the maximum value.',
+        'input_format': 'The first line contains n. The second line contains n space-separated integers.',
+        'output_format': 'Print the maximum integer.',
+        'example_input': '5\n3 9 2 9 4\n',
+        'example_output': '9\n',
+        'constraints': '1 <= n <= 1000; -10^9 <= each integer <= 10^9.',
+        'starter_code': 'n = int(input())\nnumbers = list(map(int, input().split()))\n# TODO: print the maximum value\n',
+        'test_cases': [
+            {'input': '5\n3 9 2 9 4\n', 'output': '9\n'},
+            {'input': '4\n-8 -3 -10 -1\n', 'output': '-1\n'},
+            {'input': '1\n42\n', 'output': '42\n'},
+        ],
+    },
+    {
+        'title': 'Prime Number Check',
+        'statement': 'Read an integer and print YES if it is prime, otherwise print NO.',
+        'input_format': 'One integer, n.',
+        'output_format': 'Print YES or NO.',
+        'example_input': '13\n',
+        'example_output': 'YES\n',
+        'constraints': '0 <= n <= 10^6.',
+        'starter_code': 'n = int(input())\n# TODO: check divisors and print YES or NO\n',
+        'test_cases': [
+            {'input': '2\n', 'output': 'YES\n'},
+            {'input': '9\n', 'output': 'NO\n'},
+            {'input': '13\n', 'output': 'YES\n'},
+            {'input': '1\n', 'output': 'NO\n'},
+        ],
+    },
+    {
+        'title': 'Multiplication Table',
+        'statement': 'Read an integer n and print its multiplication table from 1 to 10.',
+        'input_format': 'One integer, n.',
+        'output_format': 'Print 10 lines in the format: n x i = product.',
+        'example_input': '3\n',
+        'example_output': '3 x 1 = 3\n3 x 2 = 6\n3 x 3 = 9\n3 x 4 = 12\n3 x 5 = 15\n3 x 6 = 18\n3 x 7 = 21\n3 x 8 = 24\n3 x 9 = 27\n3 x 10 = 30\n',
+        'constraints': '1 <= n <= 1000.',
+        'starter_code': 'n = int(input())\nfor i in range(1, 11):\n    # TODO: print one multiplication-table line\n    pass\n',
+        'test_cases': [
+            {
+                'input': '3\n',
+                'output': '3 x 1 = 3\n3 x 2 = 6\n3 x 3 = 9\n3 x 4 = 12\n3 x 5 = 15\n3 x 6 = 18\n3 x 7 = 21\n3 x 8 = 24\n3 x 9 = 27\n3 x 10 = 30\n',
+            },
+            {
+                'input': '5\n',
+                'output': '5 x 1 = 5\n5 x 2 = 10\n5 x 3 = 15\n5 x 4 = 20\n5 x 5 = 25\n5 x 6 = 30\n5 x 7 = 35\n5 x 8 = 40\n5 x 9 = 45\n5 x 10 = 50\n',
+            },
+        ],
+    },
+]
+
 EXTRA_MENTOR_SESSIONS = {
     'ihrafin01@gmail.com': [
         ('Full-stack project architecture review', 2, 5, 'Excellent architecture guidance; my project structure is much clearer now.'),

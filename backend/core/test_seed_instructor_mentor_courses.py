@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import authenticate
@@ -13,9 +14,10 @@ from .models import (Certificate, Contest, ContestAttempt, Course, DailyActivity
                      Problem, Question, Quiz, Rating, User)
 from .mentor_models import (MentorProfile, MentorSession, SessionRating, Wallet,
                             WalletTransaction)
-from .seed_instructor_data import (COURSE_ASSESSMENTS, COURSES, EVENTS,
-                                       EXTRA_MENTOR_SESSIONS, INSTRUCTORS, JUDGE,
-                                       LEARNERS, LESSON_VIDEOS)
+from .seed_instructor_data import (BASIC_CODING_PROBLEMS, COURSE_ASSESSMENTS,
+                                       COURSES, EVENTS, EXTRA_MENTOR_SESSIONS,
+                                       INSTRUCTORS, JUDGE, LEARNERS, LESSON_VIDEOS,
+                                       SAFIN_LEARNER)
 
 PASSWORD = 'TestPass-2026!'
 CATEGORIES = {
@@ -94,7 +96,7 @@ class SeedInstructorMentorCoursesTests(TestCase):
             self.assertLessEqual(lesson.duration_seconds, 210)
 
         pictured = User.objects.filter(profile_pic__startswith='/seed/learners/learner-')
-        self.assertEqual(pictured.count(), 10)
+        self.assertEqual(pictured.count(), 11)
         learners = User.objects.filter(email__in=[x['email'] for x in LEARNERS])
         self.assertEqual(learners.count(), 10)
         for spec in LEARNERS:
@@ -149,6 +151,39 @@ class SeedInstructorMentorCoursesTests(TestCase):
             self.assertIsNone(final_exam.unit_id)
             self.assertEqual(final_exam.attempts_allowed, 3)
             self.assertEqual(Question.objects.filter(quiz=final_exam).count(), 5)
+
+        # Twelve standalone beginner problems appear in the learner Coding
+        # Problems catalog in addition to the 24 Rafin/Ema course problems.
+        basic_titles = [spec['title'] for spec in BASIC_CODING_PROBLEMS]
+        self.assertEqual(basic_titles, [
+            'Sum Two Numbers', 'Even or Odd', 'Largest of Three Numbers',
+            'Factorial', 'Fibonacci Number', 'Reverse a String',
+            'Palindrome Check', 'Count Vowels', 'Sum of an Array',
+            'Find the Maximum', 'Prime Number Check', 'Multiplication Table',
+        ])
+        basic_problems = Problem.objects.filter(
+            course__isnull=True, title__in=basic_titles)
+        self.assertEqual(basic_problems.count(), 12)
+        self.assertEqual(
+            Problem.objects.filter(course__in=assessed).count() +
+            basic_problems.count(), 36)
+        for spec in BASIC_CODING_PROBLEMS:
+            problem = basic_problems.get(title=spec['title'])
+            self.assertEqual(problem.owner.email, 'admin@venus-test.example')
+            self.assertIsNone(problem.course_id)
+            self.assertIn(spec['statement'], problem.statement)
+            self.assertIn('Example\nInput:\n' + spec['example_input'], problem.statement)
+            self.assertIn('Output:\n' + spec['example_output'], problem.statement)
+            self.assertIn('Constraints\n' + spec['constraints'], problem.statement)
+            self.assertIn('Starter code (Python)\n' + spec['starter_code'],
+                          problem.statement)
+            self.assertEqual(problem.input_format, spec['input_format'])
+            self.assertEqual(problem.output_format, spec['output_format'])
+            self.assertEqual(problem.test_cases, spec['test_cases'])
+            self.assertGreaterEqual(len(problem.test_cases), 2)
+            self.assertTrue(all(
+                isinstance(case['input'], str) and isinstance(case['output'], str)
+                for case in problem.test_cases))
 
     def test_seed_creates_contests_hackathons_and_judge_visibility(self):
         self.seed()
@@ -232,6 +267,143 @@ class SeedInstructorMentorCoursesTests(TestCase):
             self.assertEqual(credits.aggregate(total=Sum('credited_amount'))['total'], expected_balance)
             self.assertTrue(all(row.session_id and row.deduction_amount == 0 for row in credits))
 
+    def test_seed_creates_safin_learner_without_event_participation(self):
+        self.seed()
+
+        instructor = User.objects.get(email='ihsafin512@gmail.com')
+        self.assertEqual(instructor.full_name, 'Imam Hossain Safin')
+        self.assertEqual(instructor.role, 'instructor')
+        self.assertTrue(MentorProfile.objects.get(user=instructor).is_available)
+        self.assertEqual(Course.objects.filter(instructor=instructor).count(), 3)
+
+        learner = User.objects.get(email='ihsafin512+learner@gmail.com')
+        self.assertNotEqual(learner.pk, instructor.pk)
+        self.assertEqual(learner.full_name, 'Imam Hossain Safin')
+        self.assertEqual(learner.role, 'learner')
+        self.assertEqual(learner.title, 'Final-Year Software Engineering Student')
+        self.assertIn('Daffodil International University', learner.bio)
+        self.assertTrue(learner.expertise)
+        self.assertEqual(
+            learner.profile_pic,
+            '/seed/learners/learner-11-imam-hossain-safin.jpg')
+        self.assertFalse(learner.is_demo_account)
+        self.assertTrue(learner.is_verified)
+        self.assertTrue(learner.is_active)
+        self.assertEqual(authenticate(
+            email='ihsafin512+learner@gmail.com', password=PASSWORD), learner)
+
+        courses_by_slug = {
+            spec['slug']: Course.objects.get(title=spec['title']) for spec in COURSES}
+        enrolments = Enrollment.objects.filter(learner=learner)
+        self.assertEqual(enrolments.count(), 15)
+        completed = [courses_by_slug[slug]
+                     for slug in SAFIN_LEARNER['completed_course_slugs']]
+        in_progress = [courses_by_slug[slug]
+                       for slug in SAFIN_LEARNER['in_progress_course_slugs']]
+        just_enrolled = [courses_by_slug[slug]
+                         for slug in SAFIN_LEARNER['just_enrolled_course_slugs']]
+        self.assertEqual(len(completed), 8)
+        self.assertEqual(len(in_progress), 5)
+        self.assertEqual(
+            [(course.title, course.instructor.email) for course in just_enrolled],
+            [('Full-Stack Development with Next.js and Django', 'ihrafin01@gmail.com'),
+             ('Software Testing and Quality Assurance', 'ema189@gmail.com')])
+        self.assertEqual(enrolments.filter(completed_at__isnull=False).count(), 8)
+        self.assertEqual(enrolments.filter(completed_at__isnull=True).count(), 7)
+        self.assertEqual(Certificate.objects.filter(learner=learner).count(), 8)
+        self.assertEqual(
+            set(Certificate.objects.filter(learner=learner).values_list('course_id', flat=True)),
+            {course.id for course in completed})
+        for course in completed:
+            enrolment = enrolments.get(course=course)
+            progress = LessonProgress.objects.filter(enrollment=enrolment)
+            self.assertEqual(progress.count(), 3)
+            self.assertTrue(all(row.progress == 100 and row.completed_at
+                                for row in progress))
+        for course in in_progress:
+            enrolment = enrolments.get(course=course)
+            self.assertIsNone(enrolment.completed_at)
+            progress = LessonProgress.objects.filter(enrollment=enrolment)
+            self.assertEqual(progress.count(), 3)
+            self.assertTrue(all(0 < row.progress < 100 and row.completed_at is None
+                                for row in progress))
+            self.assertFalse(Certificate.objects.filter(
+                learner=learner, course=course).exists())
+        for course in just_enrolled:
+            enrolment = enrolments.get(course=course)
+            self.assertIsNone(enrolment.completed_at)
+            self.assertGreaterEqual(
+                enrolment.enrolled_at, timezone.now() - timedelta(days=1))
+            self.assertFalse(LessonProgress.objects.filter(
+                enrollment=enrolment).exists())
+            self.assertFalse(Certificate.objects.filter(
+                learner=learner, course=course).exists())
+
+        self.assertEqual(FocusSession.objects.filter(
+            learner=learner, target_minutes=30, status='completed').count(), 12)
+        self.assertEqual(FocusSession.objects.filter(
+            learner=learner, target_minutes=60, status='completed').count(), 8)
+        wallet = Wallet.objects.get(user=learner)
+        self.assertEqual(wallet.balance, Decimal('5000.00'))
+        top_ups = WalletTransaction.objects.filter(
+            user=learner, kind='top_up', status='completed')
+        self.assertEqual(top_ups.count(), 1)
+        self.assertEqual(top_ups.get().amount, Decimal('5000.00'))
+        self.assertEqual(top_ups.get().wallet, wallet)
+        self.assertEqual(ContestAttempt.objects.filter(learner=learner).count(), 0)
+        self.assertEqual(HackathonSubmission.objects.filter(learner=learner).count(), 0)
+
+        # Safin can open the standalone basic problems through the existing
+        # learner catalog/detail API used by /coding-problems.
+        client = APIClient()
+        client.force_authenticate(learner)
+        response = client.get('/api/problems/')
+        self.assertEqual(response.status_code, 200)
+        listed_titles = {row['title'] for row in response.data['results']}
+        self.assertTrue({spec['title'] for spec in BASIC_CODING_PROBLEMS} <= listed_titles)
+        basic_problem = Problem.objects.get(
+            course__isnull=True, title='Sum Two Numbers')
+        response = client.get(f'/api/problems/{basic_problem.id}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['title'], 'Sum Two Numbers')
+        self.assertIn('Starter code (Python)', response.data['statement'])
+
+        # Re-seeding an existing Safin learner cleans event participation
+        # and extra seeded-course state, and restores the exact wallet.
+        contest = Contest.objects.filter(event_type='contest').first()
+        hackathon = Contest.objects.filter(event_type='hackathon').first()
+        ContestAttempt.objects.create(
+            contest=contest, learner=learner, score=1, total=5, percentage=20)
+        HackathonSubmission.objects.create(
+            contest=hackathon, learner=learner, project_title='Should be removed',
+            description='Seed cleanup check', project_url='https://example.com/project',
+            judge_score=90, judge_rank=1, judge_feedback='Remove me')
+        extra_course = courses_by_slug['rafin-django-rest-api-practice']
+        extra_enrolment = Enrollment.objects.create(learner=learner, course=extra_course)
+        Certificate.objects.create(learner=learner, course=extra_course)
+        wallet.balance = Decimal('9999.00')
+        wallet.save(update_fields=['balance', 'updated_at'])
+
+        self.seed('--reset-passwords')
+
+        learner.refresh_from_db()
+        instructor.refresh_from_db()
+        self.assertEqual(learner.role, 'learner')
+        self.assertEqual(instructor.role, 'instructor')
+        self.assertTrue(learner.check_password(PASSWORD))
+        self.assertEqual(Enrollment.objects.filter(learner=learner).count(), 15)
+        self.assertFalse(Enrollment.objects.filter(pk=extra_enrolment.pk).exists())
+        self.assertEqual(Certificate.objects.filter(learner=learner).count(), 8)
+        self.assertEqual(FocusSession.objects.filter(
+            learner=learner, target_minutes=30, status='completed').count(), 12)
+        self.assertEqual(FocusSession.objects.filter(
+            learner=learner, target_minutes=60, status='completed').count(), 8)
+        self.assertEqual(Wallet.objects.get(user=learner).balance, Decimal('5000.00'))
+        self.assertEqual(WalletTransaction.objects.filter(
+            user=learner, kind='top_up', status='completed').count(), 1)
+        self.assertEqual(ContestAttempt.objects.filter(learner=learner).count(), 0)
+        self.assertEqual(HackathonSubmission.objects.filter(learner=learner).count(), 0)
+
     def test_seed_is_idempotent_and_replace_courses_is_opt_in(self):
         learner = User.objects.create_user(
             'keep-me@example.com', 'RealPassword-2026!', role='learner', full_name='Keep Me')
@@ -286,6 +458,9 @@ class SeedInstructorMentorCoursesTests(TestCase):
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=30, status='completed').count(),
             'problems': Problem.objects.filter(course__title__in=[c['title'] for c in COURSES]).count(),
+            'basic_problems': Problem.objects.filter(
+                course__isnull=True,
+                title__in=[spec['title'] for spec in BASIC_CODING_PROBLEMS]).count(),
             'quizzes': Quiz.objects.filter(course__title__in=[c['title'] for c in COURSES], is_final=False).count(),
             'final_exams': Quiz.objects.filter(course__title__in=[c['title'] for c in COURSES], is_final=True).count(),
             'mentor_sessions': MentorSession.objects.filter(mentor__email__in=[s['email'] for s in INSTRUCTORS]).count(),
@@ -296,4 +471,23 @@ class SeedInstructorMentorCoursesTests(TestCase):
             'focus60': FocusSession.objects.filter(
                 learner__email__in=[x['email'] for x in LEARNERS],
                 target_minutes=60, status='completed').count(),
+            'safin_learners': User.objects.filter(email=SAFIN_LEARNER['email']).count(),
+            'safin_enrolments': Enrollment.objects.filter(
+                learner__email=SAFIN_LEARNER['email']).count(),
+            'safin_certificates': Certificate.objects.filter(
+                learner__email=SAFIN_LEARNER['email']).count(),
+            'safin_focus30': FocusSession.objects.filter(
+                learner__email=SAFIN_LEARNER['email'],
+                target_minutes=30, status='completed').count(),
+            'safin_focus60': FocusSession.objects.filter(
+                learner__email=SAFIN_LEARNER['email'],
+                target_minutes=60, status='completed').count(),
+            'safin_wallet': str(Wallet.objects.get(
+                user__email=SAFIN_LEARNER['email']).balance),
+            'safin_top_ups': WalletTransaction.objects.filter(
+                user__email=SAFIN_LEARNER['email'], kind='top_up').count(),
+            'safin_attempts': ContestAttempt.objects.filter(
+                learner__email=SAFIN_LEARNER['email']).count(),
+            'safin_submissions': HackathonSubmission.objects.filter(
+                learner__email=SAFIN_LEARNER['email']).count(),
         }
